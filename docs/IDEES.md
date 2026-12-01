@@ -14,8 +14,15 @@ Ideas anotadas para más adelante. Ninguna está implementada.
   - Apps Script la añade solo.
 - **Saisie:** un campo **Point**, opcional y filtrado por étage, con búsqueda. Al elegir un punto se rellenan solos la categoría, el producto y la cantidad propuesta.
 - **Ficha del punto:** el producto y la cantidad instalada, más el historial (fechas, bon de travail o tournée, cantidades). Se abre buscando el código o tocándolo en el Historique.
+- **Columnas de "Points":** Point, Étage, Zone, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+  - Obligatorias: Point, Étage, Id y Quantité.
+  - Si un punto tiene dos productos, son dos filas con el mismo código.
 - **Valores propuestos:**
-  - Código: piso + número de 3 cifras (`12-007`, `16A-003`, `SS1-012`, `RDC-004`).
+  - Código: **piso-zona-número**, siguiendo las zonas del plano (`12-Z24-03`).
+    - Zonas con el mismo nombre en un piso: se les añade una letra con un criterio fijo (`12-Z24A-01`, `12-Z24B-01`).
+    - Sin espacios ni acentos, en mayúsculas y con números de 2 cifras.
+    - Un código no se cambia ni se reutiliza.
+    - Lugares sin zona: abreviación fija (`12-ESC-01`).
   - Ascensores: cada cabina es un punto (`ASC22`).
   - Punto: opcional al registrar.
   - Cantidad: se propone completa.
