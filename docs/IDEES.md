@@ -1,0 +1,144 @@
+# Ideas pendientes
+
+Ideas anotadas para más adelante. **Ninguna está implementada.**
+
+## Orden propuesto
+
+1. **Precio y potencia en el catálogo:** poco trabajo; da costos y ahorro en el informe mensual de inmediato.
+2. **Motivo del cambio** en cada registro: un toque más, y mejora mucho la calidad de los datos.
+3. **Réception de matériel:** inventario y precios reales.
+4. **Points y plano interactivo:** la idea grande.
+
+---
+
+## 1. Datos nuevos en el catálogo "Opciones"
+
+Se llenan una vez por producto. Todos los registros, también los antiguos, se benefician sin tocarlos.
+
+| Columna | Para qué |
+|---|---|
+| **Prix unitaire** | Costo por mes, por piso y por categoría; presupuesto anual. |
+| **Puissance (W)** | Ahorro de energía al pasar a LED. Muchas descripciones ya la traen ("15.5W"), así que la app puede leerla sola y proponerla. |
+| **Durée de vie (h)** y **Garantie (mois)** | Detectar luces que fallan antes de tiempo y reclamar la garantía. |
+| **Fournisseur** | A quién comprar y a quién reclamar. |
+
+## 2. Datos nuevos en cada registro
+
+Deben pedirse con el mínimo de esfuerzo: un toque, con un valor por defecto cuando se pueda.
+
+| Columna | Para qué |
+|---|---|
+| **Motif**: `Grillée`, `Clignote`, `Cassée`, `Préventif`, `Conversion LED` | **Lo más valioso que falta.** Distingue una falla de una mejora y da la tasa real de fallas. |
+| **Produit retiré** (solo en conversiones) | Seguir la transición a LED (p. ej. "F32T8 → tubo LED") y su ahorro. |
+| **Temps (min)**, opcional, por bon o tournée y no por línea | Costo de mano de obra; muestra el tiempo que exige el mantenimiento. |
+
+## 3. Hoja nueva "Réception de matériel"
+
+- **Columnas:** Date, Id, Description, Quantité, Fournisseur, N° facture / bon de commande, Prix payé.
+- **Inventario automático:** stock = recibido − usado, por producto.
+- **Aviso** cuando un producto baja de un stock mínimo, que se define por producto en "Opciones".
+- **Costos más exactos:** se usa el precio realmente pagado en lugar de un precio fijo.
+
+## 4. Reciclaje
+
+- **Por qué:** los tubos fluorescentes y otras lámparas con mercurio deben ir a reciclaje.
+- **Qué registrar:** cuántas se envían y cuándo. Es una prueba de que la empresa cumple con el medio ambiente.
+- **Qué calcula la app:** las lámparas retiradas pendientes de reciclar, a partir de los cambios de fluorescentes.
+
+## 5. Informes que se vuelven posibles
+
+- **Costo:** por mes, por piso, por zona y por categoría, y el presupuesto del año siguiente según la tendencia.
+- **Tasa de fallas:** por producto y por punto, separando fallas de cambios preventivos y conversiones.
+- **Transición a LED:** el % del edificio ya convertido, los watts ahorrados y el ahorro estimado en kWh y en dinero.
+- **Garantía:** las luces que fallaron antes de su vida útil o dentro de la garantía.
+- **Inventario:** el stock actual, los productos bajo el mínimo y el consumo previsto.
+- **Mano de obra:** el tiempo por bon de travail o tournée.
+
+---
+
+## 6. Puntos de luz y plano interactivo
+
+**Objetivo:** cada lugar del edificio donde hay luces es un **punto** con un código. Cada cambio de luces se asocia a un punto, de modo que cada punto tiene su propio historial.
+
+### Código de los puntos: `piso-zona-número`
+
+```
+12-Z24-03
+│   │   └─ número del punto dentro de la zona (no es una cantidad)
+│   └───── zona tal como aparece en el plano
+└───────── piso
+```
+
+- **Zonas repetidas:** cuando una zona tiene el mismo nombre en un piso (en el plano no hay nada más que las distinga), se le añade una letra en **orden de lectura**.
+  - Con el plano en su orientación normal, se recorre de arriba abajo y de izquierda a derecha: la primera es A, la siguiente B (`12-Z24A-01`, `12-Z24B-01`).
+  - Solo las zonas repetidas llevan letra.
+  - Si una zona tiene partes separadas, cada parte cuenta como otra zona.
+- **Número del punto:** se asigna en el mismo orden de lectura dentro de la zona. Un punto añadido más tarde recibe el siguiente número libre.
+- **Formato:** sin espacios ni acentos, en mayúsculas, con números de 2 cifras (`SS1-Z10-02`, `16A-Z03-01`, `RDC-Z01-04`).
+- **Un código no se cambia ni se reutiliza:** si un punto desaparece, se marca `Actif = Non`.
+- **Lugares sin zona:** abreviación fija (`12-ESC-01`).
+- **Ascensores:** cada cabina es un punto (`ASC22`).
+
+### Encontrar un punto en el plano
+
+Un código no dice por sí solo dónde está el punto. Hacen falta referencias:
+
+- **Etiqueta escrita en el plano (lo principal):** junto a cada luminaria o grupo, su número (`01`…`10`) y la letra de las zonas repetidas. Se hace una vez por piso, como en los planos eléctricos de arquitectura.
+- **Columna Emplacement:** una descripción corta del lugar ("Pasillo frente a la puerta 1207").
+- **Etiqueta física (opcional):** una pegatina con el código en la luminaria, el interruptor o el marco del techo.
+- **Etapa 2:** al buscar el código se abre el plano con zoom sobre el punto, que parpadea, y ya no hace falta buscarlo con la vista.
+
+El plano solo dice **dónde**. La categoría, la descripción y la cantidad están en la hoja Points y en la ficha del punto.
+
+### Hoja nueva "Points"
+
+**Columnas:** Point, Étage, Zone, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+
+- **Obligatorias:** Point, Étage, Id y Quantité.
+- **Productos:** si un punto tiene dos productos distintos, son dos filas con el mismo código.
+- **Catégorie y Description:** repiten el catálogo para que la hoja se lea sola; la app las rellena a partir del Id.
+- **X e Y:** quedan vacías hasta la etapa 2. La app las rellena al tocar el plano, en % del ancho y del alto desde la esquina superior izquierda.
+
+En "Registros" se añade una columna **Point** al final. Queda vacía en los registros antiguos o sin punto, y Apps Script la añade solo.
+
+### Etapa 1: la base
+
+- **Saisie:** campo **Point**, opcional, filtrado por étage y con búsqueda (p. ej. "Z10" o "Pasillo"). Al elegir un punto se rellenan solos la categoría, el producto y la cantidad, que se propone completa y se puede cambiar.
+- **Crear un punto** desde la app, la primera vez que se cambian luces en ese lugar, o pegando un listado en la hoja.
+- **Ficha del punto:** se abre buscando el código o tocándolo en el Historique.
+  - **Identificación:** código, piso, zona, Emplacement, Actif y nota.
+  - **Lo instalado:** cada producto con su categoría, descripción y cantidad.
+  - **Resumen:**
+    - número de cambios y de luces cambiadas;
+    - último cambio;
+    - intervalo medio entre cambios, para detectar puntos con problemas.
+  - **Historial:** del más reciente al más antiguo. Cada cambio muestra:
+    - fecha;
+    - bon de travail o tournée y su número;
+    - producto y cantidad;
+    - locataire y nota.
+  - **Botones:** "Registrar cambio aquí" (abre Saisie ya rellenado) y "Editar".
+
+### Etapa 2: plano interactivo
+
+- **Vista "Plan":** eliges el piso y aparece el plano (a partir del PDF) con sus puntos, con zoom y desplazamiento con los dedos.
+- **Puntos iluminados:** los que tuvieron cambios en el periodo elegido (mes, 3 meses, año o todo) se encienden, más intensos cuantos más cambios tienen. Los demás quedan en gris.
+- **Al tocar un punto:** se abre su ficha; al buscar un código, el plano se centra en él.
+- **Modo edición:** se toca el plano para colocar un punto o se arrastra para moverlo.
+- **Desde Saisie:** se puede elegir el punto directamente en el plano.
+- **Planos:** **nunca en el repositorio, que es público.** Se guardan en una carpeta de Google Drive y se suben desde la app.
+- **Por definir:**
+  - ¿Cuántos PDF hay y cada piso es una sola página?
+  - ¿Son planos vectoriales o escaneos?
+
+---
+
+## Antes de presentarlo a la dirección
+
+- **Los datos son de la empresa:** bons, locataires y pisos. Conviene que la hoja pase a una cuenta de la empresa una vez autorizada.
+- **Los planos tienen implicaciones de seguridad:** no se suben a una cuenta personal sin autorización. Hay que hablarlo antes de la etapa 2.
+- **El repositorio solo tiene el código:** sin URL de la hoja, sin token y sin registros.
+- **Presentación:**
+  - Empezar por el **Rapport mensuel en PDF** de un mes reciente.
+  - Explicar qué problema resuelve: consumo, dónde fallan las luces y cuánto cuesta.
+  - Proponer los siguientes pasos como opción y preguntar dónde deben vivir los datos.
