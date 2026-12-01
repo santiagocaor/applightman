@@ -14,8 +14,10 @@ const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
 const LOCK_TIMEOUT_MS = 25000;
 // Registros más recientes que se envían a la app; si hay más, la app lo avisa en Statistiques
 const RECORDS_LIMIT = 5000;
-// Nombres admitidos para la columna del precio en la hoja de registros
-const PRIX_HEADER = /^prix$|^price$|^cout$|^coût$/i;
+// Nombres admitidos para la columna del precio en la hoja de registros.
+// "Prix" guarda el precio de una unidad; "Cout" o "Coût" el costo de la línea (precio × cantidad).
+const PRIX_HEADER = /^prix$|^price$|^co[uû]t$|^cost$/i;
+const TOTAL_COST_HEADER = /^co[uû]t$|^cost$/i;
 
 // El token se define en Configuración del proyecto > Propiedades de la secuencia de comandos > API_TOKEN.
 // Mientras no exista, la API sigue abierta para no cortar los dispositivos que aún no lo tienen.
@@ -57,6 +59,41 @@ function columnHasArrayFormula(sheet, column) {
 // El precio guardado nunca reemplaza una fórmula de la hoja
 function canWritePrix(sheet, rowIndex, column) {
   return !columnHasArrayFormula(sheet, column) && !sheet.getRange(rowIndex, column).getFormula();
+}
+
+function isTotalCostHeader(header) {
+  return TOTAL_COST_HEADER.test(String(header).trim());
+}
+
+function toNumber(value) {
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  let text = String(value === undefined || value === null ? "" : value).replace(/[$\s]/g, "");
+  if (text === "") return null;
+  text = text.indexOf(".") > -1 ? text.replace(/,/g, "") : text.replace(",", ".");
+  const number = Number(text);
+  return isFinite(number) ? number : null;
+}
+
+// Lo que la app escribe en la columna de precio: en "Cout" va el costo de la línea, no el de una unidad
+function priceCellValue(header, record) {
+  if (!isTotalCostHeader(header)) return record.prix;
+  const unit = toNumber(record.prix);
+  const quantity = toNumber(record.quantite);
+  return unit !== null && quantity !== null ? Math.round(unit * quantity * 100) / 100 : "";
+}
+
+// La app trabaja con el precio de una unidad: el costo de la línea se divide por la cantidad
+function unitPriceFromCell(header, value, quantity) {
+  if (!isTotalCostHeader(header)) return value;
+  const total = toNumber(value);
+  const count = toNumber(quantity);
+  return total !== null && count ? Math.round(total / count * 100) / 100 : "";
+}
+
+// Si la última fila calcula el precio con una fórmula propia, las filas nuevas reciben la misma fórmula
+function lastRowFormulaR1C1(sheet, column) {
+  if (sheet.getLastRow() < 2) return "";
+  return sheet.getRange(sheet.getLastRow(), column).getFormulaR1C1() || "";
 }
 
 function ensureUUIDColumn() {
@@ -104,6 +141,7 @@ function doPost(e) {
 
       const prixIdx = headers.findIndex(h => PRIX_HEADER.test(String(h).trim()));
       const canSavePrix = prixIdx > -1 && !columnHasArrayFormula(sheet, prixIdx + 1);
+      const prixFormula = canSavePrix ? lastRowFormulaR1C1(sheet, prixIdx + 1) : "";
       const idIdx = headers.indexOf("Id");
       let fechaIdx = headers.indexOf("Date");
       if (fechaIdx === -1) fechaIdx = headers.indexOf("Fecha");
@@ -155,7 +193,7 @@ function doPost(e) {
         if (numSoumIdx > -1) row[numSoumIdx] = record.num_soumission;
         if (noteIdx > -1) row[noteIdx] = record.note;
         if (uuidIdx > -1) row[uuidIdx] = record.uuid;
-        if (canSavePrix && record.prix !== undefined) row[prixIdx] = record.prix;
+        if (canSavePrix && !prixFormula && record.prix !== undefined) row[prixIdx] = priceCellValue(headers[prixIdx], record);
 
         rowsToAppend.push(row);
         if (record.uuid) {
@@ -164,7 +202,11 @@ function doPost(e) {
       }
 
       if (rowsToAppend.length > 0) {
-        sheet.getRange(sheet.getLastRow() + 1, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
+        const firstNewRow = sheet.getLastRow() + 1;
+        sheet.getRange(firstNewRow, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
+        if (prixFormula) {
+          sheet.getRange(firstNewRow, prixIdx + 1, rowsToAppend.length, 1).setFormulasR1C1(rowsToAppend.map(() => [prixFormula]));
+        }
       }
 
       return createJsonResponse({ status: 'success', message: 'Records added successfully' });
@@ -225,7 +267,8 @@ function doPost(e) {
                 if (value !== undefined) sheet.getRange(rowIndex, c + 1).setValue(value);
                 if (PRIX_HEADER.test(String(headers[c]).trim()) && record.prix !== undefined && record.prix !== ""
                     && canWritePrix(sheet, rowIndex, c + 1)) {
-                  sheet.getRange(rowIndex, c + 1).setValue(record.prix);
+                  const prixValue = priceCellValue(headers[c], record);
+                  if (prixValue !== "") sheet.getRange(rowIndex, c + 1).setValue(prixValue);
                 }
               }
 
@@ -475,7 +518,7 @@ function buildDataResponse() {
         num_bon: numBonIdx > -1 ? row[numBonIdx] : "",
         num_soumission: numSoumIdx > -1 ? row[numSoumIdx] : "",
         id_item: idVal,
-        prix: prixIdx > -1 ? row[prixIdx] : "",
+        prix: prixIdx > -1 ? unitPriceFromCell(headers[prixIdx], row[prixIdx], quantIdx > -1 ? row[quantIdx] : "") : "",
         note: noteIdx > -1 ? row[noteIdx] : "",
         uuid: uuidVal
       });
