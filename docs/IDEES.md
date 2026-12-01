@@ -19,7 +19,10 @@ Ideas anotadas para más adelante. Ninguna está implementada.
   - Si un punto tiene dos productos, son dos filas con el mismo código.
 - **Valores propuestos:**
   - Código: **piso-zona-número**, siguiendo las zonas del plano (`12-Z24-03`).
-    - Zonas con el mismo nombre en un piso: se les añade una letra con un criterio fijo (`12-Z24A-01`, `12-Z24B-01`).
+    - Zonas con el mismo nombre en un piso (en el plano no hay nada más que las distinga): se les añade una letra en **orden de lectura**.
+      - Con el plano en su orientación normal, se recorre de arriba abajo y de izquierda a derecha: la primera es A, la siguiente B (`12-Z24A-01`, `12-Z24B-01`).
+      - Solo las zonas repetidas llevan letra.
+      - La letra se escribe en el plano una vez.
     - Sin espacios ni acentos, en mayúsculas y con números de 2 cifras.
     - Un código no se cambia ni se reutiliza.
     - Lugares sin zona: abreviación fija (`12-ESC-01`).
