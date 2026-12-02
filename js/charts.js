@@ -909,7 +909,7 @@ function buildReportHtml(report, previous, trend, incomplete, hasPrevious = true
             },
             plugins: { datalabels: reportLabels({ anchor: 'end', align: 'top', offset: 2 }) }
         }
-    }, 720, 150);
+    }, 720, 125);
 
     // 2. Categorías: mes del informe frente al anterior
     const categoryNames = [...new Set([...report.categories, ...previous.categories].map(item => item.name))];

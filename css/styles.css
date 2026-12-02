@@ -1725,12 +1725,18 @@ body {
 
 @media print {
     #print-report h2 {
-        margin: 0.9rem 0 0.3rem;
+        margin: 0.6rem 0 0.2rem;
     }
 
     #print-report th,
     #print-report td {
-        padding: 0.2rem 0.5rem;
+        padding: 0.12rem 0.5rem;
+    }
+
+    #print-report .report-subtitle,
+    #print-report .report-note,
+    #print-report .report-legend {
+        margin: 0.15rem 0 0.3rem;
     }
 
     #print-report .report-footer {
