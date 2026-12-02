@@ -266,6 +266,36 @@
                             <span>Moy. calculée</span>
                         </div>
                     </div>
+
+                    <div class="stat-box">
+                        <div class="stat-top">
+                            <div class="stat-header">
+                                <span>Coût total</span>
+                            </div>
+                            <div class="stat-icon-wrapper">
+                                <span aria-hidden="true" class="material-symbols-rounded">payments</span>
+                            </div>
+                        </div>
+                        <span id="stat-cost" class="stat-value">0 $</span>
+                        <div id="stat-trend-cost" class="stat-trend neutral">
+                            <span>vs mois dernier</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-box">
+                        <div class="stat-top">
+                            <div class="stat-header">
+                                <span>Coût mensuel moyen</span>
+                            </div>
+                            <div class="stat-icon-wrapper">
+                                <span aria-hidden="true" class="material-symbols-rounded">savings</span>
+                            </div>
+                        </div>
+                        <span id="stat-cost-avg" class="stat-value">0 $</span>
+                        <div id="stat-trend-cost-avg" class="stat-trend neutral">
+                            <span>Moy. calculée</span>
+                        </div>
+                    </div>
                     
                     <div class="stat-box">
                         <div class="stat-top">
@@ -314,6 +344,14 @@
                     <div class="chart-container">
                         <canvas id="monthlyBulbsChart" role="img" aria-label="Graphique : Volume des remplacements par mois"></canvas>
                     </div>
+                </div>
+
+                <div class="card chart-card full-width-card">
+                    <h3>Coût par mois</h3>
+                    <div class="chart-container">
+                        <canvas id="monthlyCostChart" role="img" aria-label="Graphique : Coût des ampoules remplacées par mois"></canvas>
+                    </div>
+                    <p id="cost-missing-note" class="chart-note hidden-field"></p>
                 </div>
 
                 <div class="card chart-card full-width-card">
