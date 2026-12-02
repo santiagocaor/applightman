@@ -26,6 +26,17 @@ class FakeSheet {
                 const value = (sheet.rows[row - 1] || [])[col - 1];
                 return typeof value === 'string' && value.startsWith('=') ? value : '';
             },
+            // En la hoja simulada la fórmula se guarda tal cual: basta para comprobar que se copia
+            getFormulaR1C1() {
+                return this.getFormula();
+            },
+            setFormulasR1C1(formulas) {
+                sheet.writes.push({ col, numCols, formulas: true });
+                formulas.forEach((line, r) => {
+                    sheet.rows[row - 1 + r] = sheet.rows[row - 1 + r] || [];
+                    line.forEach((formula, c) => { sheet.rows[row - 1 + r][col - 1 + c] = formula; });
+                });
+            },
             getValues() {
                 return Array.from({ length: numRows }, (_, r) =>
                     Array.from({ length: numCols }, (_, c) => (sheet.rows[row - 1 + r] || [])[col - 1 + c] ?? ''));
@@ -323,4 +334,50 @@ test('syncNotes no toca las columnas que la app no conoce', () => {
     s.sheets.Notes = new (s.sheets.Registros.constructor)('Notes', [['Id', 'Texte', 'Couleur', 'Terminée', 'Créée le', 'Responsable'], ['n1', 'Vieux', 'note-blue', false, 'x', 'Michel']]);
     s.post({ action: 'syncNotes', operations: [{ op: 'save', id: 'n1', note: { id: 'n1', text: 'Nouveau', completed: true } }] });
     assert.deepEqual(s.sheets.Notes.rows[1].slice(1), ['Nouveau', 'note-blue', true, '', 'Michel']);
+});
+
+// La hoja real tiene "Cout" = precio × cantidad, calculado fila por fila con una fórmula
+const COUT_HEADERS = HEADERS.map(h => (h === 'Prix' ? 'Cout' : h));
+const COUT_FORMULA = '=XLOOKUP(R[0]C[-3], Opciones[Description], Opciones[Prix])*R[0]C[-2]';
+
+function setupCout(cout) {
+    const s = setup();
+    s.sheets.Registros.rows = [COUT_HEADERS, row('u1', cout)];
+    return s;
+}
+
+test('agregar en "Cout" con fórmula copia la fórmula y no escribe el precio unitario', () => {
+    const s = setupCout(COUT_FORMULA);
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 3, prix: 6.25 }, { uuid: 'u3', quantite: 1, prix: 4 }] });
+    assert.equal(s.sheets.Registros.rows[2][col('Prix')], COUT_FORMULA);
+    assert.equal(s.sheets.Registros.rows[3][col('Prix')], COUT_FORMULA);
+});
+
+test('agregar en "Cout" sin fórmula escribe el costo de la línea', () => {
+    const s = setupCout(12.5);
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 3, prix: 6.25 }] });
+    assert.equal(s.sheets.Registros.rows[2][col('Prix')], 18.75);
+});
+
+test('agregar en "Cout" sin precio conocido deja la celda vacía', () => {
+    const s = setupCout(12.5);
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 3, prix: '' }] });
+    assert.equal(s.sheets.Registros.rows[2][col('Prix')], '');
+});
+
+test('leer "Cout" devuelve el precio de una unidad', () => {
+    const s = setupCout('$12.50');
+    assert.equal(s.get().records[0].prix, 6.25);
+});
+
+test('editar "Cout" sin fórmula guarda el costo con la cantidad nueva', () => {
+    const s = setupCout(12.5);
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 4, prix: 6.25 } });
+    assert.equal(s.sheets.Registros.rows[1][col('Prix')], 25);
+});
+
+test('editar "Cout" nunca reemplaza su fórmula', () => {
+    const s = setupCout(COUT_FORMULA);
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 4, prix: 6.25 } });
+    assert.equal(s.sheets.Registros.rows[1][col('Prix')], COUT_FORMULA);
 });
