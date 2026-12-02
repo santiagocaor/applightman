@@ -26,17 +26,19 @@ class FakeSheet {
                 const value = (sheet.rows[row - 1] || [])[col - 1];
                 return typeof value === 'string' && value.startsWith('=') ? value : '';
             },
-            // En la hoja simulada la fórmula se guarda tal cual: basta para comprobar que se copia
-            getFormulaR1C1() {
-                return this.getFormula();
+            // Como "pegar solo fórmula": las referencias relativas a la fila (H2 → H3) se desplazan
+            copyTo(target, pasteType) {
+                const formula = this.getFormula();
+                sheet.writes.push({ col: target.col, numCols: 1, pasteType });
+                for (let r = 0; r < target.numRows; r++) {
+                    const targetRow = target.row + r;
+                    sheet.rows[targetRow - 1] = sheet.rows[targetRow - 1] || [];
+                    sheet.rows[targetRow - 1][target.col - 1] = formula.replace(/([A-Z])(\d+)(?![\d\]])/g, (m, letter) => `${letter}${targetRow}`);
+                }
             },
-            setFormulasR1C1(formulas) {
-                sheet.writes.push({ col, numCols, formulas: true });
-                formulas.forEach((line, r) => {
-                    sheet.rows[row - 1 + r] = sheet.rows[row - 1 + r] || [];
-                    line.forEach((formula, c) => { sheet.rows[row - 1 + r][col - 1 + c] = formula; });
-                });
-            },
+            row,
+            col,
+            numRows,
             getValues() {
                 return Array.from({ length: numRows }, (_, r) =>
                     Array.from({ length: numCols }, (_, c) => (sheet.rows[row - 1 + r] || [])[col - 1 + c] ?? ''));
@@ -81,6 +83,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
     let generated = 0;
     const context = vm.createContext({
         SpreadsheetApp: {
+            CopyPasteType: { PASTE_FORMULA: 'PASTE_FORMULA' },
             getActiveSpreadsheet: () => ({
                 getSpreadsheetTimeZone: () => timeZone,
                 getSheetByName: (name) => sheets[name] || null,
@@ -338,7 +341,8 @@ test('syncNotes no toca las columnas que la app no conoce', () => {
 
 // La hoja real tiene "Cout" = precio × cantidad, calculado fila por fila con una fórmula
 const COUT_HEADERS = HEADERS.map(h => (h === 'Prix' ? 'Cout' : h));
-const COUT_FORMULA = '=XLOOKUP(R[0]C[-3], Opciones[Description], Opciones[Prix])*R[0]C[-2]';
+const coutFormula = (r) => `=XLOOKUP(I${r}, Opciones[Description], Opciones[Prix])*J${r}`;
+const COUT_FORMULA = coutFormula(2);
 
 function setupCout(cout) {
     const s = setup();
@@ -346,11 +350,12 @@ function setupCout(cout) {
     return s;
 }
 
-test('agregar en "Cout" con fórmula copia la fórmula y no escribe el precio unitario', () => {
+test('agregar en "Cout" con fórmula la copia como "pegar fórmula" y no escribe el precio unitario', () => {
     const s = setupCout(COUT_FORMULA);
     s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 3, prix: 6.25 }, { uuid: 'u3', quantite: 1, prix: 4 }] });
-    assert.equal(s.sheets.Registros.rows[2][col('Prix')], COUT_FORMULA);
-    assert.equal(s.sheets.Registros.rows[3][col('Prix')], COUT_FORMULA);
+    assert.equal(s.sheets.Registros.rows[2][col('Prix')], coutFormula(3));
+    assert.equal(s.sheets.Registros.rows[3][col('Prix')], coutFormula(4));
+    assert.ok(s.sheets.Registros.writes.some(w => w.pasteType === 'PASTE_FORMULA'));
 });
 
 test('agregar en "Cout" sin fórmula escribe el costo de la línea', () => {

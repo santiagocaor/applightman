@@ -90,10 +90,21 @@ function unitPriceFromCell(header, value, quantity) {
   return total !== null && count ? Math.round(total / count * 100) / 100 : "";
 }
 
-// Si la última fila calcula el precio con una fórmula propia, las filas nuevas reciben la misma fórmula
-function lastRowFormulaR1C1(sheet, column) {
-  if (sheet.getLastRow() < 2) return "";
-  return sheet.getRange(sheet.getLastRow(), column).getFormulaR1C1() || "";
+// Fila cuya fórmula de precio se copia a las filas nuevas (la última), o 0 si no tiene fórmula
+function lastRowWithPrixFormula(sheet, column) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  return sheet.getRange(lastRow, column).getFormula() ? lastRow : 0;
+}
+
+// Se copia como "pegar solo fórmula": las referencias a tablas (Opciones[Prix]) se conservan.
+// Con R1C1 Google las convertía en un rango fijo que no incluía los productos añadidos después.
+function copyPrixFormula(sheet, sourceRow, column, firstRow, numRows) {
+  sheet.getRange(sourceRow, column).copyTo(
+    sheet.getRange(firstRow, column, numRows, 1),
+    SpreadsheetApp.CopyPasteType.PASTE_FORMULA,
+    false
+  );
 }
 
 function ensureUUIDColumn() {
@@ -141,7 +152,7 @@ function doPost(e) {
 
       const prixIdx = headers.findIndex(h => PRIX_HEADER.test(String(h).trim()));
       const canSavePrix = prixIdx > -1 && !columnHasArrayFormula(sheet, prixIdx + 1);
-      const prixFormula = canSavePrix ? lastRowFormulaR1C1(sheet, prixIdx + 1) : "";
+      const prixFormulaRow = canSavePrix ? lastRowWithPrixFormula(sheet, prixIdx + 1) : 0;
       const idIdx = headers.indexOf("Id");
       let fechaIdx = headers.indexOf("Date");
       if (fechaIdx === -1) fechaIdx = headers.indexOf("Fecha");
@@ -193,7 +204,7 @@ function doPost(e) {
         if (numSoumIdx > -1) row[numSoumIdx] = record.num_soumission;
         if (noteIdx > -1) row[noteIdx] = record.note;
         if (uuidIdx > -1) row[uuidIdx] = record.uuid;
-        if (canSavePrix && !prixFormula && record.prix !== undefined) row[prixIdx] = priceCellValue(headers[prixIdx], record);
+        if (canSavePrix && !prixFormulaRow && record.prix !== undefined) row[prixIdx] = priceCellValue(headers[prixIdx], record);
 
         rowsToAppend.push(row);
         if (record.uuid) {
@@ -204,8 +215,8 @@ function doPost(e) {
       if (rowsToAppend.length > 0) {
         const firstNewRow = sheet.getLastRow() + 1;
         sheet.getRange(firstNewRow, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
-        if (prixFormula) {
-          sheet.getRange(firstNewRow, prixIdx + 1, rowsToAppend.length, 1).setFormulasR1C1(rowsToAppend.map(() => [prixFormula]));
+        if (prixFormulaRow) {
+          copyPrixFormula(sheet, prixFormulaRow, prixIdx + 1, firstNewRow, rowsToAppend.length);
         }
       }
 
