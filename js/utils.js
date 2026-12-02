@@ -495,13 +495,10 @@ function rankBy(records, getName) {
 }
 
 // Resumen de un mes para el reporte imprimible; las listas van de mayor a menor
-export function monthlyReport(records, monthKey, priceFor = () => null) {
+export function monthlyReport(records, monthKey) {
     const inMonth = records.filter(record => recordMonthKey(record) === monthKey);
     const docs = uniqueDocsByMonth(inMonth);
-    const cost = costSummary(inMonth, priceFor);
     return {
-        cost: cost.total,
-        costMissingLines: cost.missingLines,
         month: monthKey,
         total: inMonth.reduce((sum, record) => sum + Number(record.quantite || 0), 0),
         lines: inMonth.length,
@@ -644,44 +641,6 @@ export function parsePrice(value) {
     if (cleaned === '') return null;
     const parsed = Number(cleaned);
     return isNaN(parsed) ? null : parsed;
-}
-
-// Costo de una línea: precio de una unidad × cantidad. El precio guardado en el registro manda;
-// si no hay (o es 0), se usa el del catálogo. Sin ningún precio válido devuelve null.
-export function lineCost(record, catalogPrice = null) {
-    const stored = parsePrice(record.prix);
-    const unit = stored !== null && stored > 0 ? stored : (catalogPrice !== null && catalogPrice > 0 ? catalogPrice : null);
-    if (unit === null) return null;
-    return Math.round(unit * Number(record.quantite || 0) * 100) / 100;
-}
-
-// Costo total de unos registros y cuántas líneas no tienen precio (no suman, pero se avisa)
-export function costSummary(records, priceFor = () => null) {
-    let total = 0;
-    let missingLines = 0;
-    let missingBulbs = 0;
-    records.forEach(record => {
-        const cost = lineCost(record, priceFor(record));
-        if (cost === null) {
-            missingLines += 1;
-            missingBulbs += Number(record.quantite || 0);
-        } else {
-            total += cost;
-        }
-    });
-    return { total: Math.round(total * 100) / 100, missingLines, missingBulbs };
-}
-
-// Costo por mes (AAAA-MM); las líneas sin precio no suman
-export function monthlyCosts(records, priceFor = () => null) {
-    const totals = {};
-    records.forEach(record => {
-        const key = recordMonthKey(record);
-        if (!key) return;
-        const cost = lineCost(record, priceFor(record));
-        totals[key] = Math.round(((totals[key] || 0) + (cost || 0)) * 100) / 100;
-    });
-    return totals;
 }
 
 // Orden natural: 1, 2, 10, 16A, RDC

@@ -1,5 +1,5 @@
 // js/charts.js
-import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, monthlyAverage, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend, costSummary, monthlyCosts } from './utils.js';
+import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, monthlyAverage, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
 
@@ -33,10 +33,6 @@ function shortMonthLabel(key) {
 const fmt = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 // Número de una barra o un punto: también el 0, que es un dato
 const fmtLabel = (value) => (value === null || value === undefined ? '' : fmt(value));
-// Montos en dólares canadienses, como se escriben en francés de Canadá: 1 595 $ o 6,25 $
-const fmtMoney = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: digits });
-// Precio de una unidad en el catálogo, para las líneas que no traen el suyo
-const catalogPriceFor = (record) => getCatalogPrice(record);
 
 const LONG_MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -254,35 +250,6 @@ export function updateDashboard() {
 
     renderMonthlyTrend(document.getElementById('stat-trend-total'), monthlyData, 'Consommation globale', incomplete);
 
-    // Costo: precio de cada línea × cantidad. Las líneas sin precio no suman y se avisa cuántas son.
-    const costs = costSummary(dashboardRecords, catalogPriceFor);
-    const monthlyCostData = monthlyCosts(dashboardRecords, catalogPriceFor);
-    const missingCostText = costs.missingLines > 0
-        ? `${fmt(costs.missingLines)} ligne${costs.missingLines > 1 ? 's' : ''} (${fmt(costs.missingBulbs)} ampoule${costs.missingBulbs > 1 ? 's' : ''}) sans prix dans le catalogue ne ${costs.missingLines > 1 ? 'sont' : 'est'} pas comptée${costs.missingLines > 1 ? 's' : ''}.`
-        : '';
-    const statCost = document.getElementById('stat-cost');
-    if (statCost) {
-        statCost.textContent = fmtMoney(costs.total);
-        statCost.title = [fmtMoney(costs.total, 2), missingCostText].filter(Boolean).join(' — ');
-    }
-    renderMonthlyTrend(document.getElementById('stat-trend-cost'), monthlyCostData, 'Coût des ampoules', incomplete);
-    const { average: monthlyCostAvg, months: costAverageMonths } = monthlyAverage(monthlyCostData, new Date(), new Set(incomplete.keys()));
-    const statCostAvg = document.getElementById('stat-cost-avg');
-    if (statCostAvg) {
-        statCostAvg.textContent = fmtMoney(monthlyCostAvg);
-        statCostAvg.title = fmtMoney(monthlyCostAvg, 2);
-    }
-    const trendCostAvgEl = document.getElementById('stat-trend-cost-avg');
-    if (trendCostAvgEl) {
-        trendCostAvgEl.className = 'stat-trend neutral';
-        trendCostAvgEl.textContent = `Sur ${costAverageMonths || 1} mois complet${costAverageMonths > 1 ? 's' : ''}`;
-    }
-    const costNote = document.getElementById('cost-missing-note');
-    if (costNote) {
-        costNote.textContent = missingCostText;
-        costNote.classList.toggle('hidden-field', !missingCostText);
-    }
-
     // Promedio sobre meses completos, contando también los meses sin registros
     const { average: monthlyAvg, months: averageMonths } = monthlyAverage(monthlyData, new Date(), new Set(incomplete.keys()));
     if (ui.elements.statAvg) {
@@ -374,7 +341,7 @@ export function updateDashboard() {
         if (ui.elements.searchHistory) ui.elements.searchHistory.value = '';
         refreshHistoryFilterOptions();
 
-        if ((canvasId === 'monthlyBulbsChart' || canvasId === 'monthlyCostChart') && ui.elements.filterHistoryMonth) {
+        if (canvasId === 'monthlyBulbsChart' && ui.elements.filterHistoryMonth) {
             ui.elements.filterHistoryMonth.value = sortedMonths[index] || 'all';
         } else if (canvasId === 'taskTypeEvolutionChart' && ui.elements.filterHistoryMonth) {
             ui.elements.filterHistoryMonth.value = taskTypeEvolution.months[index] || 'all';
@@ -422,29 +389,6 @@ export function updateDashboard() {
             }
         }
     });
-
-    // Costo por mes, con los mismos meses que el volumen: el mes más caro en tinta oscura, los demás en gris
-    const monthlyCostValues = sortedMonths.map(key => monthlyCostData[key] || 0);
-    const monthlyCostMax = Math.max(0, ...monthlyCostValues);
-    renderChart('monthlyCostChart', 'bar', monthlyLabels, monthlyCostValues,
-        monthlyCostValues.map(value => (monthlyCostMax > 0 && value === monthlyCostMax ? neutral.ink : neutral.muted)), {
-            datasetLabel: 'Coût',
-            onClick: handleChartClick,
-            scales: {
-                y: { grace: '18%', ticks: { callback: (value) => fmtMoney(value) } }
-            },
-            plugins: {
-                tooltip: { callbacks: { label: (context) => `Coût : ${fmtMoney(context.parsed.y, 2)}` } },
-                // Sin "$" en cada barra (el eje ya lo indica): en el teléfono las cifras de 4 dígitos no se pisan
-                datalabels: {
-                    anchor: 'end',
-                    align: 'top',
-                    color: textColor,
-                    font: (context) => ({ weight: 'bold', family: 'Outfit', size: context.chart.width < 480 ? 11 : 12 }),
-                    formatter: (value) => (value === null || value === undefined ? '' : fmt(Math.round(value)))
-                }
-            }
-        });
 
     // Ampoules remplacées de lundi à vendredi: le jour le plus chargé ressort, les autres restent neutres
     const weekdayLabels = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
@@ -916,14 +860,6 @@ function variationText(current, previous) {
     return `${sign}${fmt(Math.abs(diff))}${pct}`;
 }
 
-function moneyVariationText(current, previous) {
-    const diff = Math.round((current - previous) * 100) / 100;
-    if (diff === 0) return '=';
-    const sign = diff > 0 ? '+' : '−';
-    const pct = previous > 0 ? ` (${sign}${fmt(Math.round(Math.abs(diff) / previous * 100))} %)` : '';
-    return `${sign}${fmtMoney(Math.abs(diff), 2)}${pct}`;
-}
-
 // hasPrevious es falso si el mes anterior es antes del inicio del historial: entonces no se compara
 function buildReportHtml(report, previous, trend, incomplete, hasPrevious = true) {
     const generated = new Date().toLocaleDateString('fr-CA');
@@ -946,15 +882,8 @@ function buildReportHtml(report, previous, trend, incomplete, hasPrevious = true
     const row = (label, current, prev) => (hasPrevious
         ? `<tr><td>${label}</td><td>${fmt(current)}</td><td>${fmt(prev)}</td><td>${variationText(current, prev)}</td></tr>`
         : `<tr><td>${label}</td><td>${fmt(current)}</td><td>—</td><td>—</td></tr>`);
-    const costRow = hasPrevious
-        ? `<tr><td>Coût</td><td>${fmtMoney(report.cost, 2)}</td><td>${fmtMoney(previous.cost, 2)}</td><td>${moneyVariationText(report.cost, previous.cost)}</td></tr>`
-        : `<tr><td>Coût</td><td>${fmtMoney(report.cost, 2)}</td><td>—</td><td>—</td></tr>`;
-    if (report.costMissingLines > 0) {
-        notes.push(`${fmt(report.costMissingLines)} ligne${report.costMissingLines > 1 ? 's' : ''} de ${monthName} sans prix dans le catalogue ${report.costMissingLines > 1 ? 'ne sont' : "n'est"} pas comptée${report.costMissingLines > 1 ? 's' : ''} dans le coût.`);
-    }
     const comparison = `<table class="report-comparison"><thead><tr><th></th><th>${escapeHtml(monthName)}</th><th>${escapeHtml(prevName)}</th><th>Variation</th></tr></thead><tbody>
         ${row('Ampoules remplacées', report.total, previous.total)}
-        ${costRow}
         ${row('Bons de travail', report.bons, previous.bons)}
         ${row('Tournées', report.tournees, previous.tournees)}
         ${row('Lignes enregistrées', report.lines, previous.lines)}</tbody></table>`;
@@ -1028,8 +957,8 @@ export async function printMonthlyReport() {
     // Los seis últimos meses, sin los anteriores al primer registro (saldrían en 0 sin serlo)
     const firstMonth = recordMonths(records).slice(-1)[0] || month;
     container.innerHTML = buildReportHtml(
-        monthlyReport(records, month, catalogPriceFor),
-        monthlyReport(records, previousMonthKey(month), catalogPriceFor),
+        monthlyReport(records, month),
+        monthlyReport(records, previousMonthKey(month)),
         monthlyTrend(records, month, 6).filter(item => item.month >= firstMonth),
         incompleteMonths(records),
         previousMonthKey(month) >= firstMonth
