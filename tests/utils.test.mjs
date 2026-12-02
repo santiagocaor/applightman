@@ -18,6 +18,9 @@ import {
     monthInPeriod,
     recordMonths,
     monthlyReport,
+    lineCost,
+    costSummary,
+    monthlyCosts,
     referenceLabel,
     isReceptionTask,
     localDateString,
@@ -666,4 +669,43 @@ test('previousMonthKey y monthlyTrend cruzan el cambio de año', () => {
     assert.equal(previousMonthKey('2026-11'), '2026-10');
     const trend = monthlyTrend([{ fecha: '2025-12-03', quantite: 4 }, { fecha: '2026-02-10', quantite: 2 }, { fecha: '2026-02-11', quantite: 1 }], '2026-02', 3);
     assert.deepEqual(trend, [{ month: '2025-12', total: 4 }, { month: '2026-01', total: 0 }, { month: '2026-02', total: 3 }]);
+});
+
+test('lineCost usa el precio guardado y, si falta o es 0, el del catálogo', () => {
+    assert.equal(lineCost({ prix: 6.25, quantite: 3 }), 18.75);
+    assert.equal(lineCost({ prix: '$4.99', quantite: 2 }), 9.98);
+    assert.equal(lineCost({ prix: '', quantite: 2 }, 11), 22);
+    assert.equal(lineCost({ prix: 0, quantite: 2 }, 5.27), 10.54);
+    assert.equal(lineCost({ prix: '', quantite: 2 }), null);
+    assert.equal(lineCost({ prix: '', quantite: 2 }, 0), null);
+});
+
+test('costSummary suma el costo y cuenta las líneas sin precio', () => {
+    const records = [
+        { prix: 6.25, quantite: 3 },
+        { prix: '', quantite: 4, id_item: 'LD-32' },
+        { prix: '', quantite: 1, id_item: 'PL-02' }
+    ];
+    const priceFor = (record) => (record.id_item === 'PL-02' ? 4.99 : null);
+    assert.deepEqual(costSummary(records, priceFor), { total: 23.74, missingLines: 1, missingBulbs: 4 });
+});
+
+test('monthlyCosts agrupa el costo por mes', () => {
+    const totals = monthlyCosts([
+        { date: '2026-10-05', prix: 11, quantite: 2 },
+        { date: '2026-10-28', prix: 4.99, quantite: 2 },
+        { date: '2026-11-03', prix: 6.25, quantite: 1 },
+        { date: '2026-11-06', prix: '', quantite: 4 }
+    ]);
+    assert.deepEqual(totals, { '2026-10': 31.98, '2026-11': 6.25 });
+});
+
+test('monthlyReport incluye el costo del mes y las líneas sin precio', () => {
+    const report = monthlyReport([
+        { date: '2026-11-03', prix: 6.25, quantite: 2, tache: 'Tournée', num_tache: '119532449' },
+        { date: '2026-11-06', prix: '', quantite: 4, tache: 'Tournée', num_tache: '119602272' },
+        { date: '2026-10-30', prix: 6.25, quantite: 19, tache: 'Bon de travail', num_bon: '119481719' }
+    ], '2026-11');
+    assert.equal(report.cost, 12.5);
+    assert.equal(report.costMissingLines, 1);
 });
