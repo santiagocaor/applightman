@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Lightman — Tableau de bord</title>
+    <link rel="icon" href="../assets/img/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" crossorigin="anonymous">
+    <link rel="stylesheet" href="dashboard.css">
+    <!-- Mismas versiones que la app -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0" defer></script>
+    <script type="module" src="dashboard.js"></script>
+</head>
+<body>
+    <div class="layout">
+        <!-- Barra lateral: marca, filtros y origen de los datos -->
+        <aside class="sidebar" id="sidebar" aria-label="Filtres">
+            <div class="brand">
+                <img src="../assets/img/icon-192.png" alt="" width="36" height="36">
+                <div>
+                    <strong>Lightman</strong>
+                    <span>Tableau de bord</span>
+                </div>
+            </div>
+
+            <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters-panel">
+                <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+                <span>Filtres</span>
+                <span class="filters-count" id="filters-count" hidden></span>
+            </button>
+
+            <form class="filters" id="filters-panel" autocomplete="off">
+                <label class="field">
+                    <span>Période</span>
+                    <select id="f-period" name="period"></select>
+                </label>
+                <label class="field">
+                    <span>Locataire</span>
+                    <select id="f-locataire" name="locataire"><option value="">Tous les locataires</option></select>
+                </label>
+                <label class="field">
+                    <span>Étage</span>
+                    <select id="f-etage" name="etage"><option value="">Tous les étages</option></select>
+                </label>
+                <label class="field">
+                    <span>Catégorie</span>
+                    <select id="f-categorie" name="categorie"><option value="">Toutes les catégories</option></select>
+                </label>
+                <label class="field">
+                    <span>Type de tâche</span>
+                    <select id="f-tache" name="tache"><option value="">Tous les types</option></select>
+                </label>
+                <label class="field">
+                    <span>Motif</span>
+                    <select id="f-motif" name="motif"><option value="">Tous les motifs</option></select>
+                </label>
+                <button type="button" class="btn btn-ghost" id="reset-filters">
+                    <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span> Réinitialiser
+                </button>
+            </form>
+
+            <div class="source" id="source">
+                <p class="source-status" id="source-status" role="status">Chargement…</p>
+                <div class="source-actions">
+                    <button type="button" class="btn btn-ghost" id="refresh-btn" title="Recharger les données de la feuille">
+                        <span class="material-symbols-rounded" aria-hidden="true">sync</span> Actualiser
+                    </button>
+                    <button type="button" class="btn btn-ghost" id="connect-btn" title="Adresse Apps Script et jeton">
+                        <span class="material-symbols-rounded" aria-hidden="true">link</span> Connexion
+                    </button>
+                    <label class="btn btn-ghost" title="Fichier CSV de la feuille Registros">
+                        <span class="material-symbols-rounded" aria-hidden="true">upload_file</span> Importer un CSV
+                        <input type="file" id="csv-input" accept=".csv,text/csv" hidden>
+                    </label>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main" id="main">
+            <header class="page-header">
+                <div>
+                    <h1 id="page-title">Rapport d'éclairage</h1>
+                    <p class="page-subtitle" id="page-subtitle"></p>
+                </div>
+                <div class="header-actions">
+                    <button type="button" class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Changer de thème">
+                        <span class="material-symbols-rounded" aria-hidden="true">dark_mode</span>
+                    </button>
+                    <button type="button" class="btn btn-primary" id="print-btn">
+                        <span class="material-symbols-rounded" aria-hidden="true">print</span> Imprimer / PDF
+                    </button>
+                </div>
+            </header>
+
+            <p class="notice" id="notice" hidden></p>
+
+            <!-- Estado vacío: sin datos todavía -->
+            <section class="empty" id="empty" hidden>
+                <span class="material-symbols-rounded" aria-hidden="true">insert_chart</span>
+                <h2>Aucune donnée à afficher</h2>
+                <p>Ouvrez ce tableau dans le navigateur où l'app Lightman est configurée, ou connectez-le à la feuille avec l'adresse Apps Script et le jeton. Vous pouvez aussi importer un fichier CSV de la feuille Registros.</p>
+                <div class="empty-actions">
+                    <button type="button" class="btn btn-primary" id="empty-connect">Connexion</button>
+                    <label class="btn btn-ghost">Importer un CSV<input type="file" id="empty-csv" accept=".csv,text/csv" hidden></label>
+                </div>
+            </section>
+
+            <div class="content" id="content" hidden>
+                <section class="kpis" aria-label="Indicateurs clés">
+                    <article class="kpi kpi-hero">
+                        <span class="kpi-label">Ampoules remplacées</span>
+                        <span class="kpi-value" id="k-bulbs">–</span>
+                        <span class="kpi-delta" id="k-bulbs-delta"></span>
+                    </article>
+                    <article class="kpi">
+                        <span class="kpi-label">Bons de travail</span>
+                        <span class="kpi-value" id="k-bons">–</span>
+                        <span class="kpi-delta" id="k-bons-delta"></span>
+                    </article>
+                    <article class="kpi">
+                        <span class="kpi-label">Tournées</span>
+                        <span class="kpi-value" id="k-tournees">–</span>
+                        <span class="kpi-delta" id="k-tournees-delta"></span>
+                    </article>
+                    <article class="kpi">
+                        <span class="kpi-label">Moyenne mensuelle</span>
+                        <span class="kpi-value" id="k-average">–</span>
+                        <span class="kpi-delta neutral" id="k-average-note"></span>
+                    </article>
+                    <article class="kpi">
+                        <span class="kpi-label">Étage le plus actif</span>
+                        <span class="kpi-value kpi-value-text" id="k-etage">–</span>
+                        <span class="kpi-delta neutral" id="k-etage-note"></span>
+                    </article>
+                </section>
+
+                <section class="grid" aria-label="Graphiques">
+                    <article class="card card-wide" data-chart="monthly">
+                        <header class="card-header">
+                            <div>
+                                <h2>Ampoules remplacées par mois</h2>
+                                <p class="card-sub" id="monthly-sub"></p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box" style="height: 260px"><canvas id="c-monthly" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                        <p class="card-note" id="monthly-note" hidden></p>
+                    </article>
+
+                    <article class="card card-wide" data-chart="docs">
+                        <header class="card-header">
+                            <div>
+                                <h2>Bons de travail et tournées par mois</h2>
+                                <p class="card-sub">Nombre de bons et de tournées distincts</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box" style="height: 240px"><canvas id="c-docs" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card" data-chart="categorie">
+                        <header class="card-header">
+                            <div>
+                                <h2>Par catégorie</h2>
+                                <p class="card-sub">Ampoules remplacées</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box"><canvas id="c-categorie" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card" data-chart="motif">
+                        <header class="card-header">
+                            <div>
+                                <h2>Par motif</h2>
+                                <p class="card-sub">Ampoules remplacées, selon la raison du remplacement</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box"><canvas id="c-motif" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card" data-chart="articles">
+                        <header class="card-header">
+                            <div>
+                                <h2>Articles les plus remplacés</h2>
+                                <p class="card-sub">Les 8 premiers, les autres regroupés</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box"><canvas id="c-articles" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card" data-chart="locataire">
+                        <header class="card-header">
+                            <div>
+                                <h2>Par locataire</h2>
+                                <p class="card-sub">Ampoules remplacées</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box"><canvas id="c-locataire" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card card-wide" data-chart="etage">
+                        <header class="card-header">
+                            <div>
+                                <h2>Étages les plus actifs</h2>
+                                <p class="card-sub">Les 10 premiers, les autres regroupés · les cabines d'ascenseur comptent ensemble</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box"><canvas id="c-etage" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card card-wide">
+                        <header class="card-header">
+                            <div>
+                                <h2>Dernières interventions</h2>
+                                <p class="card-sub" id="recent-sub"></p>
+                            </div>
+                        </header>
+                        <div class="table-scroll">
+                            <table class="data-table" id="recent-table">
+                                <thead>
+                                    <tr><th>Date</th><th>Bon / tournée</th><th>Étage</th><th>Locataire</th><th>Article</th><th class="num">Qté</th><th>Motif</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </article>
+                </section>
+
+                <footer class="page-footer" id="page-footer"></footer>
+            </div>
+        </main>
+    </div>
+
+    <!-- Conexión a la hoja: se guarda solo en este navegador (las mismas claves que la app) -->
+    <dialog class="dialog" id="connect-dialog" aria-labelledby="connect-title">
+        <form method="dialog" id="connect-form">
+            <h2 id="connect-title">Connexion à la feuille</h2>
+            <p class="dialog-help">Les mêmes valeurs que dans les paramètres de l'app. Elles restent uniquement dans ce navigateur.</p>
+            <label class="field">
+                <span>Adresse Apps Script (/exec)</span>
+                <input type="url" id="api-url" required placeholder="https://script.google.com/macros/s/.../exec">
+            </label>
+            <label class="field">
+                <span>Jeton d'accès</span>
+                <input type="password" id="api-token" placeholder="Laisser vide s'il n'y en a pas">
+            </label>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" id="connect-cancel">Annuler</button>
+                <button type="submit" class="btn btn-primary">Enregistrer et charger</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div class="loading" id="loading" hidden><span class="spinner" aria-hidden="true"></span><span>Chargement des données…</span></div>
+</body>
+</html>
