@@ -318,3 +318,65 @@ export function rangeLabel(range) {
 export function motifLabel(value) {
     return value === NO_MOTIF ? NO_MOTIF_LABEL : value;
 }
+
+// --- Faits marquants: 3 o 4 frases que resumen el período -----------------------------------------
+
+const fmtNumber = (value) => Number(value || 0).toLocaleString('fr-CA', { maximumFractionDigits: 0 });
+const pctOf = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0);
+
+// current/previous: registros del período y del anterior (previous null si no hay); series: monthlySeries
+// de la ventana de las gráficas. Devuelve [{ icon, text }] en el orden en que se leen.
+export function highlights({ current, previous, range, prevRange, inProgress, series, articleName = (key) => key }) {
+    const items = [];
+    const total = bulbs(current);
+    if (total === 0) return [{ icon: 'info', text: `Aucun remplacement enregistré pour ${rangeLabel(range)} avec ces filtres.` }];
+
+    if (inProgress) {
+        items.push({ icon: 'schedule', text: `${rangeLabel(range)} est en cours : ${fmtNumber(total)} ampoules remplacées jusqu'ici.` });
+    } else if (previous) {
+        const before = bulbs(previous);
+        const { diff, pct } = variation(total, before);
+        if (diff === 0) {
+            items.push({ icon: 'trending_flat', text: `${fmtNumber(total)} ampoules remplacées, autant qu'en ${rangeLabel(prevRange)}.` });
+        } else {
+            const trend = diff < 0 ? 'en baisse' : 'en hausse';
+            const amount = pct !== null ? `${Math.abs(pct)} %` : `${fmtNumber(Math.abs(diff))} ampoules`;
+            items.push({ icon: diff < 0 ? 'trending_down' : 'trending_up', text: `${fmtNumber(total)} ampoules remplacées, ${trend} de ${amount} par rapport à ${rangeLabel(prevRange)}.` });
+        }
+    } else {
+        items.push({ icon: 'lightbulb', text: `${fmtNumber(total)} ampoules remplacées en ${rangeLabel(range)}.` });
+    }
+
+    const etage = rankBy(current, etageGroupKey, etageLabel)[0];
+    if (etage) items.push({ icon: 'domain', text: `${etage.label} concentre ${pctOf(etage.value, total)} % des remplacements (${fmtNumber(etage.value)} ampoules).` });
+
+    const article = rankBy(current, record => record.id_item || record.description)[0];
+    if (article) items.push({ icon: 'inventory_2', text: `${articleName(article.key)} est l'article le plus remplacé : ${fmtNumber(article.value)} ampoules (${pctOf(article.value, total)} %).` });
+
+    // El motivo solo se comenta si se ha indicado en al menos la mitad de las ampoules
+    const withMotif = current.filter(record => record.motif);
+    const coverage = pctOf(bulbs(withMotif), total);
+    const motif = rankBy(withMotif, record => record.motif)[0];
+    if (motif && coverage >= 50) {
+        items.push({ icon: 'flag', text: `Motif principal : ${motif.label} (${pctOf(motif.value, bulbs(withMotif))} % des ampoules avec un motif).` });
+    } else if (series && series.length > 2) {
+        const peak = [...series].sort((a, b) => b.bulbs - a.bulbs)[0];
+        if (peak && peak.bulbs > 0) items.push({ icon: 'calendar_month', text: `Mois le plus chargé sur ${series.length} mois : ${monthLabel(peak.month)} (${fmtNumber(peak.bulbs)} ampoules).` });
+    }
+    return items.slice(0, 4);
+}
+
+// Puntos de una mini-gráfica (sparkline) en un cuadro de width × height, con margen para el punto final.
+// La escala va del mínimo al máximo de la serie: lo que importa es la forma de la tendencia.
+export function sparklinePoints(values, width, height, pad = 4) {
+    const list = (values || []).map(value => Number(value) || 0);
+    if (list.length === 0) return [];
+    const max = Math.max(...list);
+    const min = Math.min(...list);
+    const span = max - min || 1;
+    const step = list.length > 1 ? (width - pad * 2) / (list.length - 1) : 0;
+    return list.map((value, index) => ({
+        x: Math.round((pad + index * step) * 10) / 10,
+        y: Math.round((height - pad - ((value - min) / span) * (height - pad * 2)) * 10) / 10
+    }));
+}

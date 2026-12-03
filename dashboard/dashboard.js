@@ -9,7 +9,9 @@ const KEYS = {
     url: 'lightman_api_url',
     token: 'lightman_api_token',
     cache: 'lightman_cloud_records',
-    theme: 'lightman_theme'
+    theme: 'lightman_theme',
+    // Nombre del edificio para el encabezado y el PDF: solo en este navegador, nunca en el repositorio
+    building: 'lightman_dashboard_building'
 };
 const REQUEST_TIMEOUT_MS = 30000;
 const RECENT_ROWS = 12;
@@ -204,14 +206,19 @@ function render() {
     $('filters-count').hidden = activeCount === 0;
     $('filters-count').textContent = String(activeCount);
 
+    const building = storage.get(KEYS.building);
     $('page-title').textContent = `Rapport d'éclairage — ${D.rangeLabel(range)}`;
     $('page-subtitle').textContent = `${activeFilterText(filters)}${prevRange ? ` · comparé à ${D.rangeLabel(prevRange)}` : ''}`;
+    // El título de la pestaña es también el nombre que el navegador propone para el PDF
+    document.title = ['Rapport d\'éclairage', building, D.rangeLabel(range)].filter(Boolean).join(' — ');
+    renderChips(filters);
 
     const notice = $('notice');
     notice.textContent = incomplete.join(' ');
     notice.hidden = incomplete.length === 0;
 
     renderKpis(current, previous, prevRange, filtered, months, incomplete.length > 0);
+    renderHighlights(current, previous, range, prevRange, incomplete.length > 0, filtered, months);
     renderMonthly(filtered, months, range);
     renderDocs(filtered, months);
     renderCategories(current);
@@ -222,9 +229,12 @@ function render() {
     renderRecent(current);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-    $('page-footer').textContent = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
+    const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
         + `${state.totalInSheet && state.totalInSheet > state.records.length ? ` (sur ${fmt(state.totalInSheet)} dans la feuille)` : ''}`
         + ` · Généré le ${generated} · Les réceptions de matériel ne sont pas comptées.`;
+    $('page-footer').textContent = footer;
+    // En papel la misma información va en el encabezado, como en un documento
+    $('print-meta').textContent = footer;
 }
 
 function setDelta(element, current, previous, prevRange, incomplete) {
@@ -249,29 +259,155 @@ function setDelta(element, current, previous, prevRange, incomplete) {
     element.textContent = `${arrow} ${sign}${fmt(Math.abs(diff))}${pct !== null ? ` (${sign}${fmt(Math.abs(pct))} %)` : ''} vs ${D.rangeLabel(prevRange)}`;
 }
 
+// Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)
+function setNumber(element, value, digits = 0) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const from = Number(element.dataset.value || 0);
+    element.dataset.value = String(value);
+    if (state.printing || reduced || from === value) {
+        element.textContent = fmt(value, digits);
+        return;
+    }
+    const start = performance.now();
+    const duration = 550;
+    const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        element.textContent = fmt(from + (value - from) * eased, t < 1 ? 0 : digits);
+        if (t < 1 && element.dataset.value === String(value)) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+// Mini-gráfica de tendencia: los últimos meses en gris, el último (el período) marcado con un punto de color
+function renderSpark(id, values) {
+    const svg = $(id);
+    if (!svg) return;
+    const width = 112;
+    const height = 36;
+    const points = D.sparklinePoints(values, width, height);
+    if (points.length < 2) {
+        svg.replaceChildren();
+        return;
+    }
+    const ns = 'http://www.w3.org/2000/svg';
+    const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x} ${point.y}`).join(' ');
+    const last = points[points.length - 1];
+    const area = document.createElementNS(ns, 'path');
+    area.setAttribute('class', 'spark-area');
+    area.setAttribute('d', `${path} L${last.x} ${height} L${points[0].x} ${height} Z`);
+    const line = document.createElementNS(ns, 'path');
+    line.setAttribute('class', 'spark-line');
+    line.setAttribute('d', path);
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('class', 'spark-dot');
+    dot.setAttribute('cx', last.x);
+    dot.setAttribute('cy', last.y);
+    dot.setAttribute('r', 4);
+    svg.replaceChildren(area, line, dot);
+}
+
 function renderKpis(current, previous, prevRange, filtered, months, incomplete) {
     const now = D.summary(current);
     const before = previous ? D.summary(previous) : null;
 
-    $('k-bulbs').textContent = fmt(now.bulbs);
-    $('k-bons').textContent = fmt(now.bons);
-    $('k-tournees').textContent = fmt(now.tournees);
+    setNumber($('k-bulbs'), now.bulbs);
+    setNumber($('k-bons'), now.bons);
+    setNumber($('k-tournees'), now.tournees);
+    // Tendencia de los 6 últimos meses hasta el final del período
+    const trend = D.monthlySeries(filtered, months.slice(-6));
+    renderSpark('s-bulbs', trend.map(item => item.bulbs));
+    renderSpark('s-bons', trend.map(item => item.bons));
+    renderSpark('s-tournees', trend.map(item => item.tournees));
     setDelta($('k-bulbs-delta'), now.bulbs, before ? before.bulbs : null, prevRange, incomplete);
     setDelta($('k-bons-delta'), now.bons, before ? before.bons : null, prevRange, incomplete);
     setDelta($('k-tournees-delta'), now.tournees, before ? before.tournees : null, prevRange, incomplete);
 
     const { average, months: averageMonths } = D.averagePerMonth(filtered, months);
-    $('k-average').textContent = fmt(average, average < 10 ? 1 : 0);
+    setNumber($('k-average'), Math.round(average * (average < 10 ? 10 : 1)) / (average < 10 ? 10 : 1), average < 10 ? 1 : 0);
     $('k-average-note').textContent = averageMonths
         ? `ampoules / mois · sur ${averageMonths} mois complet${averageMonths > 1 ? 's' : ''}`
         : 'Pas encore de mois complet';
 
     const top = D.rankBy(current, etageGroupKey, etageLabel)[0];
+    const share = top && now.bulbs ? Math.round((top.value / now.bulbs) * 100) : 0;
     $('k-etage').textContent = top ? top.label : '–';
     $('k-etage').title = top ? top.label : '';
-    $('k-etage-note').textContent = top
-        ? `${fmt(top.value)} ampoules (${fmt(now.bulbs ? Math.round((top.value / now.bulbs) * 100) : 0)} %)`
-        : 'Aucune donnée';
+    $('k-etage-note').textContent = top ? `${fmt(top.value)} ampoules · ${fmt(share)} % du total` : 'Aucune donnée';
+    $('k-etage-meter').style.width = `${share}%`;
+}
+
+function articleNames(records) {
+    const names = new Map();
+    records.forEach(record => {
+        const key = record.id_item || record.description;
+        if (key && !names.has(key)) names.set(key, record.description || key);
+    });
+    return names;
+}
+
+function renderHighlights(current, previous, range, prevRange, inProgress, filtered, months) {
+    const names = articleNames(current);
+    const items = D.highlights({
+        current, previous, range, prevRange, inProgress,
+        series: D.monthlySeries(filtered, months),
+        articleName: (key) => names.get(key) || key
+    });
+    $('highlights').replaceChildren(...items.map(item => {
+        const li = document.createElement('li');
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-rounded';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = item.icon;
+        const text = document.createElement('span');
+        text.textContent = item.text;
+        li.append(icon, text);
+        return li;
+    }));
+}
+
+// Filtros activos como etiquetas: tocar una la quita
+function renderChips(filters) {
+    const chips = FILTER_FIELDS.filter(field => filters[field]).map(field => {
+        const value = filters[field];
+        const label = field === 'etage' ? etageLabel(value) : field === 'motif' ? D.motifLabel(value) : value;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.setAttribute('aria-label', `Retirer le filtre ${FILTER_LABELS[field]} : ${label}`);
+        const text = document.createElement('span');
+        text.className = 'chip-label';
+        const name = document.createElement('strong');
+        name.textContent = `${FILTER_LABELS[field]} `;
+        text.append(name, label);
+        const close = document.createElement('span');
+        close.className = 'material-symbols-rounded';
+        close.setAttribute('aria-hidden', 'true');
+        close.textContent = 'close';
+        chip.append(text, close);
+        chip.addEventListener('click', () => {
+            $(`f-${field}`).value = '';
+            refresh();
+        });
+        return chip;
+    });
+    $('active-chips').replaceChildren(...chips);
+}
+
+// Cambio de filtro: todo se redibuja a la vez, con un breve atenuado para que se note
+function refresh() {
+    const content = $('content');
+    content.classList.add('is-updating');
+    render();
+    setTimeout(() => content.classList.remove('is-updating'), 180);
+}
+
+function applyBuilding() {
+    const building = storage.get(KEYS.building);
+    const eyebrow = $('eyebrow');
+    eyebrow.textContent = building;
+    eyebrow.hidden = !building;
+    $('brand-building').textContent = building || 'Tableau de bord';
 }
 
 // Opciones comunes: tipografía, ejes de línea fina, sin rejilla discontinua, tooltip sobrio
@@ -482,11 +618,7 @@ function renderMotifs(current) {
 
 function renderArticles(current) {
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    const names = new Map();
-    current.forEach(record => {
-        const key = record.id_item || record.description;
-        if (key && !names.has(key)) names.set(key, record.description || key);
-    });
+    const names = articleNames(current);
     const rows = D.topWithOthers(D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key), 8, 'Autres articles');
     renderRanking('articles', rows, row => (row.isOther ? neutral.muted : neutral.ink), 'Articles les plus remplacés', 'Article');
 }
@@ -534,7 +666,7 @@ function renderRecent(current) {
         return tr;
     }));
     $('recent-sub').textContent = current.length
-        ? `Les ${Math.min(RECENT_ROWS, current.length)} plus récentes de la période, sur ${fmt(current.length)} lignes`
+        ? `Les plus récentes de la période, sur ${fmt(current.length)} lignes`
         : 'Aucune intervention pour ces filtres';
 }
 
@@ -601,20 +733,21 @@ async function importCsv(file) {
 }
 
 function openConnect() {
+    $('building-name').value = storage.get(KEYS.building);
     $('api-url').value = storage.get(KEYS.url);
     $('api-token').value = storage.get(KEYS.token);
     $('connect-dialog').showModal();
 }
 
 function bindUi() {
-    $('f-period').addEventListener('change', (event) => { state.period = event.target.value; render(); });
-    FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', render));
+    $('f-period').addEventListener('change', (event) => { state.period = event.target.value; refresh(); });
+    FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', refresh));
     $('reset-filters').addEventListener('click', () => {
         FILTER_FIELDS.forEach(field => { $(`f-${field}`).value = ''; });
         const periodSelect = $('f-period');
         periodSelect.value = D.defaultPeriod(state.records);
         state.period = periodSelect.value;
-        render();
+        refresh();
     });
 
     $('filters-toggle').addEventListener('click', () => {
@@ -632,9 +765,15 @@ function bindUi() {
     $('empty-connect').addEventListener('click', openConnect);
     $('connect-cancel').addEventListener('click', () => $('connect-dialog').close());
     $('connect-form').addEventListener('submit', () => {
-        storage.set(KEYS.url, $('api-url').value.trim());
-        storage.set(KEYS.token, $('api-token').value.trim());
-        fetchLive();
+        const url = $('api-url').value.trim();
+        const apiToken = $('api-token').value.trim();
+        const connectionChanged = url !== storage.get(KEYS.url) || apiToken !== storage.get(KEYS.token);
+        storage.set(KEYS.building, $('building-name').value.trim());
+        storage.set(KEYS.url, url);
+        storage.set(KEYS.token, apiToken);
+        applyBuilding();
+        if (connectionChanged && url) fetchLive();
+        else if (state.records.length) render();
     });
     ['csv-input', 'empty-csv'].forEach(id => $(id).addEventListener('change', (event) => {
         importCsv(event.target.files[0]);
@@ -692,6 +831,7 @@ function bindUi() {
 
 async function init() {
     applySavedTheme();
+    applyBuilding();
     bindUi();
     // Primero lo que ya hay en este navegador (inmediato), luego la hoja en vivo
     const cached = storage.json(KEYS.cache);

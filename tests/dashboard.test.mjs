@@ -103,3 +103,39 @@ test('el informe abre en el mes anterior si el mes en curso acaba de empezar', (
     assert.equal(D.defaultPeriod(D.prepareRecords([rec({ date: '2026-12-02' })]), new Date(2026, 11, 3)), '2026-12');
     assert.equal(D.defaultPeriod([]), '');
 });
+
+test('faits marquants: variación, piso, artículo y motivo principal', () => {
+    const current = D.prepareRecords([
+        rec({ etage: '9', id_item: 'T-1', quantite: 6, motif: 'Grillée' }),
+        rec({ etage: '9', id_item: 'T-1', quantite: 3, motif: 'Grillée' }),
+        rec({ etage: '2', id_item: 'P-2', quantite: 3, motif: 'Fin de vie' })
+    ]);
+    const previous = D.prepareRecords([rec({ date: '2026-10-05', quantite: 16 })]);
+    const items = D.highlights({
+        current, previous,
+        range: { from: '2026-11', to: '2026-11' }, prevRange: { from: '2026-10', to: '2026-10' },
+        inProgress: false, series: [], articleName: (key) => (key === 'T-1' ? 'Tube T8' : key)
+    });
+    assert.deepEqual(items.map(item => item.text), [
+        '12 ampoules remplacées, en baisse de 25 % par rapport à octobre 2026.',
+        'Étage 9 concentre 75 % des remplacements (9 ampoules).',
+        "Tube T8 est l'article le plus remplacé : 9 ampoules (75 %).",
+        'Motif principal : Grillée (75 % des ampoules avec un motif).'
+    ]);
+});
+
+test('faits marquants: mes en curso, sin motivos suficientes y período vacío', () => {
+    const current = D.prepareRecords([rec({ quantite: 4, motif: '' })]);
+    const series = [{ month: '2026-09', bulbs: 30 }, { month: '2026-10', bulbs: 50 }, { month: '2026-11', bulbs: 4 }];
+    const items = D.highlights({ current, previous: null, range: { from: '2026-11', to: '2026-11' }, inProgress: true, series });
+    assert.equal(items[0].text, "novembre 2026 est en cours : 4 ampoules remplacées jusqu'ici.");
+    assert.equal(items.at(-1).text, 'Mois le plus chargé sur 3 mois : octobre 2026 (50 ampoules).');
+    assert.equal(D.highlights({ current: [], previous: null, range: { from: '2026-11', to: '2026-11' } })[0].icon, 'info');
+});
+
+test('sparklinePoints escala los valores al cuadro, del mínimo al máximo', () => {
+    assert.deepEqual(D.sparklinePoints([0, 10, 5], 100, 30), [{ x: 4, y: 26 }, { x: 50, y: 4 }, { x: 96, y: 15 }]);
+    assert.deepEqual(D.sparklinePoints([20, 30], 100, 30).map(point => point.y), [26, 4]);
+    assert.deepEqual(D.sparklinePoints([7, 7], 100, 30).map(point => point.y), [26, 26]);
+    assert.deepEqual(D.sparklinePoints([], 100, 30), []);
+});

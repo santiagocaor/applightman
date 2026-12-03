@@ -21,10 +21,10 @@
         <!-- Barra lateral: marca, filtros y origen de los datos -->
         <aside class="sidebar" id="sidebar" aria-label="Filtres">
             <div class="brand">
-                <img src="../assets/img/icon-192.png" alt="" width="36" height="36">
+                <img src="../assets/img/icon-192.png" alt="" width="40" height="40">
                 <div>
                     <strong>Lightman</strong>
-                    <span>Tableau de bord</span>
+                    <span id="brand-building">Tableau de bord</span>
                 </div>
             </div>
 
@@ -35,31 +35,32 @@
             </button>
 
             <form class="filters" id="filters-panel" autocomplete="off">
+                <p class="sidebar-title">Filtres</p>
                 <label class="field">
-                    <span>Période</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">calendar_month</span> Période</span>
                     <select id="f-period" name="period"></select>
                 </label>
                 <label class="field">
-                    <span>Locataire</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">apartment</span> Locataire</span>
                     <select id="f-locataire" name="locataire"><option value="">Tous les locataires</option></select>
                 </label>
                 <label class="field">
-                    <span>Étage</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">layers</span> Étage</span>
                     <select id="f-etage" name="etage"><option value="">Tous les étages</option></select>
                 </label>
                 <label class="field">
-                    <span>Catégorie</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">category</span> Catégorie</span>
                     <select id="f-categorie" name="categorie"><option value="">Toutes les catégories</option></select>
                 </label>
                 <label class="field">
-                    <span>Type de tâche</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">assignment</span> Type de tâche</span>
                     <select id="f-tache" name="tache"><option value="">Tous les types</option></select>
                 </label>
                 <label class="field">
-                    <span>Motif</span>
+                    <span><span class="material-symbols-rounded" aria-hidden="true">flag</span> Motif</span>
                     <select id="f-motif" name="motif"><option value="">Tous les motifs</option></select>
                 </label>
-                <button type="button" class="btn btn-ghost" id="reset-filters">
+                <button type="button" class="btn btn-sidebar" id="reset-filters">
                     <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span> Réinitialiser
                 </button>
             </form>
@@ -67,13 +68,13 @@
             <div class="source" id="source">
                 <p class="source-status" id="source-status" role="status">Chargement…</p>
                 <div class="source-actions">
-                    <button type="button" class="btn btn-ghost" id="refresh-btn" title="Recharger les données de la feuille">
+                    <button type="button" class="btn btn-sidebar" id="refresh-btn" title="Recharger les données de la feuille">
                         <span class="material-symbols-rounded" aria-hidden="true">sync</span> Actualiser
                     </button>
-                    <button type="button" class="btn btn-ghost" id="connect-btn" title="Adresse Apps Script et jeton">
-                        <span class="material-symbols-rounded" aria-hidden="true">link</span> Connexion
+                    <button type="button" class="btn btn-sidebar" id="connect-btn" title="Nom du bâtiment, adresse Apps Script et jeton">
+                        <span class="material-symbols-rounded" aria-hidden="true">settings</span> Paramètres
                     </button>
-                    <label class="btn btn-ghost" title="Fichier CSV de la feuille Registros">
+                    <label class="btn btn-sidebar" title="Fichier CSV de la feuille Registros">
                         <span class="material-symbols-rounded" aria-hidden="true">upload_file</span> Importer un CSV
                         <input type="file" id="csv-input" accept=".csv,text/csv" hidden>
                     </label>
@@ -83,9 +84,17 @@
 
         <main class="main" id="main">
             <header class="page-header">
-                <div>
+                <div class="page-heading">
+                    <!-- En papel: logo y nombre del edificio, como encabezado de un documento -->
+                    <div class="print-brand" aria-hidden="true">
+                        <img src="../assets/img/icon-192.png" alt="" width="28" height="28">
+                        <span>Lightman · Rapport d'éclairage</span>
+                    </div>
+                    <p class="eyebrow" id="eyebrow" hidden></p>
                     <h1 id="page-title">Rapport d'éclairage</h1>
                     <p class="page-subtitle" id="page-subtitle"></p>
+                    <p class="print-meta" id="print-meta"></p>
+                    <div class="chips" id="active-chips" aria-label="Filtres actifs"></div>
                 </div>
                 <div class="header-actions">
                     <button type="button" class="icon-btn" id="theme-btn" aria-label="Changer de thème" title="Changer de thème">
@@ -105,7 +114,7 @@
                 <h2>Aucune donnée à afficher</h2>
                 <p>Ouvrez ce tableau dans le navigateur où l'app Lightman est configurée, ou connectez-le à la feuille avec l'adresse Apps Script et le jeton. Vous pouvez aussi importer un fichier CSV de la feuille Registros.</p>
                 <div class="empty-actions">
-                    <button type="button" class="btn btn-primary" id="empty-connect">Connexion</button>
+                    <button type="button" class="btn btn-primary" id="empty-connect">Paramètres</button>
                     <label class="btn btn-ghost">Importer un CSV<input type="file" id="empty-csv" accept=".csv,text/csv" hidden></label>
                 </div>
             </section>
@@ -113,30 +122,69 @@
             <div class="content" id="content" hidden>
                 <section class="kpis" aria-label="Indicateurs clés">
                     <article class="kpi kpi-hero">
-                        <span class="kpi-label">Ampoules remplacées</span>
-                        <span class="kpi-value" id="k-bulbs">–</span>
-                        <span class="kpi-delta" id="k-bulbs-delta"></span>
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">lightbulb</span></span>
+                            <span class="kpi-label">Ampoules remplacées</span>
+                        </div>
+                        <span class="kpi-value" id="k-bulbs" data-value="0">–</span>
+                        <div class="kpi-bottom">
+                            <span class="kpi-delta" id="k-bulbs-delta"></span>
+                            <svg class="spark" id="s-bulbs" viewBox="0 0 112 36" aria-hidden="true"></svg>
+                        </div>
                     </article>
                     <article class="kpi">
-                        <span class="kpi-label">Bons de travail</span>
-                        <span class="kpi-value" id="k-bons">–</span>
-                        <span class="kpi-delta" id="k-bons-delta"></span>
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></span>
+                            <span class="kpi-label">Bons de travail</span>
+                        </div>
+                        <span class="kpi-value" id="k-bons" data-value="0">–</span>
+                        <div class="kpi-bottom">
+                            <span class="kpi-delta" id="k-bons-delta"></span>
+                            <svg class="spark" id="s-bons" viewBox="0 0 112 36" aria-hidden="true"></svg>
+                        </div>
                     </article>
                     <article class="kpi">
-                        <span class="kpi-label">Tournées</span>
-                        <span class="kpi-value" id="k-tournees">–</span>
-                        <span class="kpi-delta" id="k-tournees-delta"></span>
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">route</span></span>
+                            <span class="kpi-label">Tournées</span>
+                        </div>
+                        <span class="kpi-value" id="k-tournees" data-value="0">–</span>
+                        <div class="kpi-bottom">
+                            <span class="kpi-delta" id="k-tournees-delta"></span>
+                            <svg class="spark" id="s-tournees" viewBox="0 0 112 36" aria-hidden="true"></svg>
+                        </div>
                     </article>
                     <article class="kpi">
-                        <span class="kpi-label">Moyenne mensuelle</span>
-                        <span class="kpi-value" id="k-average">–</span>
-                        <span class="kpi-delta neutral" id="k-average-note"></span>
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">insights</span></span>
+                            <span class="kpi-label">Moyenne mensuelle</span>
+                        </div>
+                        <span class="kpi-value" id="k-average" data-value="0">–</span>
+                        <div class="kpi-bottom">
+                            <span class="kpi-delta neutral" id="k-average-note"></span>
+                        </div>
                     </article>
                     <article class="kpi">
-                        <span class="kpi-label">Étage le plus actif</span>
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">domain</span></span>
+                            <span class="kpi-label">Étage le plus actif</span>
+                        </div>
                         <span class="kpi-value kpi-value-text" id="k-etage">–</span>
-                        <span class="kpi-delta neutral" id="k-etage-note"></span>
+                        <div class="kpi-bottom kpi-bottom-stack">
+                            <span class="kpi-delta neutral" id="k-etage-note"></span>
+                            <span class="meter" aria-hidden="true"><span class="meter-fill" id="k-etage-meter"></span></span>
+                        </div>
                     </article>
+                </section>
+
+                <section class="card highlights" aria-labelledby="highlights-title">
+                    <header class="card-header">
+                        <div>
+                            <h2 id="highlights-title"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span> Faits marquants</h2>
+                            <p class="card-sub">Résumé automatique de la période</p>
+                        </div>
+                    </header>
+                    <ul class="highlight-list" id="highlights"></ul>
                 </section>
 
                 <section class="grid" aria-label="Graphiques">
@@ -150,7 +198,6 @@
                         </header>
                         <div class="chart-box" style="height: 260px"><canvas id="c-monthly" role="img"></canvas></div>
                         <div class="table-box" hidden></div>
-                        <p class="card-note" id="monthly-note" hidden></p>
                     </article>
 
                     <article class="card card-wide" data-chart="docs">
@@ -248,14 +295,18 @@
         </main>
     </div>
 
-    <!-- Conexión a la hoja: se guarda solo en este navegador (las mismas claves que la app) -->
+    <!-- Parámetros: se guardan solo en este navegador (la conexión usa las mismas claves que la app) -->
     <dialog class="dialog" id="connect-dialog" aria-labelledby="connect-title">
         <form method="dialog" id="connect-form">
-            <h2 id="connect-title">Connexion à la feuille</h2>
-            <p class="dialog-help">Les mêmes valeurs que dans les paramètres de l'app. Elles restent uniquement dans ce navigateur.</p>
+            <h2 id="connect-title">Paramètres</h2>
+            <p class="dialog-help">Ces informations restent uniquement dans ce navigateur : elles ne sont jamais publiées.</p>
+            <label class="field">
+                <span>Nom du bâtiment</span>
+                <input type="text" id="building-name" maxlength="60" placeholder="Affiché dans l'en-tête et sur le PDF">
+            </label>
             <label class="field">
                 <span>Adresse Apps Script (/exec)</span>
-                <input type="url" id="api-url" required placeholder="https://script.google.com/macros/s/.../exec">
+                <input type="url" id="api-url" placeholder="https://script.google.com/macros/s/.../exec">
             </label>
             <label class="field">
                 <span>Jeton d'accès</span>
@@ -263,7 +314,7 @@
             </label>
             <div class="dialog-actions">
                 <button type="button" class="btn btn-ghost" id="connect-cancel">Annuler</button>
-                <button type="submit" class="btn btn-primary">Enregistrer et charger</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
             </div>
         </form>
     </dialog>
