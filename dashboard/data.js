@@ -3,10 +3,10 @@
 // Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
 import {
     toDateOnly, recordMonthKey, isReceptionTask, docReference, etageGroupKey, etageLabel,
-    monthRange, naturalCompare, incompleteMonths, monthlyAverage, ELEVATOR_GROUP
+    monthRange, naturalCompare, incompleteMonths, weightedMonthlyAverage, trackingPeriod, ELEVATOR_GROUP
 } from '../js/utils.js';
 
-export { etageLabel, ELEVATOR_GROUP };
+export { etageLabel, ELEVATOR_GROUP, trackingPeriod };
 
 // Valor del filtro "Motif" para los registros que aún no tienen motivo
 export const NO_MOTIF = '__sans-motif__';
@@ -327,12 +327,17 @@ export function chartMonths(range, records) {
     return monthRange(from < months[0] ? months[0] : from, range.to);
 }
 
-// Media mensual de ampoules sobre los meses completos de la ventana
-export function averagePerMonth(records, months, now = new Date()) {
+// Media mensual de ampoules en la ventana, ponderada: el primer mes y el mes en curso cuentan
+// como la parte del mes que cubre el seguimiento (period, de trackingPeriod sobre todos los registros)
+export function averagePerMonth(records, months, period) {
     const totals = {};
     monthlySeries(records, months).forEach(item => { totals[item.month] = item.bulbs; });
-    const incomplete = new Set(incompleteMonths(records, now).keys());
-    return monthlyAverage(totals, now, incomplete);
+    return weightedMonthlyAverage(totals, period, months);
+}
+
+// "8 juin 2026"
+export function dayLabel(date) {
+    return `${date.getDate()} ${MONTHS_LONG[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 // Meses incompletos (inicio del historial a mitad de mes, mes en curso) con su explicación

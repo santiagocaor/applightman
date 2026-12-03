@@ -687,8 +687,6 @@ export function monthInPeriod(monthKey, period, now = new Date()) {
     return monthKey === period;
 }
 
-// Promedio mensual sobre meses completos del calendario, incluidos los meses sin registros.
-// El mes en curso se deja fuera mientras existan meses anteriores, porque aún está a medias.
 // Meses que los registros no cubren enteros: el mes en curso y el primer mes si los datos empiezan
 // después del día 1. Devuelve un Map mes -> motivo, para marcarlos en las gráficas.
 export function incompleteMonths(records, now = new Date()) {
@@ -708,23 +706,67 @@ export function incompleteMonths(records, now = new Date()) {
     return result;
 }
 
-// También se dejan fuera los meses incompletos que se indiquen (p. ej. el primero, si los datos empiezan a mitad de mes).
-export function monthlyAverage(monthlyTotals, now = new Date(), incomplete = new Set()) {
-    let keys = Object.keys(monthlyTotals).sort();
-    if (keys.length === 0) return { average: 0, months: 0 };
+// Días de calendario entre dos fechas, ambas incluidas
+export function daysBetween(start, end) {
+    const from = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+    const to = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+    return Math.round((to - from) / 86400000) + 1;
+}
 
-    const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const skip = new Set([currentKey, ...incomplete]);
-    const complete = keys.filter(key => !skip.has(key));
-    if (complete.length > 0) {
-        keys = complete;
-    } else if (keys.length > 1 && keys.includes(currentKey)) {
-        keys = keys.filter(key => key !== currentKey);
-    }
+// Días sin registros a partir de los cuales se considera que el seguimiento se detuvo
+export const TRACKING_IDLE_DAYS = 30;
 
-    const months = monthIndex(keys[keys.length - 1]) - monthIndex(keys[0]) + 1;
-    const total = keys.reduce((sum, key) => sum + monthlyTotals[key], 0);
-    return { average: total / months, months };
+// Período de seguimiento: del primer registro a hoy. Si no hay registros desde hace más de
+// TRACKING_IDLE_DAYS días, termina en el último registro, para no contar como trabajados
+// los días en que ya no se trabajaba. null si no hay fechas válidas.
+export function trackingPeriod(records, now = new Date()) {
+    let first = null;
+    let last = null;
+    records.forEach(record => {
+        const raw = record.date || record.fecha;
+        if (!raw) return;
+        const d = parseRecordDate(raw);
+        if (isNaN(d)) return;
+        if (first === null || d < first) first = d;
+        if (last === null || d > last) last = d;
+    });
+    if (first === null) return null;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const idleDays = Math.round((today - last) / 86400000);
+    const stopped = idleDays > TRACKING_IDLE_DAYS;
+    return { start: first, end: stopped ? last : today, stopped };
+}
+
+// Parte de un mes AAAA-MM que cubre el seguimiento, en días de calendario (0 a 1).
+// Junio empezado el 8 vale 23/30 = 0,77; diciembre hasta el 3 vale 3/31 = 0,10.
+export function monthCoverage(key, period) {
+    if (!period) return 0;
+    const [year, month] = key.split('-').map(Number);
+    const monthStart = new Date(year, month - 1, 1);
+    const monthEnd = new Date(year, month, 0);
+    const from = period.start > monthStart ? period.start : monthStart;
+    const to = period.end < monthEnd ? period.end : monthEnd;
+    if (from > to) return 0;
+    return daysBetween(from, to) / monthEnd.getDate();
+}
+
+// Media mensual ponderada: total de ampoules dividido entre los meses trabajados, donde los meses
+// parciales (el primero y el mes en curso) cuentan como la fracción de días del mes cubierta.
+// months: meses que entran en el cálculo (por defecto, del primero al último de monthlyTotals).
+// Devuelve { average, months } con months = meses equivalentes (p. ej. 6,9).
+export function weightedMonthlyAverage(monthlyTotals, period, months = null) {
+    const keys = Object.keys(monthlyTotals).sort();
+    const list = months || (keys.length ? monthRange(keys[0], keys[keys.length - 1]) : []);
+    let total = 0;
+    let weight = 0;
+    list.forEach(key => {
+        const coverage = monthCoverage(key, period);
+        if (coverage <= 0) return;
+        weight += coverage;
+        total += Number(monthlyTotals[key] || 0);
+    });
+    if (weight <= 0) return { average: 0, months: 0 };
+    return { average: total / weight, months: weight };
 }
 
 // Admite números y textos como "4,50" o "4.50 $"; devuelve null si no hay un precio válido

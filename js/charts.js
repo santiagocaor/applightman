@@ -1,5 +1,5 @@
 // js/charts.js
-import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, monthlyAverage, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
+import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingPeriod, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
 
@@ -38,8 +38,22 @@ const LONG_MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
 
 // Meses que los datos no cubren enteros (el primero si empieza a mitad de mes, y el mes en curso).
 // Se calculan sobre todos los registros: un filtro no cambia qué meses están completos.
+function consumptionRecords() {
+    return store.getAllRecords().filter(r => !isReceptionTask(r.tache));
+}
+
 function currentIncompleteMonths() {
-    return incompleteMonths(store.getAllRecords().filter(r => !isReceptionTask(r.tache)));
+    return incompleteMonths(consumptionRecords());
+}
+
+// Fecha larga en francés: "8 juin 2026"
+function longDate(d) {
+    return `${d.getDate()} ${LONG_MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// Meses equivalentes con una cifra decimal: "5,9 mois"
+function monthsText(value) {
+    return `${fmt(value, Number.isInteger(Math.round(value * 10) / 10) ? 0 : 1)} mois`;
 }
 
 // Color con transparencia (lo usa el informe impreso para los meses incompletos)
@@ -48,18 +62,19 @@ function fadeColor(hex, partial) {
 }
 
 // Nota bajo el bloque de tendencias: qué meses están incompletos y por qué
-function renderIncompleteNote(incomplete) {
+function renderIncompleteNote(incomplete, period) {
     const note = document.getElementById('partial-months-note');
     if (!note) return;
+    const start = period ? `Début du suivi : ${longDate(period.start)}${period.stopped ? `, dernier relevé le ${longDate(period.end)}` : ''}. ` : '';
     const parts = [...incomplete.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, info]) => {
         const [y, m] = key.split('-');
         const name = `${LONG_MONTH_NAMES[parseInt(m, 10) - 1]} ${y}`;
         return info.kind === 'start' ? `${name} (données à partir du ${info.day})` : `${name} (mois en cours, jusqu'au ${info.day})`;
     });
     note.textContent = parts.length
-        ? `Mois incomplets : ${parts.join(' et ')}. Ils ne comptent pas dans la moyenne mensuelle.`
-        : '';
-    note.classList.toggle('hidden-field', parts.length === 0);
+        ? `${start}Mois incomplets : ${parts.join(' et ')}. Dans la moyenne mensuelle, ils comptent au prorata des jours couverts.`
+        : start.trim();
+    note.classList.toggle('hidden-field', note.textContent === '');
 }
 
 function periodLabel(value) {
@@ -179,7 +194,8 @@ export function updateDashboard() {
     });
     const sortedMonths = Object.keys(monthlyData).sort();
     const incomplete = currentIncompleteMonths();
-    renderIncompleteNote(incomplete);
+    const period = trackingPeriod(consumptionRecords());
+    renderIncompleteNote(incomplete, period);
     const monthlyLabels = sortedMonths.map(key => shortMonthLabel(key));
     const monthlyValues = sortedMonths.map(key => monthlyData[key]);
 
@@ -250,8 +266,9 @@ export function updateDashboard() {
 
     renderMonthlyTrend(document.getElementById('stat-trend-total'), monthlyData, 'Consommation globale', incomplete);
 
-    // Promedio sobre meses completos, contando también los meses sin registros
-    const { average: monthlyAvg, months: averageMonths } = monthlyAverage(monthlyData, new Date(), new Set(incomplete.keys()));
+    // Media ponderada: los meses parciales cuentan según los días del mes cubiertos,
+    // y los meses sin registros cuentan como 0
+    const { average: monthlyAvg, months: averageMonths } = weightedMonthlyAverage(monthlyData, period);
     if (ui.elements.statAvg) {
         const avg = fmt(monthlyAvg, 1);
         ui.elements.statAvg.textContent = avg;
@@ -260,7 +277,7 @@ export function updateDashboard() {
     const trendAvgEl = document.getElementById('stat-trend-avg');
     if (trendAvgEl) {
         trendAvgEl.className = 'stat-trend neutral';
-        trendAvgEl.textContent = `Sur ${averageMonths || 1} mois complet${averageMonths > 1 ? 's' : ''}`;
+        trendAvgEl.textContent = averageMonths ? `Sur ${monthsText(averageMonths)} de suivi` : 'Pas encore de données';
     }
 
     if (ui.elements.statTopEtage) {

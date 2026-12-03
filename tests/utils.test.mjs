@@ -24,7 +24,10 @@ import {
     isReceptionTask,
     localDateString,
     locataireKey,
-    monthlyAverage,
+    weightedMonthlyAverage,
+    trackingPeriod,
+    monthCoverage,
+    daysBetween,
     incompleteMonths,
     getCategoryColor,
     setCategoryOrder,
@@ -150,30 +153,61 @@ test('isReceptionTask reconoce las recepciones con y sin acento', () => {
     assert.equal(isReceptionTask(undefined), false);
 });
 
-test('el promedio mensual cuenta los meses sin registros', () => {
-    const { average, months } = monthlyAverage({ '2026-01': 30, '2026-03': 30 }, new Date(2026, 5, 15));
-    assert.equal(months, 3);
-    assert.equal(average, 20);
+test('daysBetween cuenta los días de calendario, ambos incluidos', () => {
+    assert.equal(daysBetween(new Date(2026, 5, 8), new Date(2026, 5, 30)), 23);
+    assert.equal(daysBetween(new Date(2026, 11, 3), new Date(2026, 11, 3)), 1);
+    // Cambio de hora de noviembre: sigue siendo un día por fecha
+    assert.equal(daysBetween(new Date(2026, 10, 1), new Date(2026, 10, 30)), 30);
 });
 
-test('el promedio mensual deja fuera el mes en curso, que está a medias', () => {
-    const { average, months } = monthlyAverage({ '2026-09': 30, '2026-10': 30, '2026-11': 2 }, new Date(2026, 10, 5));
-    assert.equal(months, 2);
-    assert.equal(average, 30);
+test('trackingPeriod va del primer registro a hoy', () => {
+    const period = trackingPeriod([{ fecha: '2026-11-20' }, { fecha: '2026-06-08' }, {}], new Date(2026, 11, 3, 15, 30));
+    assert.deepEqual(period, { start: new Date(2026, 5, 8), end: new Date(2026, 11, 3), stopped: false });
+    assert.equal(trackingPeriod([]), null);
 });
 
-test('si solo hay datos del mes en curso, se usa ese mes', () => {
-    assert.deepEqual(monthlyAverage({ '2026-11': 7 }, new Date(2026, 10, 5)), { average: 7, months: 1 });
+test('trackingPeriod termina en el último registro tras más de 30 días sin registros', () => {
+    const period = trackingPeriod([{ fecha: '2026-06-08' }, { fecha: '2026-09-10' }], new Date(2026, 11, 3));
+    assert.deepEqual(period, { start: new Date(2026, 5, 8), end: new Date(2026, 8, 10), stopped: true });
+    // 30 días justos todavía cuentan como activo
+    assert.equal(trackingPeriod([{ fecha: '2026-11-03' }], new Date(2026, 11, 3)).stopped, false);
 });
 
-test('el promedio mensual sin datos es cero', () => {
-    assert.deepEqual(monthlyAverage({}), { average: 0, months: 0 });
+test('monthCoverage es la parte del mes cubierta en días de calendario', () => {
+    const period = { start: new Date(2026, 5, 8), end: new Date(2026, 11, 3) };
+    assert.equal(monthCoverage('2026-06', period), 23 / 30);
+    assert.equal(monthCoverage('2026-09', period), 1);
+    assert.equal(monthCoverage('2026-12', period), 3 / 31);
+    assert.equal(monthCoverage('2026-05', period), 0);
+    assert.equal(monthCoverage('2027-01', period), 0);
+    assert.equal(monthCoverage('2026-09', null), 0);
 });
 
-test('el promedio mensual cruza el cambio de año', () => {
-    const { average, months } = monthlyAverage({ '2026-11': 10, '2027-01': 20 }, new Date(2027, 5, 1));
-    assert.equal(months, 3);
-    assert.equal(average, 10);
+test('la media mensual ponderada cuenta los meses parciales como fracción', () => {
+    const period = { start: new Date(2026, 5, 8), end: new Date(2026, 11, 3) };
+    const totals = { '2026-06': 115, '2026-07': 150, '2026-08': 150, '2026-09': 150, '2026-10': 150, '2026-11': 150, '2026-12': 15 };
+    const { average, months } = weightedMonthlyAverage(totals, period);
+    const expectedMonths = 23 / 30 + 5 + 3 / 31;
+    assert.ok(Math.abs(months - expectedMonths) < 1e-9);
+    assert.ok(Math.abs(average - 880 / expectedMonths) < 1e-9);
+    // Al llegar al 31 de diciembre, diciembre cuenta como un mes entero
+    assert.equal(monthCoverage('2026-12', { start: period.start, end: new Date(2026, 11, 31) }), 1);
+});
+
+test('la media ponderada cuenta los meses sin registros y cruza el cambio de año', () => {
+    const period = { start: new Date(2026, 10, 1), end: new Date(2027, 0, 31) };
+    assert.deepEqual(weightedMonthlyAverage({ '2026-11': 10, '2027-01': 20 }, period), { average: 10, months: 3 });
+});
+
+test('la media ponderada usa los meses indicados y no cuenta los que el seguimiento no cubre', () => {
+    const period = { start: new Date(2026, 8, 1), end: new Date(2026, 9, 31) };
+    const result = weightedMonthlyAverage({ '2026-09': 30, '2026-10': 10 }, period, ['2026-08', '2026-09', '2026-10', '2026-11']);
+    assert.deepEqual(result, { average: 20, months: 2 });
+});
+
+test('la media ponderada sin datos es cero', () => {
+    assert.deepEqual(weightedMonthlyAverage({}, null), { average: 0, months: 0 });
+    assert.deepEqual(weightedMonthlyAverage({ '2026-09': 5 }, null), { average: 0, months: 0 });
 });
 
 test('monthlyByCategory suma por mes y categoría', () => {
@@ -533,21 +567,6 @@ test('incompleteMonths no marca el primer mes si los datos empiezan el día 1', 
     const result = incompleteMonths([{ fecha: '2026-06-01' }], new Date(2026, 10, 13));
     assert.deepEqual([...result.keys()], ['2026-11']);
     assert.equal(incompleteMonths([]).size, 0);
-});
-
-test('el promedio mensual deja fuera también los meses incompletos indicados', () => {
-    const { average, months } = monthlyAverage(
-        { '2026-06': 9, '2026-07': 30, '2026-08': 30, '2026-09': 2 },
-        new Date(2026, 8, 5),
-        new Set(['2026-06'])
-    );
-    assert.equal(months, 2);
-    assert.equal(average, 30);
-});
-
-test('si todos los meses están incompletos, el promedio usa los que hay', () => {
-    const { average, months } = monthlyAverage({ '2026-11': 7 }, new Date(2026, 10, 5), new Set(['2026-11']));
-    assert.deepEqual({ average, months }, { average: 7, months: 1 });
 });
 
 test('las cuatro categorías principales tienen tonos distintos y conservan su color', () => {
