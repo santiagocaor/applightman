@@ -76,7 +76,8 @@ export const DEFAULT_MOTIFS = [
     { motif: 'Cassée', retire: false },
     { motif: 'Préventif', retire: false },
     { motif: 'Conversion LED', retire: true },
-    { motif: 'Changement de couleur', retire: true }
+    { motif: 'Changement de couleur', retire: true },
+    { motif: 'Changement de référence', retire: true }
 ];
 
 function normalizeMotifs(value) {
