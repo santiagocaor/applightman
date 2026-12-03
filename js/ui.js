@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey } from './utils.js';
+import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -427,9 +427,31 @@ function restoreDraftIfEmpty() {
         if (elements.noteInput) elements.noteInput.value = draft.note || '';
     } finally {
         restoringDraft = false;
+        refreshNumberHints();
     }
     updateVisitSummary();
     if (hasDraftContent(readFormValues())) showToast("Brouillon restauré.", "info");
+}
+
+// Aviso debajo del número de bon o tournée si no tiene 9 cifras. Mientras se escribe solo se avisa si sobran
+// cifras o hay caracteres raros; si faltan, al salir del campo (final). Una vez visible, se actualiza con cada tecla.
+const NUMBER_FIELDS = [['numBonInput', 'bon', 'num_bon-hint'], ['numTacheInput', 'tournee', 'num_tache-hint']];
+
+function updateNumberHint(input, kind, hintId, final) {
+    const hint = document.getElementById(hintId);
+    if (!input || !hint) return;
+    const issue = docNumberIssue(kind, input.value);
+    const show = Boolean(issue && (final || issue.chars || issue.digits > DOC_NUMBER_DIGITS));
+    hint.textContent = show ? docNumberHint(kind, input.value) : '';
+    hint.classList.toggle('hidden-field', !show);
+    input.classList.toggle('input-warning', show);
+    if (show) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+}
+
+// Tras rellenar el formulario por código (visita, borrador, edición), los avisos se calculan como al salir del campo
+export function refreshNumberHints() {
+    NUMBER_FIELDS.forEach(([name, kind, hintId]) => updateNumberHint(elements[name], kind, hintId, true));
 }
 
 // Con "Afficher tous les étages" se ven todos los pisos hasta que se cambie de locataire
@@ -551,6 +573,17 @@ export function initEntryForm() {
         });
     }
     if (elements.etageSelect) elements.etageSelect.addEventListener('change', renderRecentRefs);
+    NUMBER_FIELDS.forEach(([name, kind, hintId]) => {
+        const input = elements[name];
+        if (!input) return;
+        input.addEventListener('input', () => {
+            const hint = document.getElementById(hintId);
+            updateNumberHint(input, kind, hintId, Boolean(hint && !hint.classList.contains('hidden-field')));
+        });
+        input.addEventListener('blur', () => updateNumberHint(input, kind, hintId, true));
+    });
+    // Al cambiar de tarea el número se vacía: su aviso también
+    if (elements.tacheSelect) elements.tacheSelect.addEventListener('change', () => setTimeout(refreshNumberHints, 0));
     const showAllButton = document.getElementById('etage-show-all');
     if (showAllButton) {
         showAllButton.addEventListener('click', () => {
@@ -620,6 +653,7 @@ export function resetFormAndRefresh(keepVisit = false) {
 
     if (visit) saveDraftNow();
     updateVisitSummary();
+    refreshNumberHints();
 }
 
 // Devuelve al formulario los datos de la visita para anotar otra línea del mismo bon o tournée
@@ -637,6 +671,7 @@ function restoreVisit(visit) {
         if (elements.numSoumissionInput) elements.numSoumissionInput.value = visit.numSoumission;
         if (elements.numTacheInput) elements.numTacheInput.value = visit.numTache;
     }
+    refreshNumberHints();
 }
 
 const HISTORY_MONTH_NAMES = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -967,6 +1002,7 @@ export function renderHistory() {
                 if (elements.numTacheInput) elements.numTacheInput.value = record.num_tache || "";
                 if (elements.numBonInput) elements.numBonInput.value = record.num_bon || "";
                 if (elements.numSoumissionInput) elements.numSoumissionInput.value = record.num_soumission || "";
+                refreshNumberHints();
                 
                 let recordCat = record.categorie || "";
                 let recordDesc = record.description || "";

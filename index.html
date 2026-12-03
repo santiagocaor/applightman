@@ -62,10 +62,6 @@
                             <input type="date" id="date" name="date" required>
                             <span id="date-display" class="date-display-overlay"></span>
                         </div>
-                        <div class="quick-dates">
-                            <button type="button" class="quick-date-btn" data-quick-date="0">Aujourd'hui</button>
-                            <button type="button" class="quick-date-btn" data-quick-date="-1">Hier</button>
-                        </div>
                     </div>
 
                     <div class="form-group">
@@ -78,7 +74,8 @@
 
                     <div class="form-group hidden-field" id="group-bon">
                         <label for="num_bon"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Bon de travail</label>
-                        <input type="text" id="num_bon" name="num_bon" placeholder="Numéro du bon de travail">
+                        <input type="text" id="num_bon" name="num_bon" placeholder="Numéro du bon de travail" inputmode="numeric" aria-describedby="num_bon-hint">
+                        <p id="num_bon-hint" class="field-warning hidden-field" role="status" aria-live="polite"></p>
                     </div>
 
                     <div class="form-group hidden-field" id="group-soumission">
@@ -88,7 +85,8 @@
 
                     <div class="form-group hidden-field" id="group-tache-num">
                         <label for="num_tache"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Tournée</label>
-                        <input type="text" id="num_tache" name="num_tache" placeholder="Numéro de la tournée">
+                        <input type="text" id="num_tache" name="num_tache" placeholder="Numéro de la tournée" inputmode="numeric" aria-describedby="num_tache-hint">
+                        <p id="num_tache-hint" class="field-warning hidden-field" role="status" aria-live="polite"></p>
                     </div>
 
                     <p id="visit-summary" class="visit-summary hidden-field" role="status"></p>
@@ -134,11 +132,8 @@
                         </select>
                     </div>
 
-                    <div class="form-group id-compact">
-                        <label for="id_item"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">qr_code_scanner</span> Id</label>
-                        <input type="text" id="id_item" name="id_item" readonly
-                            placeholder="Automatique selon la description">
-                    </div>
+                    <!-- El Id se rellena solo según la descripción; no se muestra, pero se guarda con el registro -->
+                    <input type="hidden" id="id_item" name="id_item">
 
                     <div class="form-group">
                         <label for="quantite"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Quantité</label>

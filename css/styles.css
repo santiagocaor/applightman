@@ -1538,6 +1538,35 @@ body {
 }
 
 /* Nota de Notes: dónde se guardan */
+/* Aviso del número de bon o tournée que no tiene 9 cifras */
+.field-warning {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin: 0.35rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #9a3412;
+}
+
+.field-warning::before {
+    content: "⚠";
+}
+
+input.input-warning {
+    border-color: #c2410c;
+    box-shadow: 0 0 0 1px #c2410c;
+}
+
+:root[data-theme="dark"] .field-warning {
+    color: #fdba74;
+}
+
+:root[data-theme="dark"] input.input-warning {
+    border-color: #fb923c;
+    box-shadow: 0 0 0 1px #fb923c;
+}
+
 /* Lista de pisos reducida al locataire elegido, con la opción de ver todos */
 .etage-filter-note {
     display: flex;
@@ -2059,13 +2088,7 @@ body {
     content: '';
 }
 
-/* --- Saisie : fecha rápida, recientes, resumen de la visita, Id compacto, aviso con acción --- */
-.quick-dates {
-    display: flex;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-}
-
+/* --- Saisie : botón pequeño (Vider), recientes, resumen de la visita, aviso con acción --- */
 .quick-date-btn {
     padding: 0.3rem 0.8rem;
     border: 1px solid var(--border-color);
@@ -2122,27 +2145,6 @@ body {
     background: var(--input-bg);
     font-size: 0.85rem;
     font-weight: 600;
-}
-
-.id-compact {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-top: -0.25rem;
-}
-
-.id-compact label {
-    flex: 0 0 auto;
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-}
-
-.id-compact input {
-    flex: 1 1 auto;
-    height: 34px;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.85rem;
 }
 
 .toast-action {
