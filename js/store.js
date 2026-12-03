@@ -56,6 +56,18 @@ function normalizeItem(item) {
     };
 }
 
+// { "Locataire A": ["2", "3"] }: solo locataires con al menos un piso; los demás ven todos los pisos
+function normalizeLocataireEtages(value) {
+    const result = {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+    Object.entries(value).forEach(([name, etages]) => {
+        const key = toText(name);
+        const list = (Array.isArray(etages) ? etages : []).map(toText).filter(Boolean);
+        if (key && list.length > 0) result[key] = list;
+    });
+    return result;
+}
+
 function normalizeOptions(options) {
     const source = options || {};
     const list = (value) => (Array.isArray(value) ? value : []);
@@ -63,7 +75,8 @@ function normalizeOptions(options) {
         opciones: list(source.opciones).map(normalizeItem),
         etage: list(source.etage).map(toText).filter(Boolean),
         tache: list(source.tache).map(toText).filter(Boolean),
-        locataire: list(source.locataire).map(toText).filter(Boolean)
+        locataire: list(source.locataire).map(toText).filter(Boolean),
+        locataireEtages: normalizeLocataireEtages(source.locataireEtages)
     };
 }
 

@@ -450,6 +450,8 @@ function buildDataResponse() {
 
   // 3.5 Obtener Locataires
   const locatairesList = [];
+  // Pisos de cada locataire (columna "Étages" de la hoja Locataire): "2, 3, 7". Vacía o "Tous" = todos los pisos.
+  const locataireEtages = {};
   const locatairesSheet = getSheetByNameCaseInsensitive(ss, SHEET_NAME_LOCATAIRES);
   if (locatairesSheet) {
     const locData = locatairesSheet.getDataRange().getValues();
@@ -463,11 +465,17 @@ function buildDataResponse() {
         }
       }
       if (locIdx === -1) locIdx = 0; // fallback columna A
+      const etagesIdx = headers.findIndex(h => /^[ée]tages?$/i.test(String(h).trim()));
 
       for (let i = 1; i < locData.length; i++) {
         const val = locData[i][locIdx];
         if (val !== undefined && val !== null && String(val).trim() !== "") {
-          locatairesList.push(String(val).trim());
+          const name = String(val).trim();
+          locatairesList.push(name);
+          if (etagesIdx > -1) {
+            const etages = parseEtagesList(locData[i][etagesIdx]);
+            if (etages.length > 0) locataireEtages[name] = etages;
+          }
         }
       }
     }
@@ -543,10 +551,18 @@ function buildDataResponse() {
     opciones: opcionesList,
     etage: etagesList,
     tache: tachesList,
-    locataire: locatairesList
+    locataire: locatairesList,
+    locataireEtages: locataireEtages
   };
 
   return createJsonResponse({ status: 'success', options: options, records: records, totalRecords: totalRecords, notes: readNotes(ss) });
+}
+
+// "2, 3, 7; SS1" -> ["2", "3", "7", "SS1"]. Vacío, "Tous", "Toutes", "All" o "*" -> [] (todos los pisos).
+function parseEtagesList(value) {
+  const text = String(value === undefined || value === null ? "" : value).trim();
+  if (text === "" || /^(tous|toutes|all|todos|\*)$/i.test(text)) return [];
+  return text.split(/[,;\n]+/).map(part => part.trim()).filter(Boolean);
 }
 
 // ============================================================

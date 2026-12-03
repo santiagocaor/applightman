@@ -107,10 +107,14 @@
                             <option value="" disabled selected>Sélectionnez l'étage</option>
                             <!-- Llenado fijo por JS -->
                         </select>
+                        <p id="etage-filter-note" class="etage-filter-note hidden-field">
+                            <span id="etage-filter-text"></span>
+                            <button type="button" id="etage-show-all" class="etage-show-all">Afficher tous les étages</button>
+                        </p>
                     </div>
 
                     <div class="form-group hidden-field" id="recent-refs-group">
-                        <span class="recent-label">Articles récents</span>
+                        <span id="recent-label" class="recent-label">Articles récents</span>
                         <div id="recent-refs" class="recent-refs"></div>
                     </div>
 

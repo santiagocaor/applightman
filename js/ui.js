@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, etageKey } from './utils.js';
+import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -281,7 +281,7 @@ export function populateAllSelects() {
 
     populateSelect('tache', store.appOptions.tache || []);
     populateSelect('locataire', store.appOptions.locataire || []);
-    populateSelect('etage', store.appOptions.etage || []);
+    refreshEtageOptions();
 
     const allCategories = [...new Set(store.appOptions.opciones.map(opt => opt.categorie).filter(Boolean))];
     populateSelect('categorie', allCategories);
@@ -406,8 +406,7 @@ function restoreDraftIfEmpty() {
             elements.dateInput.value = draft.date;
             updateDateDisplay();
         }
-        if (elements.locataireSelect) elements.locataireSelect.value = draft.locataire || '';
-        if (elements.etageSelect) elements.etageSelect.value = draft.etage || '';
+        setLocataireAndEtage(draft.locataire, draft.etage);
         if (elements.tacheSelect && draft.tache) {
             elements.tacheSelect.value = draft.tache;
             // El cambio de tarea muestra el campo de número correspondiente (y lo vacía): el número se pone después
@@ -433,12 +432,56 @@ function restoreDraftIfEmpty() {
     if (hasDraftContent(readFormValues())) showToast("Brouillon restauré.", "info");
 }
 
-// Los 5 últimos artículos guardados que siguen en el catálogo, como botones de un toque
+// Con "Afficher tous les étages" se ven todos los pisos hasta que se cambie de locataire
+let showAllEtages = false;
+
+// Lista de pisos del formulario: solo los del locataire elegido (columna "Étages" de la hoja Locataire).
+// `keep` es el piso que debe seguir disponible (el ya elegido, el de un borrador o el del registro que se edita).
+export function refreshEtageOptions(keep = elements.etageSelect ? elements.etageSelect.value : '') {
+    const all = (store.appOptions && store.appOptions.etage) || [];
+    const locataire = elements.locataireSelect ? elements.locataireSelect.value : '';
+    const filtered = etagesForLocataire(all, locataire, store.appOptions ? store.appOptions.locataireEtages : {}, keep);
+    const isFiltered = !showAllEtages && filtered.length < all.length;
+    populateSelect('etage', isFiltered ? filtered : all);
+    if (elements.etageSelect && keep !== undefined && [...elements.etageSelect.options].some(opt => opt.value === String(keep))) {
+        elements.etageSelect.value = String(keep);
+    } else if (elements.etageSelect && !keep) {
+        elements.etageSelect.value = '';
+    }
+
+    const note = document.getElementById('etage-filter-note');
+    const text = document.getElementById('etage-filter-text');
+    if (note && text) {
+        text.textContent = isFiltered ? `Étages de ${locataire} (${filtered.length}).` : '';
+        note.classList.toggle('hidden-field', !isFiltered);
+    }
+}
+
+// Pone el locataire y el piso juntos: la lista de pisos depende del locataire
+function setLocataireAndEtage(locataire, etage) {
+    showAllEtages = false;
+    if (elements.locataireSelect) elements.locataireSelect.value = locataire || '';
+    refreshEtageOptions(etage === undefined || etage === null ? '' : String(etage));
+    renderRecentRefs();
+}
+
+// Con locataire o piso elegidos: los 5 artículos más usados ahí. Sin ninguno: los 5 últimos guardados.
+// Solo se proponen artículos que siguen en el catálogo, como botones de un toque.
 function renderRecentRefs() {
     const container = elements.recentRefs;
     if (!container) return;
     const catalog = store.appOptions.opciones || [];
-    recentList = recentReferences(store.getHistory(), 15)
+    const locataire = elements.locataireSelect ? elements.locataireSelect.value : '';
+    const etage = elements.etageSelect ? elements.etageSelect.value : '';
+    const label = document.getElementById('recent-label');
+    if (label) {
+        const where = [locataire, etage ? `étage ${etage}` : ''].filter(Boolean).join(' · ');
+        label.textContent = where ? `Les plus utilisés — ${where}` : 'Articles récents';
+    }
+    const candidates = (locataire || etage)
+        ? mostUsedReferences(store.getAllRecords(), { locataire, etage }, 15)
+        : recentReferences(store.getHistory(), 15);
+    recentList = candidates
         .map(entry => {
             const option = catalog.find(opt => (entry.id ? opt.id === entry.id : opt.description === entry.description));
             return option ? { id: option.id, description: option.description, categorie: option.categorie || entry.categorie } : null;
@@ -497,6 +540,25 @@ export function initEntryForm() {
     };
     elements.form.addEventListener('input', onFormChange);
     elements.form.addEventListener('change', onFormChange);
+    // Al cambiar de locataire, la lista de pisos se reduce a los suyos; si el piso elegido no es suyo, se vacía
+    if (elements.locataireSelect) {
+        elements.locataireSelect.addEventListener('change', () => {
+            showAllEtages = false;
+            const etage = elements.etageSelect ? elements.etageSelect.value : '';
+            const allowed = etagesForLocataire(store.appOptions.etage || [], elements.locataireSelect.value, store.appOptions.locataireEtages);
+            refreshEtageOptions(allowed.includes(etage) ? etage : '');
+            renderRecentRefs();
+        });
+    }
+    if (elements.etageSelect) elements.etageSelect.addEventListener('change', renderRecentRefs);
+    const showAllButton = document.getElementById('etage-show-all');
+    if (showAllButton) {
+        showAllButton.addEventListener('click', () => {
+            showAllEtages = true;
+            refreshEtageOptions();
+            if (elements.etageSelect) elements.etageSelect.focus();
+        });
+    }
     if (elements.recentRefs) {
         elements.recentRefs.addEventListener('click', (event) => {
             const chip = event.target.closest('[data-ref-index]');
@@ -506,6 +568,7 @@ export function initEntryForm() {
 }
 
 export function resetFormAndRefresh(keepVisit = false) {
+    showAllEtages = false;
     // Lo escrito ya se guardó o se descartó: el borrador anterior ya no vale
     cancelDraftSave();
     store.clearDraft();
@@ -565,8 +628,7 @@ function restoreVisit(visit) {
         elements.dateInput.value = visit.date;
         updateDateDisplay();
     }
-    if (elements.locataireSelect) elements.locataireSelect.value = visit.locataire;
-    if (elements.etageSelect) elements.etageSelect.value = visit.etage;
+    setLocataireAndEtage(visit.locataire, visit.etage);
     if (elements.tacheSelect && visit.tache) {
         elements.tacheSelect.value = visit.tache;
         // El cambio de tarea muestra el campo de número correspondiente (y lo vacía): el número se pone después
@@ -897,8 +959,7 @@ export function renderHistory() {
                     elements.dateInput.value = localDateString(parsedDate);
                     updateDateDisplay();
                 }
-                if (elements.etageSelect) elements.etageSelect.value = record.etage;
-                if (elements.locataireSelect) elements.locataireSelect.value = record.locataire || "";
+                setLocataireAndEtage(record.locataire, record.etage);
                 if (elements.tacheSelect) {
                     elements.tacheSelect.value = record.tache;
                     elements.tacheSelect.dispatchEvent(new Event('change'));

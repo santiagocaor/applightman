@@ -428,6 +428,64 @@ export function recentReferences(history, limit = 5) {
     return result;
 }
 
+const sameText = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+// Pisos que se ofrecen para un locataire, en el orden de la lista de pisos. Sin locataire, o si su fila en
+// la hoja no tiene pisos (vacía o "Tous"), se ofrecen todos. `keep` (el piso ya elegido) nunca se pierde.
+export function etagesForLocataire(allEtages, locataire, mapping = {}, keep = '') {
+    const all = (allEtages || []).map(value => String(value ?? '').trim()).filter(Boolean);
+    const name = String(locataire ?? '').trim();
+    const key = name && mapping ? Object.keys(mapping).find(candidate => sameText(candidate, name)) : null;
+    const assigned = key ? mapping[key] : null;
+    if (!Array.isArray(assigned) || assigned.length === 0) return all;
+    const list = all.filter(etage => assigned.some(value => sameText(value, etage)));
+    if (list.length === 0) return all;
+    const kept = String(keep ?? '').trim();
+    if (kept && !list.some(etage => sameText(etage, kept))) list.push(kept);
+    return list;
+}
+
+// Artículos más usados por un locataire en un piso: primero los de ese locataire en ese piso; si hay pocos,
+// se completa con los de ese piso y luego con los de ese locataire. Se ordena por veces usado, luego por
+// ampoules y luego por el uso más reciente. La réception de matériel no cuenta.
+export function mostUsedReferences(records, { locataire = '', etage = '' } = {}, limit = 5) {
+    const hasLocataire = String(locataire ?? '').trim() !== '';
+    const hasEtage = String(etage ?? '').trim() !== '';
+    if (!hasLocataire && !hasEtage) return [];
+    const tiers = [];
+    if (hasLocataire && hasEtage) tiers.push(record => sameText(record.locataire, locataire) && sameText(record.etage, etage));
+    if (hasEtage) tiers.push(record => sameText(record.etage, etage));
+    if (hasLocataire) tiers.push(record => sameText(record.locataire, locataire));
+
+    const usable = (records || []).filter(record => !isReceptionTask(record.tache)
+        && (String(record.id_item ?? '').trim() || String(record.description ?? '').trim()));
+    const result = [];
+    const seen = new Set();
+    for (const matches of tiers) {
+        const stats = new Map();
+        usable.filter(matches).forEach(record => {
+            const id = String(record.id_item ?? '').trim();
+            const description = String(record.description ?? '').trim();
+            const key = id || description.toLowerCase();
+            const time = parseRecordDate(record.date || record.fecha).getTime() || 0;
+            const entry = stats.get(key) || { id, description, categorie: String(record.categorie ?? '').trim(), uses: 0, bulbs: 0, last: 0 };
+            entry.uses += 1;
+            entry.bulbs += Number(record.quantite || 0);
+            entry.last = Math.max(entry.last, time);
+            stats.set(key, entry);
+        });
+        const ranked = [...stats.entries()]
+            .sort(([, a], [, b]) => b.uses - a.uses || b.bulbs - a.bulbs || b.last - a.last);
+        for (const [key, entry] of ranked) {
+            if (seen.has(key)) continue;
+            seen.add(key);
+            result.push({ id: entry.id, description: entry.description, categorie: entry.categorie, uses: entry.uses });
+            if (result.length >= limit) return result;
+        }
+    }
+    return result;
+}
+
 // Con el orden por cantidad, cada visita compite con su total y no con su línea más grande
 export function orderHistoryItems(items, mode) {
     return mode === 'qty-desc' ? [...items].sort((a, b) => b.total - a.total) : items;

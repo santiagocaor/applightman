@@ -386,3 +386,16 @@ test('editar "Cout" nunca reemplaza su fórmula', () => {
     s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 4, prix: 6.25 } });
     assert.equal(s.sheets.Registros.rows[1][col('Prix')], COUT_FORMULA);
 });
+
+test('leer datos envía los pisos de cada locataire (columna Étages)', () => {
+    const s = setup();
+    s.sheets.Locataire.rows = [['Locataire', 'Étages'], ['Locataire A', '2, 3; SS1'], ['Gestion', 'Tous'], ['Locataire C', 18], ['Locataire D', '']];
+    const { options } = s.get();
+    assert.deepEqual(options.locataire, ['Locataire A', 'Gestion', 'Locataire C', 'Locataire D']);
+    assert.deepEqual(options.locataireEtages, { 'Locataire A': ['2', '3', 'SS1'], 'Locataire C': ['18'] });
+});
+
+test('sin columna Étages no se envía ningún piso por locataire', () => {
+    const s = setup();
+    assert.deepEqual(s.get().options.locataireEtages, {});
+});
