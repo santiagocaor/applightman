@@ -713,56 +713,51 @@ export function daysBetween(start, end) {
     return Math.round((to - from) / 86400000) + 1;
 }
 
-// Días sin registros a partir de los cuales se considera que el seguimiento se detuvo
-export const TRACKING_IDLE_DAYS = 30;
-
-// Período de seguimiento: del primer registro a hoy. Si no hay registros desde hace más de
-// TRACKING_IDLE_DAYS días, termina en el último registro, para no contar como trabajados
-// los días en que ya no se trabajaba. null si no hay fechas válidas.
-export function trackingPeriod(records, now = new Date()) {
+// Inicio del seguimiento: fecha del primer registro (null si no hay fechas válidas)
+export function trackingStart(records) {
     let first = null;
-    let last = null;
     records.forEach(record => {
         const raw = record.date || record.fecha;
         if (!raw) return;
         const d = parseRecordDate(raw);
-        if (isNaN(d)) return;
-        if (first === null || d < first) first = d;
-        if (last === null || d > last) last = d;
+        if (!isNaN(d) && (first === null || d < first)) first = d;
     });
-    if (first === null) return null;
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const idleDays = Math.round((today - last) / 86400000);
-    const stopped = idleDays > TRACKING_IDLE_DAYS;
-    return { start: first, end: stopped ? last : today, stopped };
+    return first;
 }
 
 // Parte de un mes AAAA-MM que cubre el seguimiento, en días de calendario (0 a 1).
-// Junio empezado el 8 vale 23/30 = 0,77; diciembre hasta el 3 vale 3/31 = 0,10.
-export function monthCoverage(key, period) {
-    if (!period) return 0;
+// Solo el primer mes es parcial: empezar el 8 de junio cuenta 23/30 = 0,77; los siguientes valen 1.
+// until limita el final (hoy, cuando solo hay datos del mes en curso).
+export function monthCoverage(key, start, until = null) {
+    if (!start) return 0;
     const [year, month] = key.split('-').map(Number);
     const monthStart = new Date(year, month - 1, 1);
     const monthEnd = new Date(year, month, 0);
-    const from = period.start > monthStart ? period.start : monthStart;
-    const to = period.end < monthEnd ? period.end : monthEnd;
+    const from = start > monthStart ? start : monthStart;
+    const to = until && until < monthEnd ? until : monthEnd;
     if (from > to) return 0;
     return daysBetween(from, to) / monthEnd.getDate();
 }
 
-// Media mensual ponderada: total de ampoules dividido entre los meses trabajados, donde los meses
-// parciales (el primero y el mes en curso) cuentan como la fracción de días del mes cubierta.
+// Media mensual ponderada: total de ampoules dividido entre los meses de seguimiento, donde el primer
+// mes cuenta como la fracción cubierta desde el primer registro. El mes en curso no entra mientras
+// haya meses anteriores, porque aún está a medias; los meses sin registros cuentan como 0.
 // months: meses que entran en el cálculo (por defecto, del primero al último de monthlyTotals).
-// Devuelve { average, months } con months = meses equivalentes (p. ej. 6,9).
-export function weightedMonthlyAverage(monthlyTotals, period, months = null) {
+// Devuelve { average, months } con months = meses equivalentes (p. ej. 5,8).
+export function weightedMonthlyAverage(monthlyTotals, start, months = null, now = new Date()) {
     const keys = Object.keys(monthlyTotals).sort();
     const list = months || (keys.length ? monthRange(keys[0], keys[keys.length - 1]) : []);
+    const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let used = list.filter(key => key < currentKey && monthCoverage(key, start) > 0);
+    let until = null;
+    if (used.length === 0 && list.includes(currentKey)) {
+        used = [currentKey];
+        until = now;
+    }
     let total = 0;
     let weight = 0;
-    list.forEach(key => {
-        const coverage = monthCoverage(key, period);
-        if (coverage <= 0) return;
-        weight += coverage;
+    used.forEach(key => {
+        weight += monthCoverage(key, start, until);
         total += Number(monthlyTotals[key] || 0);
     });
     if (weight <= 0) return { average: 0, months: 0 };

@@ -1,5 +1,5 @@
 // js/charts.js
-import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingPeriod, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
+import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingStart, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
 
@@ -62,18 +62,18 @@ function fadeColor(hex, partial) {
 }
 
 // Nota bajo el bloque de tendencias: qué meses están incompletos y por qué
-function renderIncompleteNote(incomplete, period) {
+function renderIncompleteNote(incomplete, start) {
     const note = document.getElementById('partial-months-note');
     if (!note) return;
-    const start = period ? `Début du suivi : ${longDate(period.start)}${period.stopped ? `, dernier relevé le ${longDate(period.end)}` : ''}. ` : '';
+    const intro = start ? `Début du suivi : ${longDate(start)}. ` : '';
     const parts = [...incomplete.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, info]) => {
         const [y, m] = key.split('-');
         const name = `${LONG_MONTH_NAMES[parseInt(m, 10) - 1]} ${y}`;
         return info.kind === 'start' ? `${name} (données à partir du ${info.day})` : `${name} (mois en cours, jusqu'au ${info.day})`;
     });
     note.textContent = parts.length
-        ? `${start}Mois incomplets : ${parts.join(' et ')}. Dans la moyenne mensuelle, ils comptent au prorata des jours couverts.`
-        : start.trim();
+        ? `${intro}Mois incomplets : ${parts.join(' et ')}. Dans la moyenne mensuelle, le premier mois compte au prorata des jours couverts et le mois en cours n'est pas compté.`
+        : intro.trim();
     note.classList.toggle('hidden-field', note.textContent === '');
 }
 
@@ -194,8 +194,8 @@ export function updateDashboard() {
     });
     const sortedMonths = Object.keys(monthlyData).sort();
     const incomplete = currentIncompleteMonths();
-    const period = trackingPeriod(consumptionRecords());
-    renderIncompleteNote(incomplete, period);
+    const start = trackingStart(consumptionRecords());
+    renderIncompleteNote(incomplete, start);
     const monthlyLabels = sortedMonths.map(key => shortMonthLabel(key));
     const monthlyValues = sortedMonths.map(key => monthlyData[key]);
 
@@ -266,9 +266,9 @@ export function updateDashboard() {
 
     renderMonthlyTrend(document.getElementById('stat-trend-total'), monthlyData, 'Consommation globale', incomplete);
 
-    // Media ponderada: los meses parciales cuentan según los días del mes cubiertos,
+    // Media ponderada: el primer mes cuenta según los días cubiertos, el mes en curso no entra
     // y los meses sin registros cuentan como 0
-    const { average: monthlyAvg, months: averageMonths } = weightedMonthlyAverage(monthlyData, period);
+    const { average: monthlyAvg, months: averageMonths } = weightedMonthlyAverage(monthlyData, start);
     if (ui.elements.statAvg) {
         const avg = fmt(monthlyAvg, 1);
         ui.elements.statAvg.textContent = avg;

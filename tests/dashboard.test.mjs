@@ -89,12 +89,12 @@ test('media mensual ponderada y avisos de meses incompletos', () => {
     ]);
     const months = ['2026-09', '2026-10', '2026-11'];
     const now = new Date(2026, 10, 20);
-    // Septiembre cuenta desde el 15 (16/30 de mes) y noviembre hasta el 20 (20/30)
-    const period = D.trackingPeriod(records, now);
-    const { average, months: weight } = D.averagePerMonth(records, months, period);
-    assert.ok(Math.abs(weight - (16 / 30 + 1 + 20 / 30)) < 1e-9);
-    assert.ok(Math.abs(average - 36 / weight) < 1e-9);
-    assert.equal(D.dayLabel(period.start), '15 septembre 2026');
+    // Septiembre cuenta desde el 15 (16/30 de mes) y noviembre, en curso, no entra
+    const start = D.trackingStart(records);
+    const { average, months: weight } = D.averagePerMonth(records, months, start, now);
+    assert.ok(Math.abs(weight - (16 / 30 + 1)) < 1e-9);
+    assert.ok(Math.abs(average - 30 / weight) < 1e-9);
+    assert.equal(D.dayLabel(start), '15 septembre 2026');
     assert.deepEqual(D.incompleteNotes(records, months, now), [
         'septembre 2026 est incomplet : les données commencent le 15.',
         "novembre 2026 est en cours (données jusqu'au 20)."

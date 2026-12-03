@@ -235,7 +235,7 @@ function render() {
     const previous = prevRange ? filtered.filter(record => D.inRange(record, prevRange)) : null;
     const months = D.chartMonths(range, state.records);
     const incomplete = D.incompleteNotes(state.records, D.dataMonths(state.records).filter(month => month >= range.from && month <= range.to));
-    const period = D.trackingPeriod(state.records);
+    const start = D.trackingStart(state.records);
 
     const activeCount = FILTER_FIELDS.filter(field => filters[field]).length;
     $('filters-count').hidden = activeCount === 0;
@@ -250,11 +250,11 @@ function render() {
 
     const notice = $('notice');
     notice.textContent = incomplete.length
-        ? `${incomplete.join(' ')} Dans la moyenne mensuelle, les mois incomplets comptent au prorata des jours couverts.`
+        ? `${incomplete.join(' ')} Dans la moyenne mensuelle, le premier mois compte au prorata des jours couverts et le mois en cours n'est pas compté.`
         : '';
     notice.hidden = incomplete.length === 0;
 
-    renderKpis(current, previous, prevRange, filtered, months, incomplete.length > 0, period);
+    renderKpis(current, previous, prevRange, filtered, months, incomplete.length > 0, start);
     renderHighlights(current, previous, range, prevRange, incomplete.length > 0, filtered, months);
     renderMonthly(filtered, months, range);
     renderEvolution(filtered, months);
@@ -345,7 +345,7 @@ function renderSpark(id, values) {
     svg.replaceChildren(area, line, dot);
 }
 
-function renderKpis(current, previous, prevRange, filtered, months, incomplete, period) {
+function renderKpis(current, previous, prevRange, filtered, months, incomplete, start) {
     const now = D.summary(current);
     const before = previous ? D.summary(previous) : null;
 
@@ -361,14 +361,14 @@ function renderKpis(current, previous, prevRange, filtered, months, incomplete, 
     setDelta($('k-bons-delta'), now.bons, before ? before.bons : null, prevRange, incomplete);
     setDelta($('k-tournees-delta'), now.tournees, before ? before.tournees : null, prevRange, incomplete);
 
-    // Media ponderada: junio empezado el 8 cuenta como 0,77 de mes, el mes en curso según los días pasados
-    const { average, months: averageMonths } = D.averagePerMonth(filtered, months, period);
+    // Media ponderada: junio empezado el 8 cuenta como 0,77 de mes y el mes en curso no entra
+    const { average, months: averageMonths } = D.averagePerMonth(filtered, months, start);
     setNumber($('k-average'), Math.round(average * (average < 10 ? 10 : 1)) / (average < 10 ? 10 : 1), average < 10 ? 1 : 0);
     const monthsText = fmt(averageMonths, Number.isInteger(Math.round(averageMonths * 10) / 10) ? 0 : 1);
     $('k-average-note').textContent = averageMonths
         ? `ampoules / mois · sur ${monthsText} mois de suivi`
         : 'Pas encore de données';
-    $('k-average-note').title = period ? `Début du suivi : ${D.dayLabel(period.start)}` : '';
+    $('k-average-note').title = start ? `Début du suivi : ${D.dayLabel(start)}` : '';
 
     const top = D.rankBy(current, etageGroupKey, etageLabel)[0];
     const share = top && now.bulbs ? Math.round((top.value / now.bulbs) * 100) : 0;

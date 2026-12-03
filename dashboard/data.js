@@ -3,10 +3,10 @@
 // Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
 import {
     toDateOnly, recordMonthKey, isReceptionTask, docReference, etageGroupKey, etageLabel,
-    monthRange, naturalCompare, incompleteMonths, weightedMonthlyAverage, trackingPeriod, ELEVATOR_GROUP
+    monthRange, naturalCompare, incompleteMonths, weightedMonthlyAverage, trackingStart, ELEVATOR_GROUP
 } from '../js/utils.js';
 
-export { etageLabel, ELEVATOR_GROUP, trackingPeriod };
+export { etageLabel, ELEVATOR_GROUP, trackingStart };
 
 // Valor del filtro "Motif" para los registros que aún no tienen motivo
 export const NO_MOTIF = '__sans-motif__';
@@ -327,12 +327,12 @@ export function chartMonths(range, records) {
     return monthRange(from < months[0] ? months[0] : from, range.to);
 }
 
-// Media mensual de ampoules en la ventana, ponderada: el primer mes y el mes en curso cuentan
-// como la parte del mes que cubre el seguimiento (period, de trackingPeriod sobre todos los registros)
-export function averagePerMonth(records, months, period) {
+// Media mensual de ampoules en la ventana, ponderada: el primer mes cuenta como la parte cubierta
+// desde el inicio del seguimiento (start, de trackingStart sobre todos los registros) y el mes en curso no entra
+export function averagePerMonth(records, months, start, now = new Date()) {
     const totals = {};
     monthlySeries(records, months).forEach(item => { totals[item.month] = item.bulbs; });
-    return weightedMonthlyAverage(totals, period, months);
+    return weightedMonthlyAverage(totals, start, months, now);
 }
 
 // "8 juin 2026"
