@@ -18,6 +18,8 @@ import {
     monthInPeriod,
     recordMonths,
     monthlyReport,
+    etagesForLocataire,
+    mostUsedReferences,
     referenceLabel,
     isReceptionTask,
     localDateString,
@@ -666,4 +668,49 @@ test('previousMonthKey y monthlyTrend cruzan el cambio de año', () => {
     assert.equal(previousMonthKey('2026-11'), '2026-10');
     const trend = monthlyTrend([{ fecha: '2025-12-03', quantite: 4 }, { fecha: '2026-02-10', quantite: 2 }, { fecha: '2026-02-11', quantite: 1 }], '2026-02', 3);
     assert.deepEqual(trend, [{ month: '2025-12', total: 4 }, { month: '2026-01', total: 0 }, { month: '2026-02', total: 3 }]);
+});
+
+const ETAGES = ['25', '18', '10', '9', '8', '7', '4', '3', '2', '1', 'SS1', 'ASC. # 22'];
+
+test('etagesForLocataire muestra solo los pisos del locataire, en el orden de la lista', () => {
+    const mapping = { 'Locataire A': ['2', '3', '7', 'SS1'], 'Locataire B': ['9', '8'] };
+    assert.deepEqual(etagesForLocataire(ETAGES, 'Locataire A', mapping), ['7', '3', '2', 'SS1']);
+    assert.deepEqual(etagesForLocataire(ETAGES, 'locataire b', mapping), ['9', '8']);
+});
+
+test('etagesForLocataire muestra todos los pisos sin locataire o sin pisos definidos', () => {
+    const mapping = { 'Locataire A': ['2'] };
+    assert.deepEqual(etagesForLocataire(ETAGES, '', mapping), ETAGES);
+    assert.deepEqual(etagesForLocataire(ETAGES, 'Gestion', mapping), ETAGES);
+    assert.deepEqual(etagesForLocataire(ETAGES, 'Locataire A', { 'Locataire A': ['99'] }), ETAGES);
+});
+
+test('etagesForLocataire conserva el piso ya elegido aunque no sea del locataire', () => {
+    assert.deepEqual(etagesForLocataire(ETAGES, 'Locataire C', { 'Locataire C': ['18'] }, '7'), ['18', '7']);
+    assert.deepEqual(etagesForLocataire(ETAGES, 'Locataire C', { 'Locataire C': ['18'] }, '18'), ['18']);
+});
+
+test('mostUsedReferences ordena por veces usado en ese locataire y piso', () => {
+    const r = (id, locataire, etage, quantite = 1, date = '2026-11-01', tache = 'Tournée') => ({ id_item: id, description: `D-${id}`, categorie: 'C', locataire, etage, quantite, date, tache });
+    const records = [
+        r('A', 'Locataire A', '2'), r('A', 'Locataire A', '2'), r('B', 'Locataire A', '2', 10),
+        r('C', 'Gestion', '2'), r('C', 'Gestion', '2'), r('C', 'Gestion', '2'),
+        r('D', 'Locataire A', '3'),
+        r('E', 'Locataire A', '2', 50, '2026-11-02', 'Réception de matériel')
+    ];
+    const ids = (list) => list.map(entry => entry.id);
+    // Primero los de Locataire A en el piso 2; luego se completa con el piso 2 y con Locataire A
+    assert.deepEqual(ids(mostUsedReferences(records, { locataire: 'Locataire A', etage: '2' })), ['A', 'B', 'C', 'D']);
+    assert.deepEqual(ids(mostUsedReferences(records, { locataire: 'Locataire A', etage: '2' }, 2)), ['A', 'B']);
+    assert.deepEqual(ids(mostUsedReferences(records, { etage: '2' })), ['C', 'A', 'B']);
+    assert.deepEqual(mostUsedReferences(records, {}), []);
+});
+
+test('mostUsedReferences desempata por ampoules y luego por el uso más reciente', () => {
+    const records = [
+        { id_item: 'A', locataire: 'L', etage: '1', quantite: 1, date: '2026-10-01' },
+        { id_item: 'B', locataire: 'L', etage: '1', quantite: 4, date: '2026-09-01' },
+        { id_item: 'C', locataire: 'L', etage: '1', quantite: 1, date: '2026-11-01' }
+    ];
+    assert.deepEqual(mostUsedReferences(records, { locataire: 'L', etage: '1' }).map(entry => entry.id), ['B', 'C', 'A']);
 });

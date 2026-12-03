@@ -1538,6 +1538,28 @@ body {
 }
 
 /* Nota de Notes: dónde se guardan */
+/* Lista de pisos reducida al locataire elegido, con la opción de ver todos */
+.etage-filter-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.etage-show-all {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--primary);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 .notes-sync-note {
     margin: 0 0 1rem;
 }
