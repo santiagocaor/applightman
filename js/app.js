@@ -361,16 +361,6 @@ function setupEventListeners() {
 
     ui.initEntryForm();
 
-    document.querySelectorAll('[data-quick-date]').forEach(button => {
-        button.addEventListener('click', () => {
-            const date = new Date();
-            date.setDate(date.getDate() + Number(button.dataset.quickDate));
-            ui.elements.dateInput.value = localDateString(date);
-            ui.updateDateDisplay();
-            ui.elements.dateInput.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-    });
-
     const clearFormBtn = document.getElementById('clear-form-btn');
     if (clearFormBtn) {
         clearFormBtn.addEventListener('click', () => {

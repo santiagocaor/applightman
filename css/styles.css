@@ -2088,13 +2088,7 @@ input.input-warning {
     content: '';
 }
 
-/* --- Saisie : fecha rápida, recientes, resumen de la visita, Id compacto, aviso con acción --- */
-.quick-dates {
-    display: flex;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-}
-
+/* --- Saisie : botón pequeño (Vider), recientes, resumen de la visita, aviso con acción --- */
 .quick-date-btn {
     padding: 0.3rem 0.8rem;
     border: 1px solid var(--border-color);
@@ -2151,27 +2145,6 @@ input.input-warning {
     background: var(--input-bg);
     font-size: 0.85rem;
     font-weight: 600;
-}
-
-.id-compact {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-top: -0.25rem;
-}
-
-.id-compact label {
-    flex: 0 0 auto;
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-}
-
-.id-compact input {
-    flex: 1 1 auto;
-    height: 34px;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.85rem;
 }
 
 .toast-action {

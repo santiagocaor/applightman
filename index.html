@@ -62,10 +62,6 @@
                             <input type="date" id="date" name="date" required>
                             <span id="date-display" class="date-display-overlay"></span>
                         </div>
-                        <div class="quick-dates">
-                            <button type="button" class="quick-date-btn" data-quick-date="0">Aujourd'hui</button>
-                            <button type="button" class="quick-date-btn" data-quick-date="-1">Hier</button>
-                        </div>
                     </div>
 
                     <div class="form-group">
@@ -136,11 +132,8 @@
                         </select>
                     </div>
 
-                    <div class="form-group id-compact">
-                        <label for="id_item"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">qr_code_scanner</span> Id</label>
-                        <input type="text" id="id_item" name="id_item" readonly
-                            placeholder="Automatique selon la description">
-                    </div>
+                    <!-- El Id se rellena solo según la descripción; no se muestra, pero se guarda con el registro -->
+                    <input type="hidden" id="id_item" name="id_item">
 
                     <div class="form-group">
                         <label for="quantite"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Quantité</label>
