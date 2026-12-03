@@ -399,3 +399,42 @@ test('sin columna Étages no se envía ningún piso por locataire', () => {
     const s = setup();
     assert.deepEqual(s.get().options.locataireEtages, {});
 });
+
+const MOTIF_HEADERS = [...HEADERS, 'Motif', 'Produit retiré'];
+const mcol = (name) => MOTIF_HEADERS.indexOf(name);
+
+function setupMotifs() {
+    const s = setup();
+    s.sheets.Registros.rows = [MOTIF_HEADERS, [...row('u1', 3), 'Grillée', '']];
+    s.sheets.Motifs = new FakeSheet('Motifs', [['Motif', 'Produit retiré'], ['Grillée', 'Non'], ['Conversion LED', 'Oui'], ['', 'Oui']]);
+    return s;
+}
+
+test('leer datos envía los motivos de la hoja Motifs y el motivo de cada registro', () => {
+    const s = setupMotifs();
+    const data = s.get();
+    assert.deepEqual(data.options.motif, [{ motif: 'Grillée', retire: false }, { motif: 'Conversion LED', retire: true }]);
+    assert.equal(data.records[0].motif, 'Grillée');
+    assert.equal(data.records[0].produit_retire, '');
+});
+
+test('sin hoja Motifs la lista de motivos llega vacía', () => {
+    assert.deepEqual(setup().get().options.motif, []);
+});
+
+test('agregar guarda el motivo y el producto retirado en sus columnas', () => {
+    const s = setupMotifs();
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 18, motif: 'Conversion LED', produit_retire: 'LED A19 15W' }] });
+    const added = s.sheets.Registros.rows[2];
+    assert.equal(added[mcol('Motif')], 'Conversion LED');
+    assert.equal(added[mcol('Produit retiré')], 'LED A19 15W');
+});
+
+test('editar cambia el motivo, pero una app que no lo envía no lo borra', () => {
+    const s = setupMotifs();
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1 } });
+    assert.equal(s.sheets.Registros.rows[1][mcol('Motif')], 'Grillée');
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1, motif: 'Conversion LED', produit_retire: 'F32T8' } });
+    assert.equal(s.sheets.Registros.rows[1][mcol('Motif')], 'Conversion LED');
+    assert.equal(s.sheets.Registros.rows[1][mcol('Produit retiré')], 'F32T8');
+});

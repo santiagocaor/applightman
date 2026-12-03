@@ -8,6 +8,8 @@ const SHEET_NAME_LOCATAIRES = "Locataire";
 const SHEET_NAME_RECORDS = "Registros";
 // Notas de la app: una fila por nota. Se crea sola la primera vez que la app envía una nota.
 const SHEET_NAME_NOTES = "Notes";
+// Motivos del cambio de luces (hoja "Motifs": columnas "Motif" y "Produit retiré" Oui/Non)
+const SHEET_NAME_MOTIFS = "Motifs";
 const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
 
 // Tiempo máximo de espera para escribir cuando otro envío está en curso
@@ -172,6 +174,8 @@ function doPost(e) {
       let numSoumIdx = headers.indexOf("# Soumission");
       if (numSoumIdx === -1) numSoumIdx = headers.indexOf("Soumission");
       const noteIdx = headers.indexOf("Note");
+      const motifIdx = headers.indexOf("Motif");
+      const retireIdx = headers.indexOf("Produit retiré");
       const uuidIdx = headers.indexOf("UUID");
 
       const lastRow = sheet.getLastRow();
@@ -203,6 +207,8 @@ function doPost(e) {
         if (numBonIdx > -1) row[numBonIdx] = record.num_bon;
         if (numSoumIdx > -1) row[numSoumIdx] = record.num_soumission;
         if (noteIdx > -1) row[noteIdx] = record.note;
+        if (motifIdx > -1) row[motifIdx] = record.motif || "";
+        if (retireIdx > -1) row[retireIdx] = record.produit_retire || "";
         if (uuidIdx > -1) row[uuidIdx] = record.uuid;
         if (canSavePrix && !prixFormulaRow && record.prix !== undefined) row[prixIdx] = priceCellValue(headers[prixIdx], record);
 
@@ -333,6 +339,11 @@ function getEditedCellValue(header, record) {
     case "# Soumission":
     case "Soumission":
       return record.num_soumission || "";
+    // Una versión de la app que aún no conoce el motivo no lo envía: entonces no se toca la celda
+    case "Motif":
+      return record.motif === undefined ? undefined : (record.motif || "");
+    case "Produit retiré":
+      return record.produit_retire === undefined ? undefined : (record.produit_retire || "");
     default:
       return undefined;
   }
@@ -448,6 +459,25 @@ function buildDataResponse() {
     }
   }
 
+  // 3.2 Obtener Motifs: [{ motif, retire }], retire = pedir el producto retirado (Oui)
+  const motifsList = [];
+  const motifsSheet = getSheetByNameCaseInsensitive(ss, SHEET_NAME_MOTIFS);
+  if (motifsSheet) {
+    const motifsData = motifsSheet.getDataRange().getValues();
+    if (motifsData.length > 1) {
+      const headers = motifsData[0].map(h => String(h).trim());
+      const nameIdx = headers.indexOf("Motif") > -1 ? headers.indexOf("Motif") : 0;
+      const retireIdx = headers.findIndex(h => /^produit retir[ée]$/i.test(h));
+      for (let i = 1; i < motifsData.length; i++) {
+        const cell = motifsData[i][nameIdx];
+        const name = String(cell === undefined || cell === null ? "" : cell).trim();
+        if (!name) continue;
+        const flag = retireIdx > -1 ? motifsData[i][retireIdx] : "";
+        motifsList.push({ motif: name, retire: flag === true || /^(oui|yes|sí|si|true|1)$/i.test(String(flag).trim()) });
+      }
+    }
+  }
+
   // 3.5 Obtener Locataires
   const locatairesList = [];
   // Pisos de cada locataire (columna "Étages" de la hoja Locataire): "2, 3, 7". Vacía o "Tous" = todos los pisos.
@@ -510,6 +540,8 @@ function buildDataResponse() {
     const idIdx = headers.indexOf("Id");
     const prixIdx = headers.findIndex(h => PRIX_HEADER.test(String(h).trim()));
     const noteIdx = headers.indexOf("Note");
+    const motifIdx = headers.indexOf("Motif");
+    const retireIdx = headers.indexOf("Produit retiré");
     const uuidIdx = headers.indexOf("UUID");
 
     if (uuidIdx > -1) backfillMissingUuids(recordsSheet, uuidIdx);
@@ -539,6 +571,8 @@ function buildDataResponse() {
         id_item: idVal,
         prix: prixIdx > -1 ? unitPriceFromCell(headers[prixIdx], row[prixIdx], quantIdx > -1 ? row[quantIdx] : "") : "",
         note: noteIdx > -1 ? row[noteIdx] : "",
+        motif: motifIdx > -1 ? row[motifIdx] : "",
+        produit_retire: retireIdx > -1 ? row[retireIdx] : "",
         uuid: uuidVal
       });
     }
@@ -552,7 +586,8 @@ function buildDataResponse() {
     etage: etagesList,
     tache: tachesList,
     locataire: locatairesList,
-    locataireEtages: locataireEtages
+    locataireEtages: locataireEtages,
+    motif: motifsList
   };
 
   return createJsonResponse({ status: 'success', options: options, records: records, totalRecords: totalRecords, notes: readNotes(ss) });

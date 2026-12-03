@@ -294,6 +294,9 @@ export function populateAllSelects() {
     if (elements.idInput && elements.descSelect && !elements.descSelect.value) elements.idInput.value = "";
 
     renderRecentRefs();
+    // Sin motivo marcado (primera carga o formulario vacío) se propone el primero; al editar no se impone ninguno
+    renderMotifOptions(selectedMotif() || (store.editingRecordUuid ? '' : defaultMotif()));
+    fillProduitsDatalist();
     restoreDraftIfEmpty();
 }
 
@@ -352,8 +355,8 @@ export function shouldKeepVisit() {
 }
 
 // ---------- Saisie: borrador, artículos recientes y resumen de la visita ----------
-const DRAFT_FIELDS = ['date', 'tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'id_item', 'quantite', 'note'];
-const DRAFT_CONTENT_FIELDS = ['tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'note'];
+const DRAFT_FIELDS = ['date', 'tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'id_item', 'quantite', 'note', 'motif', 'produit_retire'];
+const DRAFT_CONTENT_FIELDS = ['tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'note', 'produit_retire'];
 let draftTimer = null;
 let restoringDraft = false;
 let recentList = [];
@@ -425,6 +428,7 @@ function restoreDraftIfEmpty() {
         }
         if (elements.quantiteInput && draft.quantite) elements.quantiteInput.value = draft.quantite;
         if (elements.noteInput) elements.noteInput.value = draft.note || '';
+        if (draft.motif) setMotif(draft.motif, draft.produit_retire);
     } finally {
         restoringDraft = false;
         refreshNumberHints();
@@ -452,6 +456,66 @@ function updateNumberHint(input, kind, hintId, final) {
 // Tras rellenar el formulario por código (visita, borrador, edición), los avisos se calculan como al salir del campo
 export function refreshNumberHints() {
     NUMBER_FIELDS.forEach(([name, kind, hintId]) => updateNumberHint(elements[name], kind, hintId, true));
+}
+
+// --- Motivo del cambio ---
+function motifList() {
+    const fromSheet = store.appOptions && Array.isArray(store.appOptions.motif) ? store.appOptions.motif : [];
+    return fromSheet.length > 0 ? fromSheet : store.DEFAULT_MOTIFS;
+}
+
+export function selectedMotif() {
+    const checked = document.querySelector('#motif-options input[name="motif"]:checked');
+    return checked ? checked.value : '';
+}
+
+// ¿Este motivo pide el producto que había antes? (columna "Produit retiré" = Oui en la hoja Motifs)
+export function motifNeedsRetire(motif) {
+    const name = String(motif ?? '').trim().toLowerCase();
+    return Boolean(name) && motifList().some(item => item.motif.toLowerCase() === name && item.retire);
+}
+
+function updateProduitRetireField() {
+    const group = document.getElementById('group-produit-retire');
+    if (!group) return;
+    const show = motifNeedsRetire(selectedMotif());
+    group.classList.toggle('hidden-field', !show);
+}
+
+// Botones de un toque con los motivos. `selected` vacío = ninguno marcado (p. ej. al editar un registro antiguo).
+// Un motivo que ya no está en la lista (renombrado en la hoja) se conserva para no perderlo al editar.
+function renderMotifOptions(selected = selectedMotif()) {
+    const container = document.getElementById('motif-options');
+    if (!container) return;
+    const motifs = motifList().map(item => item.motif);
+    const current = String(selected ?? '').trim();
+    if (current && !motifs.some(name => name.toLowerCase() === current.toLowerCase())) motifs.push(current);
+    container.innerHTML = motifs.map(name => `
+        <label class="motif-chip">
+            <input type="radio" name="motif" value="${escapeHtml(name)}"${name.toLowerCase() === current.toLowerCase() ? ' checked' : ''}>
+            <span>${escapeHtml(name)}</span>
+        </label>`).join('');
+    updateProduitRetireField();
+}
+
+// Motivo de una línea nueva: el primero de la lista (normalmente "Grillée")
+function setMotif(motif, produitRetire = '') {
+    renderMotifOptions(motif);
+    const input = document.getElementById('produit_retire');
+    if (input) input.value = produitRetire || '';
+    updateProduitRetireField();
+}
+
+function defaultMotif() {
+    return motifList()[0] ? motifList()[0].motif : '';
+}
+
+// Sugerencias para "Produit retiré": las descripciones del catálogo (también se puede escribir otra cosa)
+function fillProduitsDatalist() {
+    const list = document.getElementById('produits-catalogue');
+    if (!list) return;
+    const names = [...new Set((store.appOptions.opciones || []).map(opt => String(opt.description || '').trim()).filter(Boolean))];
+    list.innerHTML = names.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
 }
 
 // Con "Afficher tous les étages" se ven todos los pisos hasta que se cambie de locataire
@@ -582,6 +646,8 @@ export function initEntryForm() {
         });
         input.addEventListener('blur', () => updateNumberHint(input, kind, hintId, true));
     });
+    const motifOptions = document.getElementById('motif-options');
+    if (motifOptions) motifOptions.addEventListener('change', updateProduitRetireField);
     // Al cambiar de tarea el número se vacía: su aviso también
     if (elements.tacheSelect) elements.tacheSelect.addEventListener('change', () => setTimeout(refreshNumberHints, 0));
     const showAllButton = document.getElementById('etage-show-all');
@@ -615,10 +681,13 @@ export function resetFormAndRefresh(keepVisit = false) {
         numSoumission: elements.numSoumissionInput ? elements.numSoumissionInput.value : '',
         numTache: elements.numTacheInput ? elements.numTacheInput.value : '',
         locataire: elements.locataireSelect ? elements.locataireSelect.value : '',
-        etage: elements.etageSelect ? elements.etageSelect.value : ''
+        etage: elements.etageSelect ? elements.etageSelect.value : '',
+        // En una visita el motivo suele repetirse (p. ej. una conversión de todo un pasillo)
+        motif: selectedMotif()
     } : null;
 
     if (elements.form) elements.form.reset();
+    setMotif(defaultMotif());
     if (elements.keepVisitInput) elements.keepVisitInput.checked = keepChecked;
     if (elements.dateInput) {
         elements.dateInput.value = localDateString();
@@ -663,6 +732,7 @@ function restoreVisit(visit) {
         updateDateDisplay();
     }
     setLocataireAndEtage(visit.locataire, visit.etage);
+    if (visit.motif) setMotif(visit.motif);
     if (elements.tacheSelect && visit.tache) {
         elements.tacheSelect.value = visit.tache;
         // El cambio de tarea muestra el campo de número correspondiente (y lo vacía): el número se pone después
@@ -727,14 +797,17 @@ function historyRowHtml(r, inGroup) {
     const etageText = etage ? `Étage ${etage}` : '';
     const category = [r.categorie, r.id_item].map(v => String(v ?? '').trim()).filter(Boolean).join(' · ');
     const qty = Number(r.quantite || 0);
+    const retire = String(r.produit_retire ?? '').trim();
+    const motifText = [String(r.motif ?? '').trim(), retire ? `avant : ${retire}` : ''].filter(Boolean).join(' · ');
     const facts = inGroup
-        ? [historyFact('layers', etageText), historyFact('local_offer', category)]
+        ? [historyFact('layers', etageText), historyFact('local_offer', category), historyFact('flag', motifText)]
         : [
             historyFact('receipt_long', docText, 'hr-fact-doc'),
             historyFact('event', formatHistoryDate(r.fecha || r.date)),
             historyFact('apartment', String(r.locataire ?? '').trim()),
             historyFact('layers', etageText),
-            historyFact('local_offer', category)
+            historyFact('local_offer', category),
+            historyFact('flag', motifText)
         ];
 
     return `
@@ -1003,6 +1076,8 @@ export function renderHistory() {
                 if (elements.numBonInput) elements.numBonInput.value = record.num_bon || "";
                 if (elements.numSoumissionInput) elements.numSoumissionInput.value = record.num_soumission || "";
                 refreshNumberHints();
+                // Un registro antiguo sin motivo se queda sin motivo: no se le asigna uno al editarlo
+                setMotif(record.motif || '', record.produit_retire || '');
                 
                 let recordCat = record.categorie || "";
                 let recordDesc = record.description || "";
