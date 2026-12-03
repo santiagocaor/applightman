@@ -1,5 +1,5 @@
 // js/store.js
-import { recordMonthKey, monthInPeriod, setCategoryOrder, toDateOnly, isElevator, ELEVATOR_GROUP } from './utils.js';
+import { recordMonthKey, monthInPeriod, setCategoryOrder, toDateOnly, isElevator, ELEVATOR_GROUP, normalizeZone, normalizePointNumber, pointCode } from './utils.js';
 
 // Lee JSON de localStorage sin romper la app si el contenido está dañado
 export function readJson(key, fallback) {
@@ -34,13 +34,17 @@ function toText(value) {
     return value === undefined || value === null ? "" : String(value).trim();
 }
 
-const RECORD_TEXT_FIELDS = ['uuid', 'id_item', 'description', 'categorie', 'tache', 'locataire', 'etage', 'num_bon', 'num_tache', 'num_soumission', 'note', 'motif', 'produit_retire'];
+const RECORD_TEXT_FIELDS = ['uuid', 'id_item', 'description', 'categorie', 'tache', 'locataire', 'etage', 'num_bon', 'num_tache', 'num_soumission', 'note', 'motif', 'produit_retire', 'zone', 'num_point', 'point'];
 
 function normalizeRecord(record) {
     const normalized = { ...record };
     RECORD_TEXT_FIELDS.forEach(field => {
         normalized[field] = toText(record[field]);
     });
+    // La hoja puede devolver 5 en vez de "05" si alguien escribió el número a mano
+    normalized.zone = normalizeZone(normalized.zone);
+    normalized.num_point = normalizePointNumber(normalized.num_point);
+    normalized.point = normalized.point || pointCode(normalized.etage, normalized.zone, normalized.num_point);
     // Todas las fechas se guardan como "AAAA-MM-DD": gráficas, historial y formularios leen el mismo día
     normalized.date = toDateOnly(record.date || record.fecha);
     if (record.fecha !== undefined) normalized.fecha = toDateOnly(record.fecha);

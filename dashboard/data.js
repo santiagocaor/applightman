@@ -2,7 +2,7 @@
 // Lógica del tablero de dirección, sin DOM: lectura de los datos, períodos, filtros y totales.
 // Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
 import {
-    toDateOnly, recordMonthKey, isReceptionTask, docReference, etageGroupKey, etageLabel,
+    toDateOnly, recordMonthKey, isReceptionTask, normalizeZone, normalizePointNumber, pointCode, docReference, etageGroupKey, etageLabel,
     monthRange, naturalCompare, incompleteMonths, weightedMonthlyAverage, trackingStart, ELEVATOR_GROUP
 } from '../js/utils.js';
 
@@ -24,7 +24,8 @@ const HEADER_FIELDS = {
     'étage': 'etage', 'locataire': 'locataire', 'locataires': 'locataire',
     'catégorie': 'categorie', 'description': 'description',
     'quantité': 'quantite', 'id': 'id_item', 'note': 'note',
-    'motif': 'motif', 'produit retiré': 'produit_retire', 'uuid': 'uuid'
+    'motif': 'motif', 'produit retiré': 'produit_retire', 'uuid': 'uuid',
+    'zone': 'zone', 'n° point': 'num_point', 'point': 'point'
 };
 
 // Registro con la forma que usa el tablero. Acepta los registros de Apps Script (o de la app) y las filas de un CSV.
@@ -44,8 +45,16 @@ export function normalizeRecord(raw) {
         quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : 0,
         note: text(raw.note),
         motif: text(raw.motif),
-        produit_retire: text(raw.produit_retire)
+        produit_retire: text(raw.produit_retire),
+        ...pointFields(raw)
     };
+}
+
+// Zona, número y código del punto; el código se arma si la hoja solo trae la zona y el número
+function pointFields(raw) {
+    const zone = normalizeZone(raw.zone);
+    const number = normalizePointNumber(raw.num_point);
+    return { zone, num_point: number, point: text(raw.point) || pointCode(raw.etage, zone, number) };
 }
 
 // Los registros que cuentan: con fecha válida, y sin las réceptions de matériel (son entradas de stock)
@@ -179,13 +188,15 @@ export function articleKey(record) {
     return record.id_item || record.description;
 }
 
-// filters: { locataire, etage, categorie, tache, motif, article } ('' = todos). El piso usa la clave agrupada
+// filters: { locataire, etage, zone, point, categorie, tache, motif, article } ('' = todos). El piso usa la clave agrupada
 // (las cabinas de ascensor cuentan juntas como "Ascenseurs"); el artículo, su Id.
 export function applyFilters(records, filters = {}) {
     return records.filter(record => {
         if (filters.article && articleKey(record) !== filters.article) return false;
         if (filters.locataire && record.locataire !== filters.locataire) return false;
         if (filters.etage && etageGroupKey(record) !== filters.etage) return false;
+        if (filters.zone && record.zone !== filters.zone) return false;
+        if (filters.point && record.point !== filters.point) return false;
         if (filters.categorie && record.categorie !== filters.categorie) return false;
         if (filters.tache && record.tache !== filters.tache) return false;
         if (filters.motif === NO_MOTIF) return !record.motif;
@@ -214,6 +225,8 @@ export function filterOptions(records) {
         article: articles,
         locataire: values(record => record.locataire).sort((a, b) => a.localeCompare(b, 'fr')),
         etage: values(etageGroupKey).sort(naturalCompare),
+        zone: values(record => record.zone).sort(naturalCompare),
+        point: values(record => record.point).sort(naturalCompare),
         categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr')),
         tache: values(record => record.tache).sort((a, b) => a.localeCompare(b, 'fr')),
         motif: motifs

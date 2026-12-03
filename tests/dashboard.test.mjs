@@ -191,3 +191,18 @@ test('enlace de lectura: se arma y se lee; solo direcciones de Google Apps Scrip
     assert.equal(D.parseShareHash('#u=https%3A%2F%2Fevil.example%2Fexec&k=t'), null);
     assert.equal(D.parseShareHash(''), null);
 });
+
+test('filtros de zona y de punto', () => {
+    const records = D.prepareRecords([
+        rec({ zone: 'Z24', num_point: '05', etage: '10' }),
+        rec({ zone: 'z24', num_point: 7, etage: '10' }),
+        rec({ zone: 'Z2', num_point: '01', point: '10-Z2-01', etage: '10' }),
+        rec({})
+    ]);
+    assert.deepEqual(records.map(r => r.point), ['10-Z24-05', '10-Z24-07', '10-Z2-01', '']);
+    assert.equal(D.applyFilters(records, { zone: 'Z24' }).length, 2);
+    assert.equal(D.applyFilters(records, { point: '10-Z24-07' }).length, 1);
+    const options = D.filterOptions(records);
+    assert.deepEqual(options.zone, ['Z2', 'Z24']);
+    assert.deepEqual(options.point, ['10-Z2-01', '10-Z24-05', '10-Z24-07']);
+});

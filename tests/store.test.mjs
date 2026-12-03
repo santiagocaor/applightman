@@ -309,3 +309,12 @@ test('un registro conserva su motivo y el producto retirado como texto', async (
     assert.equal(withMotif.produit_retire, 'LED A19 15W');
     assert.equal(without.motif, '');
 });
+
+test('los registros traen la zona y el número normalizados, y el código si falta', async () => {
+    const store = await openStore(CLOUD);
+    store.setRecords([record({ uuid: 'p1', etage: 10, zone: 'z24', num_point: 5 }), record({ uuid: 'p2', etage: '9', zone: 'Z10', num_point: '07', point: '9-Z10-07' }), record({ uuid: 'p3' })]);
+    const [a, b, c] = store.getAllRecords();
+    assert.deepEqual([a.zone, a.num_point, a.point], ['Z24', '05', '10-Z24-05']);
+    assert.equal(b.point, '9-Z10-07');
+    assert.deepEqual([c.zone, c.num_point, c.point], ['', '', '']);
+});

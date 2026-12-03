@@ -8,6 +8,50 @@ const SHEET_NAME_LOCATAIRES = "Locataire";
 const SHEET_NAME_RECORDS = "Registros";
 // Notas de la app: una fila por nota. Se crea sola la primera vez que la app envía una nota.
 const SHEET_NAME_NOTES = "Notes";
+// Ubicación en el plano (columnas de Registros): zona, número del punto y código completo (10-Z24-05)
+const POINT_COLUMNS = [
+  { field: "zone", header: "Zone", pattern: /^zone$/i },
+  { field: "num_point", header: "N° point", pattern: /^n[°º.o]?\s*point$/i },
+  { field: "point", header: "Point", pattern: /^point$/i }
+];
+
+// Índice de cada columna de ubicación en la fila de encabezados ({ zone: 16, num_point: 17, point: 18 }, -1 si falta)
+function pointColumnIndexes(headers) {
+  const indexes = {};
+  POINT_COLUMNS.forEach(column => {
+    indexes[column.field] = headers.findIndex(h => column.pattern.test(String(h).trim()));
+  });
+  return indexes;
+}
+
+function pointFieldOfHeader(header) {
+  const column = POINT_COLUMNS.find(item => item.pattern.test(String(header).trim()));
+  return column ? column.field : null;
+}
+
+// Valor de una celda de ubicación, siempre como texto
+function pointCellValue(field, value) {
+  return value === undefined || value === null ? "" : String(value).trim();
+}
+
+// "05" se guardaría como 5: la columna N° point se escribe con formato de texto
+const TEXT_FORMAT = "@";
+
+// Agrega al final de Registros las columnas de ubicación que falten
+function ensurePointColumns() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_RECORDS);
+  if (!sheet) return;
+  let lastCol = sheet.getLastColumn();
+  if (lastCol === 0) return;
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const indexes = pointColumnIndexes(headers);
+  POINT_COLUMNS.forEach(column => {
+    if (indexes[column.field] > -1) return;
+    lastCol += 1;
+    sheet.getRange(1, lastCol).setValue(column.header);
+  });
+}
+
 // Motivos del cambio de luces (hoja "Motifs": columnas "Motif" y "Produit retiré" Oui/Non)
 const SHEET_NAME_MOTIFS = "Motifs";
 const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
@@ -50,6 +94,7 @@ function setup() {
   getOrCreateSheetWithHeaders(SHEET_NAME_RECORDS, ["Date", "Type de tâche", "Tournée", "Bon de travail", "Soumission", "Locataire", "Étage", "Catégorie", "Description", "Quantité", "Id", "Note", "UUID"]);
   ensureUUIDColumn();
   ensurePrixColumn();
+  ensurePointColumns();
 }
 
 function ensurePrixColumn() {
@@ -188,6 +233,7 @@ function doPost(e) {
       const noteIdx = headers.indexOf("Note");
       const motifIdx = headers.indexOf("Motif");
       const retireIdx = headers.indexOf("Produit retiré");
+      const pointIdx = pointColumnIndexes(headers);
       const uuidIdx = headers.indexOf("UUID");
 
       const lastRow = sheet.getLastRow();
@@ -221,6 +267,9 @@ function doPost(e) {
         if (noteIdx > -1) row[noteIdx] = record.note;
         if (motifIdx > -1) row[motifIdx] = record.motif || "";
         if (retireIdx > -1) row[retireIdx] = record.produit_retire || "";
+        POINT_COLUMNS.forEach(column => {
+          if (pointIdx[column.field] > -1) row[pointIdx[column.field]] = pointCellValue(column.field, record[column.field]);
+        });
         if (uuidIdx > -1) row[uuidIdx] = record.uuid;
         if (canSavePrix && !prixFormulaRow && record.prix !== undefined) row[prixIdx] = priceCellValue(headers[prixIdx], record);
 
@@ -232,6 +281,7 @@ function doPost(e) {
 
       if (rowsToAppend.length > 0) {
         const firstNewRow = sheet.getLastRow() + 1;
+        if (pointIdx.num_point > -1) sheet.getRange(firstNewRow, pointIdx.num_point + 1, rowsToAppend.length, 1).setNumberFormat(TEXT_FORMAT);
         sheet.getRange(firstNewRow, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
         if (prixFormulaRow) {
           copyPrixFormula(sheet, prixFormulaRow, prixIdx + 1, firstNewRow, rowsToAppend.length);
@@ -293,6 +343,7 @@ function doPost(e) {
               // Solo se escriben las columnas de la app: Prix, fórmulas y otras columnas no se tocan
               for (let c = 0; c < headers.length; c++) {
                 const value = getEditedCellValue(headers[c], record);
+                if (value !== undefined && pointFieldOfHeader(headers[c]) === "num_point") sheet.getRange(rowIndex, c + 1).setNumberFormat(TEXT_FORMAT);
                 if (value !== undefined) sheet.getRange(rowIndex, c + 1).setValue(value);
                 if (PRIX_HEADER.test(String(headers[c]).trim()) && record.prix !== undefined && record.prix !== ""
                     && canWritePrix(sheet, rowIndex, c + 1)) {
@@ -319,6 +370,9 @@ function doPost(e) {
 
 // Valor de la celda al editar; undefined si la columna no pertenece a la app
 function getEditedCellValue(header, record) {
+  // Una versión de la app que aún no conoce la ubicación no la envía: entonces no se toca la celda
+  const pointField = pointFieldOfHeader(header);
+  if (pointField) return record[pointField] === undefined ? undefined : pointCellValue(pointField, record[pointField]);
   switch (header) {
     case "Date":
     case "Fecha":
@@ -557,6 +611,7 @@ function buildDataResponse(settings) {
     const noteIdx = headers.indexOf("Note");
     const motifIdx = headers.indexOf("Motif");
     const retireIdx = headers.indexOf("Produit retiré");
+    const pointIdx = pointColumnIndexes(headers);
     const uuidIdx = headers.indexOf("UUID");
 
     if (uuidIdx > -1 && !readOnly) backfillMissingUuids(recordsSheet, uuidIdx);
@@ -588,6 +643,9 @@ function buildDataResponse(settings) {
         note: noteIdx > -1 ? row[noteIdx] : "",
         motif: motifIdx > -1 ? row[motifIdx] : "",
         produit_retire: retireIdx > -1 ? row[retireIdx] : "",
+        zone: pointIdx.zone > -1 ? row[pointIdx.zone] : "",
+        num_point: pointIdx.num_point > -1 ? row[pointIdx.num_point] : "",
+        point: pointIdx.point > -1 ? row[pointIdx.point] : "",
         uuid: uuidVal
       });
     }

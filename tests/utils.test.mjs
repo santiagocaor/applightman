@@ -44,6 +44,12 @@ import {
     docNumberIssue,
     docNumberHint,
     findPossibleDuplicates,
+    normalizeZone,
+    normalizePointNumber,
+    pointCode,
+    zonesForEtage,
+    pointNumbersForZone,
+    pointHint,
     describeRecordLine,
     previousMonthKey,
     monthlyTrend,
@@ -752,4 +758,58 @@ test('docNumberHint explica cuántas cifras faltan o sobran', () => {
     assert.equal(docNumberHint('tournee', '119'), '3 chiffres : il en manque 6 (un numéro a 9 chiffres).');
     assert.match(docNumberHint('bon', '1234A'), /Seulement des chiffres \(et un suffixe/);
     assert.equal(docNumberHint('bon', '123456789'), '');
+});
+
+test('normalizeZone escribe la zona como en el plano', () => {
+    assert.equal(normalizeZone('24'), 'Z24');
+    assert.equal(normalizeZone(' z24 '), 'Z24');
+    assert.equal(normalizeZone('Z-24'), 'Z24');
+    assert.equal(normalizeZone('24b'), 'Z24B');
+    assert.equal(normalizeZone('esc'), 'ESC');
+    assert.equal(normalizeZone(''), '');
+    assert.equal(normalizeZone(undefined), '');
+});
+
+test('normalizePointNumber deja el número con dos cifras', () => {
+    assert.equal(normalizePointNumber('5'), '05');
+    assert.equal(normalizePointNumber(5), '05');
+    assert.equal(normalizePointNumber('12'), '12');
+    assert.equal(normalizePointNumber('105'), '105');
+    assert.equal(normalizePointNumber(''), '');
+});
+
+test('pointCode arma piso-zona-número solo con los tres datos', () => {
+    assert.equal(pointCode('10', '24', '5'), '10-Z24-05');
+    assert.equal(pointCode('12', 'esc', 1), '12-ESC-01');
+    assert.equal(pointCode('10', 'Z24', ''), '');
+    assert.equal(pointCode('', 'Z24', '05'), '');
+});
+
+test('zonesForEtage y pointNumbersForZone proponen lo ya usado en ese piso', () => {
+    const records = [
+        { etage: '10', zone: 'Z24', num_point: '05' }, { etage: '10', zone: 'z2', num_point: '1' },
+        { etage: '10', zone: 'Z24', num_point: '07' }, { etage: '9', zone: 'Z10', num_point: '01' }, { etage: '10' }
+    ];
+    assert.deepEqual(zonesForEtage(records, '10'), ['Z2', 'Z24']);
+    assert.deepEqual(zonesForEtage(records, ''), []);
+    assert.deepEqual(pointNumbersForZone(records, '10', '24'), ['05', '07']);
+    assert.deepEqual(pointNumbersForZone(records, '9', 'Z24'), []);
+});
+
+test('pointHint muestra el código o lo que falta', () => {
+    assert.deepEqual(pointHint('10', 'Z24', '5'), { text: 'Point : 10-Z24-05', warning: false });
+    assert.equal(pointHint('10', '', '5').warning, true);
+    assert.equal(pointHint('10', 'Z24', '').warning, false);
+    assert.match(pointHint('10', 'Z24', '').text, /Zone seule/);
+    assert.equal(pointHint('', 'Z24', '5').warning, true);
+    assert.deepEqual(pointHint('10', '', ''), { text: '', warning: false });
+});
+
+test('el mismo artículo en dos puntos distintos del mismo bon no es un duplicado', () => {
+    const first = { uuid: 'a', fecha: '2026-12-03', tache: 'Bon de travail', num_bon: '118000001', etage: '10', id_item: 'LD-1', quantite: 2, point: '10-Z24-05' };
+    assert.deepEqual(findPossibleDuplicates({ ...first, uuid: 'b', point: '10-Z24-07' }, [first]), []);
+    assert.equal(findPossibleDuplicates({ ...first, uuid: 'b' }, [first]).length, 1);
+    // Sin punto en una de las dos líneas se sigue avisando
+    assert.equal(findPossibleDuplicates({ ...first, uuid: 'b', point: '' }, [first]).length, 1);
+    assert.match(describeRecordLine(first), /Étage 10 · Point 10-Z24-05/);
 });

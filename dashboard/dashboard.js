@@ -165,8 +165,8 @@ function showEmpty() {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article', 'tache', 'motif'];
-const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article', tache: 'Tâche', motif: 'Motif' };
+const FILTER_FIELDS = ['locataire', 'etage', 'zone', 'point', 'categorie', 'article', 'tache', 'motif'];
+const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', zone: 'Zone', point: 'Point', categorie: 'Catégorie', article: 'Article', tache: 'Tâche', motif: 'Motif' };
 
 // Nombre visible del valor de un filtro
 function filterValueLabel(field, value) {

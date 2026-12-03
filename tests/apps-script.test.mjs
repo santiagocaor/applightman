@@ -11,6 +11,7 @@ class FakeSheet {
         this.name = name;
         this.rows = rows;
         this.writes = [];
+        this.formats = {};
     }
     getName() { return this.name; }
     getLastRow() { return this.rows.length; }
@@ -39,6 +40,12 @@ class FakeSheet {
             row,
             col,
             numRows,
+            setNumberFormat(format) {
+                for (let r = 0; r < numRows; r++) {
+                    for (let c = 0; c < numCols; c++) sheet.formats[`${row + r},${col + c}`] = format;
+                }
+                return this;
+            },
             getValues() {
                 return Array.from({ length: numRows }, (_, r) =>
                     Array.from({ length: numCols }, (_, c) => (sheet.rows[row - 1 + r] || [])[col - 1 + c] ?? ''));
@@ -467,4 +474,43 @@ test('el token completo sigue leyendo todo y escribiendo; un token desconocido s
     assert.ok(Array.isArray(data.notes));
     assert.equal(s.post({ action: 'deleteRecord', uuid: 'u1', token: 'total' }).status, 'success');
     assert.match(s.post({ action: 'getData', token: 'autre' }).message, /invalide/);
+});
+
+const POINT_HEADERS = [...HEADERS, 'Zone', 'N° point', 'Point'];
+const pcol = (name) => POINT_HEADERS.indexOf(name);
+
+test('las columnas Zone, N° point y Point se crean al final si faltan', () => {
+    const s = setup([row('u1')]);
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 1 }] });
+    assert.deepEqual(s.sheets.Registros.rows[0], POINT_HEADERS);
+});
+
+test('agregar guarda la zona, el número como texto y el código del punto', () => {
+    const s = setup();
+    s.sheets.Registros.rows = [POINT_HEADERS];
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u1', quantite: 2, etage: '10', zone: 'Z24', num_point: '05', point: '10-Z24-05' }] });
+    const added = s.sheets.Registros.rows[1];
+    assert.equal(added[pcol('Zone')], 'Z24');
+    // Con formato de texto la hoja guarda "05" y no lo convierte en 5
+    assert.equal(added[pcol('N° point')], '05');
+    assert.equal(s.sheets.Registros.formats[`2,${pcol('N° point') + 1}`], '@');
+    assert.equal(added[pcol('Point')], '10-Z24-05');
+});
+
+test('leer datos envía la ubicación de cada registro', () => {
+    const s = setup();
+    s.sheets.Registros.rows = [POINT_HEADERS, [...row('u1', 3), 'Z24', '05', '10-Z24-05'], [...row('u2', 3), '', '', '']];
+    const [newest, oldest] = s.get().records;
+    assert.deepEqual([oldest.zone, oldest.num_point, oldest.point], ['Z24', '05', '10-Z24-05']);
+    assert.deepEqual([newest.zone, newest.num_point, newest.point], ['', '', '']);
+});
+
+test('editar cambia la ubicación, pero una app que no la envía no la borra', () => {
+    const s = setup();
+    s.sheets.Registros.rows = [POINT_HEADERS, [...row('u1', 3), 'Z24', '05', '3-Z24-05']];
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1 } });
+    assert.equal(s.sheets.Registros.rows[1][pcol('Point')], '3-Z24-05');
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1, zone: 'Z10', num_point: '07', point: '3-Z10-07' } });
+    assert.deepEqual(s.sheets.Registros.rows[1].slice(pcol('Zone')), ['Z10', '07', '3-Z10-07']);
+    assert.equal(s.sheets.Registros.formats[`2,${pcol('N° point') + 1}`], '@');
 });

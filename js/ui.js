@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS } from './utils.js';
+import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -25,6 +25,8 @@ export const elements = {
     groupTacheNum: document.getElementById('group-tache-num'),
     locataireSelect: document.getElementById('locataire'),
     etageSelect: document.getElementById('etage'),
+    zoneInput: document.getElementById('zone'),
+    numPointInput: document.getElementById('num_point'),
     numBonInput: document.getElementById('num_bon'),
     numSoumissionInput: document.getElementById('num_soumission'),
     numTacheInput: document.getElementById('num_tache'),
@@ -355,8 +357,8 @@ export function shouldKeepVisit() {
 }
 
 // ---------- Saisie: borrador, artículos recientes y resumen de la visita ----------
-const DRAFT_FIELDS = ['date', 'tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'id_item', 'quantite', 'note', 'motif', 'produit_retire'];
-const DRAFT_CONTENT_FIELDS = ['tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'categorie', 'description', 'note', 'produit_retire'];
+const DRAFT_FIELDS = ['date', 'tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'zone', 'num_point', 'categorie', 'description', 'id_item', 'quantite', 'note', 'motif', 'produit_retire'];
+const DRAFT_CONTENT_FIELDS = ['tache', 'num_bon', 'num_soumission', 'num_tache', 'locataire', 'etage', 'zone', 'num_point', 'categorie', 'description', 'note', 'produit_retire'];
 let draftTimer = null;
 let restoringDraft = false;
 let recentList = [];
@@ -410,6 +412,7 @@ function restoreDraftIfEmpty() {
             updateDateDisplay();
         }
         setLocataireAndEtage(draft.locataire, draft.etage);
+        setPoint(draft.zone, draft.num_point);
         if (elements.tacheSelect && draft.tache) {
             elements.tacheSelect.value = draft.tache;
             // El cambio de tarea muestra el campo de número correspondiente (y lo vacía): el número se pone después
@@ -618,6 +621,74 @@ function updateVisitSummary() {
     el.classList.remove('hidden-field');
 }
 
+// ---------- Saisie: zona y número del punto en el plano ----------
+function fillDatalist(id, values) {
+    const list = document.getElementById(id);
+    if (!list) return;
+    list.replaceChildren(...values.map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+    }));
+}
+
+// Sugerencias: las zonas ya usadas en el piso elegido y los números ya usados en esa zona
+function refreshPointLists() {
+    const records = store.getAllRecords();
+    const etage = elements.etageSelect ? elements.etageSelect.value : '';
+    const zone = elements.zoneInput ? elements.zoneInput.value : '';
+    fillDatalist('zones-list', zonesForEtage(records, etage));
+    fillDatalist('points-list', pointNumbersForZone(records, etage, zone));
+}
+
+// Debajo de los campos: el código que se guardará (10-Z24-05) o lo que falta para formarlo
+export function updatePointHint() {
+    const hint = document.getElementById('point-hint');
+    if (!hint) return;
+    const etage = elements.etageSelect ? elements.etageSelect.value : '';
+    const { text, warning } = pointHint(etage, elements.zoneInput?.value, elements.numPointInput?.value);
+    hint.textContent = text;
+    hint.classList.toggle('field-warning', warning);
+    hint.classList.toggle('is-code', Boolean(text) && !warning && text.startsWith('Point'));
+}
+
+function setPoint(zone, number) {
+    if (elements.zoneInput) elements.zoneInput.value = normalizeZone(zone);
+    if (elements.numPointInput) elements.numPointInput.value = normalizePointNumber(number);
+    refreshPointLists();
+    updatePointHint();
+}
+
+function initPointFields() {
+    if (elements.zoneInput) {
+        elements.zoneInput.addEventListener('input', () => {
+            refreshPointLists();
+            updatePointHint();
+        });
+        // "24" queda "Z24" al salir del campo
+        elements.zoneInput.addEventListener('change', () => {
+            elements.zoneInput.value = normalizeZone(elements.zoneInput.value);
+            refreshPointLists();
+            updatePointHint();
+        });
+    }
+    if (elements.numPointInput) {
+        elements.numPointInput.addEventListener('input', updatePointHint);
+        elements.numPointInput.addEventListener('change', () => {
+            elements.numPointInput.value = normalizePointNumber(elements.numPointInput.value);
+            updatePointHint();
+        });
+    }
+    if (elements.etageSelect) {
+        elements.etageSelect.addEventListener('change', () => {
+            refreshPointLists();
+            updatePointHint();
+        });
+    }
+    refreshPointLists();
+    updatePointHint();
+}
+
 export function initEntryForm() {
     if (!elements.form) return;
     const onFormChange = () => {
@@ -637,6 +708,7 @@ export function initEntryForm() {
         });
     }
     if (elements.etageSelect) elements.etageSelect.addEventListener('change', renderRecentRefs);
+    initPointFields();
     NUMBER_FIELDS.forEach(([name, kind, hintId]) => {
         const input = elements[name];
         if (!input) return;
@@ -682,6 +754,8 @@ export function resetFormAndRefresh(keepVisit = false) {
         numTache: elements.numTacheInput ? elements.numTacheInput.value : '',
         locataire: elements.locataireSelect ? elements.locataireSelect.value : '',
         etage: elements.etageSelect ? elements.etageSelect.value : '',
+        // Varios puntos de la misma zona se registran seguidos: la zona se queda, el número se vacía
+        zone: elements.zoneInput ? elements.zoneInput.value : '',
         // En una visita el motivo suele repetirse (p. ej. una conversión de todo un pasillo)
         motif: selectedMotif()
     } : null;
@@ -720,6 +794,7 @@ export function resetFormAndRefresh(keepVisit = false) {
         }
     }
 
+    if (!visit) setPoint('', '');
     if (visit) saveDraftNow();
     updateVisitSummary();
     refreshNumberHints();
@@ -732,6 +807,7 @@ function restoreVisit(visit) {
         updateDateDisplay();
     }
     setLocataireAndEtage(visit.locataire, visit.etage);
+    setPoint(visit.zone, '');
     if (visit.motif) setMotif(visit.motif);
     if (elements.tacheSelect && visit.tache) {
         elements.tacheSelect.value = visit.tache;
@@ -799,13 +875,15 @@ function historyRowHtml(r, inGroup) {
     const qty = Number(r.quantite || 0);
     const retire = String(r.produit_retire ?? '').trim();
     const motifText = [String(r.motif ?? '').trim(), retire ? `avant : ${retire}` : ''].filter(Boolean).join(' · ');
+    const pointText = String(r.point ?? '').trim() || (r.zone ? `Zone ${r.zone}` : '');
     const facts = inGroup
-        ? [historyFact('layers', etageText), historyFact('local_offer', category), historyFact('flag', motifText)]
+        ? [historyFact('layers', etageText), historyFact('location_on', pointText), historyFact('local_offer', category), historyFact('flag', motifText)]
         : [
             historyFact('receipt_long', docText, 'hr-fact-doc'),
             historyFact('event', formatHistoryDate(r.fecha || r.date)),
             historyFact('apartment', String(r.locataire ?? '').trim()),
             historyFact('layers', etageText),
+            historyFact('location_on', pointText),
             historyFact('local_offer', category),
             historyFact('flag', motifText)
         ];
@@ -958,6 +1036,7 @@ export function renderHistory() {
             const categorie = String(r.categorie || "").toLowerCase();
             const tache = String(r.tache || "").toLowerCase();
             const note = String(r.note || "").toLowerCase();
+            const point = [r.point, r.zone].map(v => String(v || "").toLowerCase()).join(' ');
 
             return searchTerms.every(term => {
                 const isNumeric = !isNaN(term) && term.trim() !== "";
@@ -972,6 +1051,7 @@ export function renderHistory() {
                        locataire.includes(term) ||
                        categorie.includes(term) ||
                        tache.includes(term) ||
+                       point.includes(term) ||
                        note.includes(term);
             });
         });
@@ -1076,6 +1156,7 @@ export function renderHistory() {
                 if (elements.numBonInput) elements.numBonInput.value = record.num_bon || "";
                 if (elements.numSoumissionInput) elements.numSoumissionInput.value = record.num_soumission || "";
                 refreshNumberHints();
+                setPoint(record.zone, record.num_point);
                 // Un registro antiguo sin motivo se queda sin motivo: no se le asigna uno al editarlo
                 setMotif(record.motif || '', record.produit_retire || '');
                 
