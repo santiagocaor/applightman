@@ -9,7 +9,9 @@ const KEYS = {
     url: 'lightman_api_url',
     token: 'lightman_api_token',
     cache: 'lightman_cloud_records',
-    theme: 'lightman_theme'
+    theme: 'lightman_theme',
+    // Nombre del edificio para el encabezado y el PDF: solo en este navegador, nunca en el repositorio
+    building: 'lightman_dashboard_building'
 };
 const REQUEST_TIMEOUT_MS = 30000;
 const RECENT_ROWS = 12;
@@ -17,7 +19,7 @@ const RECENT_ROWS = 12;
 // tarjeta a lo ancho o media columna, menos el relleno de la tarjeta
 const PRINT_WIDTH = { wide: 676, half: 320 };
 // Altura impresa de las gráficas mensuales; las de barras horizontales dependen de sus filas
-const PRINT_HEIGHT = { monthly: 170, docs: 150 };
+const PRINT_HEIGHT = { monthly: 160, evolution: 150, tasks: 150 };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -35,6 +37,7 @@ const state = {
     totalInSheet: null,
     period: '',
     tables: {},
+    articleLabels: new Map(),
     // Al imprimir se dibuja sin animación: si no, el papel recoge las gráficas a medio dibujar
     printing: false
 };
@@ -139,8 +142,16 @@ function showEmpty() {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'tache', 'motif'];
-const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', tache: 'Tâche', motif: 'Motif' };
+const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article', 'tache', 'motif'];
+const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article', tache: 'Tâche', motif: 'Motif' };
+
+// Nombre visible del valor de un filtro
+function filterValueLabel(field, value) {
+    if (field === 'etage') return etageLabel(value);
+    if (field === 'motif') return D.motifLabel(value);
+    if (field === 'article') return state.articleLabels.get(value) || value;
+    return value;
+}
 
 function fillSelect(select, options, keepValue) {
     const placeholder = select.options[0] && select.options[0].value === '' ? select.options[0].cloneNode(true) : null;
@@ -161,10 +172,12 @@ function populateFilters() {
     state.period = periodSelect.value;
 
     const options = D.filterOptions(state.records);
-    const labels = { etage: etageLabel, motif: D.motifLabel };
+    // Los artículos ya traen su nombre; el resto se muestra con filterValueLabel
+    state.articleLabels = new Map(options.article.map(item => [item.value, item.label]));
     FILTER_FIELDS.forEach(field => {
         const select = $(`f-${field}`);
-        fillSelect(select, options[field].map(value => ({ value, label: labels[field] ? labels[field](value) : value })), select.value);
+        const list = field === 'article' ? options.article : options[field].map(value => ({ value, label: filterValueLabel(field, value) }));
+        fillSelect(select, list, select.value);
     });
 }
 
@@ -179,7 +192,7 @@ function activeFilterText(filters) {
         .filter(field => filters[field])
         .map(field => {
             const value = filters[field];
-            const label = field === 'etage' ? etageLabel(value) : field === 'motif' ? D.motifLabel(value) : value;
+            const label = filterValueLabel(field, value);
             return `${FILTER_LABELS[field]} : ${label}`;
         });
     return parts.length ? parts.join(' · ') : 'Tout le bâtiment, tous les locataires';
@@ -204,16 +217,22 @@ function render() {
     $('filters-count').hidden = activeCount === 0;
     $('filters-count').textContent = String(activeCount);
 
+    const building = storage.get(KEYS.building);
     $('page-title').textContent = `Rapport d'éclairage — ${D.rangeLabel(range)}`;
     $('page-subtitle').textContent = `${activeFilterText(filters)}${prevRange ? ` · comparé à ${D.rangeLabel(prevRange)}` : ''}`;
+    // El título de la pestaña es también el nombre que el navegador propone para el PDF
+    document.title = ['Rapport d\'éclairage', building, D.rangeLabel(range)].filter(Boolean).join(' — ');
+    renderChips(filters);
 
     const notice = $('notice');
     notice.textContent = incomplete.join(' ');
     notice.hidden = incomplete.length === 0;
 
     renderKpis(current, previous, prevRange, filtered, months, incomplete.length > 0);
+    renderHighlights(current, previous, range, prevRange, incomplete.length > 0, filtered, months);
     renderMonthly(filtered, months, range);
-    renderDocs(filtered, months);
+    renderEvolution(filtered, months);
+    renderTasks(filtered, months);
     renderCategories(current);
     renderMotifs(current);
     renderArticles(current);
@@ -222,9 +241,12 @@ function render() {
     renderRecent(current);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-    $('page-footer').textContent = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
+    const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
         + `${state.totalInSheet && state.totalInSheet > state.records.length ? ` (sur ${fmt(state.totalInSheet)} dans la feuille)` : ''}`
         + ` · Généré le ${generated} · Les réceptions de matériel ne sont pas comptées.`;
+    $('page-footer').textContent = footer;
+    // En papel la misma información va en el encabezado, como en un documento
+    $('print-meta').textContent = footer;
 }
 
 function setDelta(element, current, previous, prevRange, incomplete) {
@@ -249,29 +271,155 @@ function setDelta(element, current, previous, prevRange, incomplete) {
     element.textContent = `${arrow} ${sign}${fmt(Math.abs(diff))}${pct !== null ? ` (${sign}${fmt(Math.abs(pct))} %)` : ''} vs ${D.rangeLabel(prevRange)}`;
 }
 
+// Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)
+function setNumber(element, value, digits = 0) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const from = Number(element.dataset.value || 0);
+    element.dataset.value = String(value);
+    if (state.printing || reduced || from === value) {
+        element.textContent = fmt(value, digits);
+        return;
+    }
+    const start = performance.now();
+    const duration = 550;
+    const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        element.textContent = fmt(from + (value - from) * eased, t < 1 ? 0 : digits);
+        if (t < 1 && element.dataset.value === String(value)) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+// Mini-gráfica de tendencia: los últimos meses en gris, el último (el período) marcado con un punto de color
+function renderSpark(id, values) {
+    const svg = $(id);
+    if (!svg) return;
+    const width = 112;
+    const height = 36;
+    const points = D.sparklinePoints(values, width, height);
+    if (points.length < 2) {
+        svg.replaceChildren();
+        return;
+    }
+    const ns = 'http://www.w3.org/2000/svg';
+    const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x} ${point.y}`).join(' ');
+    const last = points[points.length - 1];
+    const area = document.createElementNS(ns, 'path');
+    area.setAttribute('class', 'spark-area');
+    area.setAttribute('d', `${path} L${last.x} ${height} L${points[0].x} ${height} Z`);
+    const line = document.createElementNS(ns, 'path');
+    line.setAttribute('class', 'spark-line');
+    line.setAttribute('d', path);
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('class', 'spark-dot');
+    dot.setAttribute('cx', last.x);
+    dot.setAttribute('cy', last.y);
+    dot.setAttribute('r', 4);
+    svg.replaceChildren(area, line, dot);
+}
+
 function renderKpis(current, previous, prevRange, filtered, months, incomplete) {
     const now = D.summary(current);
     const before = previous ? D.summary(previous) : null;
 
-    $('k-bulbs').textContent = fmt(now.bulbs);
-    $('k-bons').textContent = fmt(now.bons);
-    $('k-tournees').textContent = fmt(now.tournees);
+    setNumber($('k-bulbs'), now.bulbs);
+    setNumber($('k-bons'), now.bons);
+    setNumber($('k-tournees'), now.tournees);
+    // Tendencia de los 6 últimos meses hasta el final del período
+    const trend = D.monthlySeries(filtered, months.slice(-6));
+    renderSpark('s-bulbs', trend.map(item => item.bulbs));
+    renderSpark('s-bons', trend.map(item => item.bons));
+    renderSpark('s-tournees', trend.map(item => item.tournees));
     setDelta($('k-bulbs-delta'), now.bulbs, before ? before.bulbs : null, prevRange, incomplete);
     setDelta($('k-bons-delta'), now.bons, before ? before.bons : null, prevRange, incomplete);
     setDelta($('k-tournees-delta'), now.tournees, before ? before.tournees : null, prevRange, incomplete);
 
     const { average, months: averageMonths } = D.averagePerMonth(filtered, months);
-    $('k-average').textContent = fmt(average, average < 10 ? 1 : 0);
+    setNumber($('k-average'), Math.round(average * (average < 10 ? 10 : 1)) / (average < 10 ? 10 : 1), average < 10 ? 1 : 0);
     $('k-average-note').textContent = averageMonths
         ? `ampoules / mois · sur ${averageMonths} mois complet${averageMonths > 1 ? 's' : ''}`
         : 'Pas encore de mois complet';
 
     const top = D.rankBy(current, etageGroupKey, etageLabel)[0];
+    const share = top && now.bulbs ? Math.round((top.value / now.bulbs) * 100) : 0;
     $('k-etage').textContent = top ? top.label : '–';
     $('k-etage').title = top ? top.label : '';
-    $('k-etage-note').textContent = top
-        ? `${fmt(top.value)} ampoules (${fmt(now.bulbs ? Math.round((top.value / now.bulbs) * 100) : 0)} %)`
-        : 'Aucune donnée';
+    $('k-etage-note').textContent = top ? `${fmt(top.value)} ampoules · ${fmt(share)} % du total` : 'Aucune donnée';
+    $('k-etage-meter').style.width = `${share}%`;
+}
+
+function articleNames(records) {
+    const names = new Map();
+    records.forEach(record => {
+        const key = record.id_item || record.description;
+        if (key && !names.has(key)) names.set(key, record.description || key);
+    });
+    return names;
+}
+
+function renderHighlights(current, previous, range, prevRange, inProgress, filtered, months) {
+    const names = articleNames(current);
+    const items = D.highlights({
+        current, previous, range, prevRange, inProgress,
+        series: D.monthlySeries(filtered, months),
+        articleName: (key) => names.get(key) || key
+    });
+    $('highlights').replaceChildren(...items.map(item => {
+        const li = document.createElement('li');
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-rounded';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = item.icon;
+        const text = document.createElement('span');
+        text.textContent = item.text;
+        li.append(icon, text);
+        return li;
+    }));
+}
+
+// Filtros activos como etiquetas: tocar una la quita
+function renderChips(filters) {
+    const chips = FILTER_FIELDS.filter(field => filters[field]).map(field => {
+        const value = filters[field];
+        const label = filterValueLabel(field, value);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.setAttribute('aria-label', `Retirer le filtre ${FILTER_LABELS[field]} : ${label}`);
+        const text = document.createElement('span');
+        text.className = 'chip-label';
+        const name = document.createElement('strong');
+        name.textContent = `${FILTER_LABELS[field]} `;
+        text.append(name, label);
+        const close = document.createElement('span');
+        close.className = 'material-symbols-rounded';
+        close.setAttribute('aria-hidden', 'true');
+        close.textContent = 'close';
+        chip.append(text, close);
+        chip.addEventListener('click', () => {
+            $(`f-${field}`).value = '';
+            refresh();
+        });
+        return chip;
+    });
+    $('active-chips').replaceChildren(...chips);
+}
+
+// Cambio de filtro: todo se redibuja a la vez, con un breve atenuado para que se note
+function refresh() {
+    const content = $('content');
+    content.classList.add('is-updating');
+    render();
+    setTimeout(() => content.classList.remove('is-updating'), 180);
+}
+
+function applyBuilding() {
+    const building = storage.get(KEYS.building);
+    const eyebrow = $('eyebrow');
+    eyebrow.textContent = building;
+    eyebrow.hidden = !building;
+    $('brand-building').textContent = building || 'Tableau de bord';
 }
 
 // Opciones comunes: tipografía, ejes de línea fina, sin rejilla discontinua, tooltip sobrio
@@ -399,46 +547,107 @@ function renderMonthly(filtered, months, range) {
         : D.monthLabel(range.to);
 }
 
-function renderDocs(filtered, months) {
-    const series = D.monthlySeries(filtered, months);
-    const dark = isDark();
-    const surface = token('--surface');
-    const line = (label, values, color) => ({
-        label,
-        data: values,
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointBorderColor: surface,
-        pointBorderWidth: 2,
-        tension: 0
-    });
-    const options = baseOptions({ valueSuffix: '' });
-    options.interaction = { mode: 'index', intersect: false };
-    options.plugins.legend = {
+// Formas de punto por categoría: con daltonismo, la forma distingue las líneas además del color (como en la app)
+const POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'crossRot', 'star'];
+
+function legendOptions() {
+    return {
         display: true,
         position: 'bottom',
-        labels: { color: token('--text-2'), font: { family: 'Outfit', size: 12 }, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16 }
+        labels: { color: token('--text-2'), font: { family: 'Outfit', size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 }
     };
-    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
-    options.plugins.tooltip.callbacks.label = (context) => ` ${fmt(context.parsed.y)} ${context.dataset.label.toLowerCase()}`;
-    // Las dos líneas se acercan: sin cifras sobre los puntos (eje, tooltip y vista de tabla las dan)
+}
+
+function renderEvolution(filtered, months) {
+    const { categories, series } = D.monthlyByCategory(filtered, months);
+    const dark = isDark();
+    const surface = token('--surface');
+    const options = baseOptions();
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.legend = legendOptions();
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(months[items[0].dataIndex]);
+    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.usePointStyle = true;
+    // Varias líneas que se cruzan: sin cifras sobre los puntos (eje, tooltip y vista de tabla las dan)
     options.plugins.datalabels = { display: false };
-    drawChart('docs', {
+    drawChart('evolution', {
         type: 'line',
         data: {
-            labels: series.map(item => D.shortMonthLabel(item.month)),
-            datasets: [
-                line('Bons de travail', series.map(item => item.bons), taskColor('Bon de travail', dark)),
-                line('Tournées', series.map(item => item.tournees), taskColor('Tournée', dark))
-            ]
+            labels: months.map(D.shortMonthLabel),
+            datasets: categories.map((name, index) => {
+                const color = getCategoryColor(name, dark);
+                return {
+                    label: name,
+                    data: series[name],
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: 2,
+                    pointStyle: POINT_STYLES[index % POINT_STYLES.length],
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBorderColor: surface,
+                    pointBorderWidth: 2,
+                    tension: 0
+                };
+            })
         },
         options
-    }, `Bons de travail et tournées par mois : ${series.map(item => `${D.monthLabel(item.month)} ${item.bons} bons, ${item.tournees} tournées`).join(' ; ')}`, {
-        columns: ['Mois', 'Bons de travail', 'Tournées'],
-        rows: series.map(item => [D.monthLabel(item.month), item.bons, item.tournees])
+    }, `Ampoules par mois et par catégorie : ${categories.map(name => `${name} ${series[name].join(', ')}`).join(' ; ')}`, {
+        columns: ['Mois', ...categories],
+        rows: months.map((month, i) => [D.monthLabel(month), ...categories.map(name => series[name][i])])
+    });
+}
+
+function renderTasks(filtered, months) {
+    const rows = D.monthlyByTask(filtered, months);
+    const dark = isDark();
+    const surface = token('--surface');
+    const neutral = NEUTRAL_COLORS[dark ? 'dark' : 'light'];
+    const hasOther = rows.some(row => row.autre > 0);
+    const parts = [
+        { key: 'bon', label: 'Bons de travail', color: taskColor('Bon de travail', dark) },
+        { key: 'tournee', label: 'Tournées', color: taskColor('Tournée', dark) },
+        ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
+    ];
+    const totals = rows.map(row => row.bon + row.tournee + row.autre);
+    const options = baseOptions();
+    options.scales.x.stacked = true;
+    options.scales.y.stacked = true;
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.legend = legendOptions();
+    options.plugins.legend.labels.pointStyle = 'rect';
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
+    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
+    // El total del mes sobre la columna (lo lleva la última parte de la pila)
+    const lastPart = parts.length - 1;
+    options.plugins.datalabels = {
+        ...options.plugins.datalabels,
+        display: (context) => context.datasetIndex === lastPart,
+        formatter: (value, context) => fmt(totals[context.dataIndex])
+    };
+    drawChart('tasks', {
+        type: 'bar',
+        data: {
+            labels: rows.map(row => D.shortMonthLabel(row.month)),
+            datasets: parts.map(part => ({
+                label: part.label,
+                data: rows.map(row => row[part.key]),
+                backgroundColor: part.color,
+                hoverBackgroundColor: part.color,
+                // Separación de 2 px del color del fondo entre las partes de la pila
+                borderColor: surface,
+                borderWidth: { top: 2, right: 0, bottom: 0, left: 0 },
+                borderSkipped: false,
+                maxBarThickness: 24,
+                categoryPercentage: 0.8,
+                barPercentage: 0.9
+            }))
+        },
+        options
+    }, `Ampoules par type de tâche et par mois : ${rows.map((row, i) => `${D.monthLabel(row.month)} ${row.bon} en bons, ${row.tournee} en tournées, total ${totals[i]}`).join(' ; ')}`, {
+        columns: ['Mois', ...parts.map(part => part.label), 'Total'],
+        rows: rows.map((row, i) => [D.monthLabel(row.month), ...parts.map(part => row[part.key]), totals[i]])
     });
 }
 
@@ -482,11 +691,7 @@ function renderMotifs(current) {
 
 function renderArticles(current) {
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    const names = new Map();
-    current.forEach(record => {
-        const key = record.id_item || record.description;
-        if (key && !names.has(key)) names.set(key, record.description || key);
-    });
+    const names = articleNames(current);
     const rows = D.topWithOthers(D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key), 8, 'Autres articles');
     renderRanking('articles', rows, row => (row.isOther ? neutral.muted : neutral.ink), 'Articles les plus remplacés', 'Article');
 }
@@ -534,7 +739,7 @@ function renderRecent(current) {
         return tr;
     }));
     $('recent-sub').textContent = current.length
-        ? `Les ${Math.min(RECENT_ROWS, current.length)} plus récentes de la période, sur ${fmt(current.length)} lignes`
+        ? `Les plus récentes de la période, sur ${fmt(current.length)} lignes`
         : 'Aucune intervention pour ces filtres';
 }
 
@@ -601,20 +806,21 @@ async function importCsv(file) {
 }
 
 function openConnect() {
+    $('building-name').value = storage.get(KEYS.building);
     $('api-url').value = storage.get(KEYS.url);
     $('api-token').value = storage.get(KEYS.token);
     $('connect-dialog').showModal();
 }
 
 function bindUi() {
-    $('f-period').addEventListener('change', (event) => { state.period = event.target.value; render(); });
-    FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', render));
+    $('f-period').addEventListener('change', (event) => { state.period = event.target.value; refresh(); });
+    FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', refresh));
     $('reset-filters').addEventListener('click', () => {
         FILTER_FIELDS.forEach(field => { $(`f-${field}`).value = ''; });
         const periodSelect = $('f-period');
         periodSelect.value = D.defaultPeriod(state.records);
         state.period = periodSelect.value;
-        render();
+        refresh();
     });
 
     $('filters-toggle').addEventListener('click', () => {
@@ -632,9 +838,15 @@ function bindUi() {
     $('empty-connect').addEventListener('click', openConnect);
     $('connect-cancel').addEventListener('click', () => $('connect-dialog').close());
     $('connect-form').addEventListener('submit', () => {
-        storage.set(KEYS.url, $('api-url').value.trim());
-        storage.set(KEYS.token, $('api-token').value.trim());
-        fetchLive();
+        const url = $('api-url').value.trim();
+        const apiToken = $('api-token').value.trim();
+        const connectionChanged = url !== storage.get(KEYS.url) || apiToken !== storage.get(KEYS.token);
+        storage.set(KEYS.building, $('building-name').value.trim());
+        storage.set(KEYS.url, url);
+        storage.set(KEYS.token, apiToken);
+        applyBuilding();
+        if (connectionChanged && url) fetchLive();
+        else if (state.records.length) render();
     });
     ['csv-input', 'empty-csv'].forEach(id => $(id).addEventListener('change', (event) => {
         importCsv(event.target.files[0]);
@@ -666,7 +878,8 @@ function bindUi() {
         Object.entries(charts).forEach(([key, chart]) => {
             const card = document.querySelector(`[data-chart="${key}"]`);
             const box = chart.canvas.parentElement;
-            const width = card && card.classList.contains('card-wide') ? PRINT_WIDTH.wide : PRINT_WIDTH.half;
+            const wide = card && card.classList.contains('card-wide') && !card.classList.contains('print-half');
+            const width = wide ? PRINT_WIDTH.wide : PRINT_WIDTH.half;
             const rows = state.tables[key] ? state.tables[key].rows.length : 0;
             const height = PRINT_HEIGHT[key] || Math.max(1, rows) * 19 + 28;
             box.dataset.screenHeight = box.style.height;
@@ -692,6 +905,7 @@ function bindUi() {
 
 async function init() {
     applySavedTheme();
+    applyBuilding();
     bindUi();
     // Primero lo que ya hay en este navegador (inmediato), luego la hoja en vivo
     const cached = storage.json(KEYS.cache);
