@@ -40,6 +40,7 @@ test('períodos: un mes, los N últimos meses, todo, y el período anterior', ()
     assert.deepEqual(D.periodRange('2026-10', records), { from: '2026-10', to: '2026-10' });
     assert.deepEqual(D.periodRange('last-3', records), { from: '2026-09', to: '2026-11' });
     assert.deepEqual(D.periodRange('all', records), { from: '2026-06', to: '2026-11' });
+    assert.deepEqual(D.periodRange('last-12', records), { from: '2026-06', to: '2026-11' });
     assert.deepEqual(D.previousRange({ from: '2026-11', to: '2026-11' }, records), { from: '2026-10', to: '2026-10' });
     assert.deepEqual(D.previousRange({ from: '2026-09', to: '2026-11' }, records), { from: '2026-06', to: '2026-08' });
     assert.equal(D.previousRange({ from: '2026-06', to: '2026-06' }, records), null);
@@ -138,4 +139,40 @@ test('sparklinePoints escala los valores al cuadro, del mínimo al máximo', () 
     assert.deepEqual(D.sparklinePoints([20, 30], 100, 30).map(point => point.y), [26, 4]);
     assert.deepEqual(D.sparklinePoints([7, 7], 100, 30).map(point => point.y), [26, 26]);
     assert.deepEqual(D.sparklinePoints([], 100, 30), []);
+});
+
+test('filtro por artículo y lista de artículos con nombre', () => {
+    const records = D.prepareRecords([
+        rec({ id_item: 'T-1', description: 'Tube T8' }), rec({ id_item: 'T-2', description: 'Tube T8' }),
+        rec({ id_item: '', description: 'Ampoule sans Id' }), rec({ id_item: 'A-9', description: 'Ampoule A19' })
+    ]);
+    assert.equal(D.applyFilters(records, { article: 'T-2' }).length, 1);
+    assert.equal(D.applyFilters(records, { article: 'Ampoule sans Id' }).length, 1);
+    assert.deepEqual(D.filterOptions(records).article, [
+        { value: 'A-9', label: 'Ampoule A19' },
+        { value: 'Ampoule sans Id', label: 'Ampoule sans Id' },
+        { value: 'T-1', label: 'Tube T8 (T-1)' },
+        { value: 'T-2', label: 'Tube T8 (T-2)' }
+    ]);
+});
+
+test('ampoules por mes y por categoría, de la más usada a la menos usada', () => {
+    const records = D.prepareRecords([
+        rec({ categorie: 'LED', quantite: 2, date: '2026-10-05' }), rec({ categorie: 'PL', quantite: 9, date: '2026-11-05' }),
+        rec({ categorie: 'LED', quantite: 1, date: '2026-11-07' }), rec({ categorie: 'LED', quantite: 50, date: '2026-01-07' })
+    ]);
+    const result = D.monthlyByCategory(records, ['2026-10', '2026-11']);
+    assert.deepEqual(result.categories, ['PL', 'LED']);
+    assert.deepEqual(result.series, { LED: [2, 1], PL: [0, 9] });
+});
+
+test('ampoules por mes según el tipo de tarea', () => {
+    const records = D.prepareRecords([
+        rec({ quantite: 3 }), rec({ tache: 'Bon de travail', num_bon: '200000002', quantite: 4 }),
+        rec({ tache: 'Soumission', num_soumission: 'S1', quantite: 1 }), rec({ date: '2026-10-01', quantite: 5 })
+    ]);
+    assert.deepEqual(D.monthlyByTask(records, ['2026-10', '2026-11']), [
+        { month: '2026-10', bon: 0, tournee: 5, autre: 0 },
+        { month: '2026-11', bon: 4, tournee: 3, autre: 1 }
+    ]);
 });

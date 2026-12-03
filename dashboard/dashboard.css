@@ -930,6 +930,9 @@ button:focus-visible,
 
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
 
+    /* En papel, la evolución por categoría y la de tipo de tarea van una al lado de la otra */
+    .card.print-half { grid-column: auto; }
+
     .card { padding: 0.55rem 0.7rem; }
 
     .card-header { margin-bottom: 0.3rem; }

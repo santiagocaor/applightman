@@ -53,6 +53,10 @@
                     <select id="f-categorie" name="categorie"><option value="">Toutes les catégories</option></select>
                 </label>
                 <label class="field">
+                    <span><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span> Article</span>
+                    <select id="f-article" name="article"><option value="">Tous les articles</option></select>
+                </label>
+                <label class="field">
                     <span><span class="material-symbols-rounded" aria-hidden="true">assignment</span> Type de tâche</span>
                     <select id="f-tache" name="tache"><option value="">Tous les types</option></select>
                 </label>
@@ -200,15 +204,27 @@
                         <div class="table-box" hidden></div>
                     </article>
 
-                    <article class="card card-wide" data-chart="docs">
+                    <article class="card card-wide print-half" data-chart="evolution">
                         <header class="card-header">
                             <div>
-                                <h2>Bons de travail et tournées par mois</h2>
-                                <p class="card-sub">Nombre de bons et de tournées distincts</p>
+                                <h2>Évolution mensuelle par catégorie</h2>
+                                <p class="card-sub">Ampoules remplacées chaque mois, par type de lampe</p>
                             </div>
                             <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
                         </header>
-                        <div class="chart-box" style="height: 240px"><canvas id="c-docs" role="img"></canvas></div>
+                        <div class="chart-box" style="height: 250px"><canvas id="c-evolution" role="img"></canvas></div>
+                        <div class="table-box" hidden></div>
+                    </article>
+
+                    <article class="card card-wide print-half" data-chart="tasks">
+                        <header class="card-header">
+                            <div>
+                                <h2>Ampoules par type de tâche</h2>
+                                <p class="card-sub">Bons de travail (demandes des locataires) et tournées (rondes)</p>
+                            </div>
+                            <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                        </header>
+                        <div class="chart-box" style="height: 240px"><canvas id="c-tasks" role="img"></canvas></div>
                         <div class="table-box" hidden></div>
                     </article>
 

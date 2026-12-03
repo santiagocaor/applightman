@@ -149,7 +149,11 @@ export function periodRange(value, records) {
     const last = months[months.length - 1];
     if (/^\d{4}-\d{2}$/.test(value)) return { from: value, to: value };
     const lastN = /^last-(\d+)$/.exec(value || '');
-    if (lastN) return { from: shiftMonth(last, -(Number(lastN[1]) - 1)), to: last };
+    if (lastN) {
+        // Nunca antes del primer mes con datos: el título no anuncia meses que no existen
+        const from = shiftMonth(last, -(Number(lastN[1]) - 1));
+        return { from: from < months[0] ? months[0] : from, to: last };
+    }
     return { from: months[0], to: last };
 }
 
@@ -170,10 +174,16 @@ export function inRange(record, range) {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-// filters: { locataire, etage, categorie, tache, motif } ('' = todos). El piso usa la clave agrupada
-// (las cabinas de ascensor cuentan juntas como "Ascenseurs").
+// Clave de un artículo: su Id, o su descripción si no tiene Id
+export function articleKey(record) {
+    return record.id_item || record.description;
+}
+
+// filters: { locataire, etage, categorie, tache, motif, article } ('' = todos). El piso usa la clave agrupada
+// (las cabinas de ascensor cuentan juntas como "Ascenseurs"); el artículo, su Id.
 export function applyFilters(records, filters = {}) {
     return records.filter(record => {
+        if (filters.article && articleKey(record) !== filters.article) return false;
         if (filters.locataire && record.locataire !== filters.locataire) return false;
         if (filters.etage && etageGroupKey(record) !== filters.etage) return false;
         if (filters.categorie && record.categorie !== filters.categorie) return false;
@@ -189,7 +199,19 @@ export function filterOptions(records) {
     const values = (pick) => [...new Set(records.map(pick).filter(Boolean))];
     const motifs = values(record => record.motif).sort((a, b) => a.localeCompare(b, 'fr'));
     if (records.some(record => !record.motif)) motifs.push(NO_MOTIF);
+    // Artículos: { value: Id, label: descripción } ordenados por nombre; si dos comparten nombre, se añade el Id
+    const names = new Map();
+    records.forEach(record => {
+        const key = articleKey(record);
+        if (key && !names.has(key)) names.set(key, record.description || key);
+    });
+    const nameCount = {};
+    names.forEach(name => { nameCount[name] = (nameCount[name] || 0) + 1; });
+    const articles = [...names.entries()]
+        .map(([value, name]) => ({ value, label: nameCount[name] > 1 && value !== name ? `${name} (${value})` : name }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'fr', { numeric: true }));
     return {
+        article: articles,
         locataire: values(record => record.locataire).sort((a, b) => a.localeCompare(b, 'fr')),
         etage: values(etageGroupKey).sort(naturalCompare),
         categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr')),
@@ -262,6 +284,37 @@ export function monthlySeries(records, months) {
         const list = byMonth.get(month);
         return { month, bulbs: bulbs(list), ...documentCounts(list) };
     });
+}
+
+// Ampoules por mes y por categoría: { categories: [...], series: { categoria: [valores por mes] } }.
+// Las categorías van de la más usada a la menos usada en la ventana.
+export function monthlyByCategory(records, months) {
+    const index = new Map(months.map((month, i) => [month, i]));
+    const series = {};
+    records.forEach(record => {
+        const i = index.get(recordMonthKey(record));
+        if (i === undefined) return;
+        const name = record.categorie || 'Inconnu';
+        if (!series[name]) series[name] = months.map(() => 0);
+        series[name][i] += record.quantite;
+    });
+    const total = (name) => series[name].reduce((sum, value) => sum + value, 0);
+    const categories = Object.keys(series).sort((a, b) => total(b) - total(a) || a.localeCompare(b, 'fr'));
+    return { categories, series };
+}
+
+// Ampoules por mes según el tipo de tarea: bons de travail (pedidos), tournées (rondas) y el resto
+export function monthlyByTask(records, months) {
+    const rows = months.map(month => ({ month, bon: 0, tournee: 0, autre: 0 }));
+    const index = new Map(months.map((month, i) => [month, i]));
+    records.forEach(record => {
+        const i = index.get(recordMonthKey(record));
+        if (i === undefined) return;
+        const kind = docReference(record)?.kind;
+        const bucket = kind === 'bon' || kind === 'tournee' ? kind : 'autre';
+        rows[i][bucket] += record.quantite;
+    });
+    return rows;
 }
 
 // Ventana de meses de las gráficas mensuales: los 12 meses que terminan en el final del período

@@ -19,7 +19,7 @@ const RECENT_ROWS = 12;
 // tarjeta a lo ancho o media columna, menos el relleno de la tarjeta
 const PRINT_WIDTH = { wide: 676, half: 320 };
 // Altura impresa de las gráficas mensuales; las de barras horizontales dependen de sus filas
-const PRINT_HEIGHT = { monthly: 170, docs: 150 };
+const PRINT_HEIGHT = { monthly: 160, evolution: 150, tasks: 150 };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -37,6 +37,7 @@ const state = {
     totalInSheet: null,
     period: '',
     tables: {},
+    articleLabels: new Map(),
     // Al imprimir se dibuja sin animación: si no, el papel recoge las gráficas a medio dibujar
     printing: false
 };
@@ -141,8 +142,16 @@ function showEmpty() {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'tache', 'motif'];
-const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', tache: 'Tâche', motif: 'Motif' };
+const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article', 'tache', 'motif'];
+const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article', tache: 'Tâche', motif: 'Motif' };
+
+// Nombre visible del valor de un filtro
+function filterValueLabel(field, value) {
+    if (field === 'etage') return etageLabel(value);
+    if (field === 'motif') return D.motifLabel(value);
+    if (field === 'article') return state.articleLabels.get(value) || value;
+    return value;
+}
 
 function fillSelect(select, options, keepValue) {
     const placeholder = select.options[0] && select.options[0].value === '' ? select.options[0].cloneNode(true) : null;
@@ -163,10 +172,12 @@ function populateFilters() {
     state.period = periodSelect.value;
 
     const options = D.filterOptions(state.records);
-    const labels = { etage: etageLabel, motif: D.motifLabel };
+    // Los artículos ya traen su nombre; el resto se muestra con filterValueLabel
+    state.articleLabels = new Map(options.article.map(item => [item.value, item.label]));
     FILTER_FIELDS.forEach(field => {
         const select = $(`f-${field}`);
-        fillSelect(select, options[field].map(value => ({ value, label: labels[field] ? labels[field](value) : value })), select.value);
+        const list = field === 'article' ? options.article : options[field].map(value => ({ value, label: filterValueLabel(field, value) }));
+        fillSelect(select, list, select.value);
     });
 }
 
@@ -181,7 +192,7 @@ function activeFilterText(filters) {
         .filter(field => filters[field])
         .map(field => {
             const value = filters[field];
-            const label = field === 'etage' ? etageLabel(value) : field === 'motif' ? D.motifLabel(value) : value;
+            const label = filterValueLabel(field, value);
             return `${FILTER_LABELS[field]} : ${label}`;
         });
     return parts.length ? parts.join(' · ') : 'Tout le bâtiment, tous les locataires';
@@ -220,7 +231,8 @@ function render() {
     renderKpis(current, previous, prevRange, filtered, months, incomplete.length > 0);
     renderHighlights(current, previous, range, prevRange, incomplete.length > 0, filtered, months);
     renderMonthly(filtered, months, range);
-    renderDocs(filtered, months);
+    renderEvolution(filtered, months);
+    renderTasks(filtered, months);
     renderCategories(current);
     renderMotifs(current);
     renderArticles(current);
@@ -370,7 +382,7 @@ function renderHighlights(current, previous, range, prevRange, inProgress, filte
 function renderChips(filters) {
     const chips = FILTER_FIELDS.filter(field => filters[field]).map(field => {
         const value = filters[field];
-        const label = field === 'etage' ? etageLabel(value) : field === 'motif' ? D.motifLabel(value) : value;
+        const label = filterValueLabel(field, value);
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'chip';
@@ -535,46 +547,107 @@ function renderMonthly(filtered, months, range) {
         : D.monthLabel(range.to);
 }
 
-function renderDocs(filtered, months) {
-    const series = D.monthlySeries(filtered, months);
-    const dark = isDark();
-    const surface = token('--surface');
-    const line = (label, values, color) => ({
-        label,
-        data: values,
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: 4,
-        pointHoverRadius: 6,
-        pointBorderColor: surface,
-        pointBorderWidth: 2,
-        tension: 0
-    });
-    const options = baseOptions({ valueSuffix: '' });
-    options.interaction = { mode: 'index', intersect: false };
-    options.plugins.legend = {
+// Formas de punto por categoría: con daltonismo, la forma distingue las líneas además del color (como en la app)
+const POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'crossRot', 'star'];
+
+function legendOptions() {
+    return {
         display: true,
         position: 'bottom',
-        labels: { color: token('--text-2'), font: { family: 'Outfit', size: 12 }, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16 }
+        labels: { color: token('--text-2'), font: { family: 'Outfit', size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 }
     };
-    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
-    options.plugins.tooltip.callbacks.label = (context) => ` ${fmt(context.parsed.y)} ${context.dataset.label.toLowerCase()}`;
-    // Las dos líneas se acercan: sin cifras sobre los puntos (eje, tooltip y vista de tabla las dan)
+}
+
+function renderEvolution(filtered, months) {
+    const { categories, series } = D.monthlyByCategory(filtered, months);
+    const dark = isDark();
+    const surface = token('--surface');
+    const options = baseOptions();
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.legend = legendOptions();
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(months[items[0].dataIndex]);
+    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.usePointStyle = true;
+    // Varias líneas que se cruzan: sin cifras sobre los puntos (eje, tooltip y vista de tabla las dan)
     options.plugins.datalabels = { display: false };
-    drawChart('docs', {
+    drawChart('evolution', {
         type: 'line',
         data: {
-            labels: series.map(item => D.shortMonthLabel(item.month)),
-            datasets: [
-                line('Bons de travail', series.map(item => item.bons), taskColor('Bon de travail', dark)),
-                line('Tournées', series.map(item => item.tournees), taskColor('Tournée', dark))
-            ]
+            labels: months.map(D.shortMonthLabel),
+            datasets: categories.map((name, index) => {
+                const color = getCategoryColor(name, dark);
+                return {
+                    label: name,
+                    data: series[name],
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: 2,
+                    pointStyle: POINT_STYLES[index % POINT_STYLES.length],
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBorderColor: surface,
+                    pointBorderWidth: 2,
+                    tension: 0
+                };
+            })
         },
         options
-    }, `Bons de travail et tournées par mois : ${series.map(item => `${D.monthLabel(item.month)} ${item.bons} bons, ${item.tournees} tournées`).join(' ; ')}`, {
-        columns: ['Mois', 'Bons de travail', 'Tournées'],
-        rows: series.map(item => [D.monthLabel(item.month), item.bons, item.tournees])
+    }, `Ampoules par mois et par catégorie : ${categories.map(name => `${name} ${series[name].join(', ')}`).join(' ; ')}`, {
+        columns: ['Mois', ...categories],
+        rows: months.map((month, i) => [D.monthLabel(month), ...categories.map(name => series[name][i])])
+    });
+}
+
+function renderTasks(filtered, months) {
+    const rows = D.monthlyByTask(filtered, months);
+    const dark = isDark();
+    const surface = token('--surface');
+    const neutral = NEUTRAL_COLORS[dark ? 'dark' : 'light'];
+    const hasOther = rows.some(row => row.autre > 0);
+    const parts = [
+        { key: 'bon', label: 'Bons de travail', color: taskColor('Bon de travail', dark) },
+        { key: 'tournee', label: 'Tournées', color: taskColor('Tournée', dark) },
+        ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
+    ];
+    const totals = rows.map(row => row.bon + row.tournee + row.autre);
+    const options = baseOptions();
+    options.scales.x.stacked = true;
+    options.scales.y.stacked = true;
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.legend = legendOptions();
+    options.plugins.legend.labels.pointStyle = 'rect';
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
+    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
+    // El total del mes sobre la columna (lo lleva la última parte de la pila)
+    const lastPart = parts.length - 1;
+    options.plugins.datalabels = {
+        ...options.plugins.datalabels,
+        display: (context) => context.datasetIndex === lastPart,
+        formatter: (value, context) => fmt(totals[context.dataIndex])
+    };
+    drawChart('tasks', {
+        type: 'bar',
+        data: {
+            labels: rows.map(row => D.shortMonthLabel(row.month)),
+            datasets: parts.map(part => ({
+                label: part.label,
+                data: rows.map(row => row[part.key]),
+                backgroundColor: part.color,
+                hoverBackgroundColor: part.color,
+                // Separación de 2 px del color del fondo entre las partes de la pila
+                borderColor: surface,
+                borderWidth: { top: 2, right: 0, bottom: 0, left: 0 },
+                borderSkipped: false,
+                maxBarThickness: 24,
+                categoryPercentage: 0.8,
+                barPercentage: 0.9
+            }))
+        },
+        options
+    }, `Ampoules par type de tâche et par mois : ${rows.map((row, i) => `${D.monthLabel(row.month)} ${row.bon} en bons, ${row.tournee} en tournées, total ${totals[i]}`).join(' ; ')}`, {
+        columns: ['Mois', ...parts.map(part => part.label), 'Total'],
+        rows: rows.map((row, i) => [D.monthLabel(row.month), ...parts.map(part => row[part.key]), totals[i]])
     });
 }
 
@@ -805,7 +878,8 @@ function bindUi() {
         Object.entries(charts).forEach(([key, chart]) => {
             const card = document.querySelector(`[data-chart="${key}"]`);
             const box = chart.canvas.parentElement;
-            const width = card && card.classList.contains('card-wide') ? PRINT_WIDTH.wide : PRINT_WIDTH.half;
+            const wide = card && card.classList.contains('card-wide') && !card.classList.contains('print-half');
+            const width = wide ? PRINT_WIDTH.wide : PRINT_WIDTH.half;
             const rows = state.tables[key] ? state.tables[key].rows.length : 0;
             const height = PRINT_HEIGHT[key] || Math.max(1, rows) * 19 + 28;
             box.dataset.screenHeight = box.style.height;
