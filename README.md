@@ -4,6 +4,8 @@ Aplicación web instalable (PWA) para registrar los reemplazos de luminarias de 
 
 **App publicada:** <https://santiagocaor.github.io/applightman/>
 
+**Tablero de dirección:** <https://santiagocaor.github.io/applightman/dashboard/>
+
 ## Cómo funciona
 
 | Parte | Dónde está | Cómo se actualiza |
@@ -13,6 +15,18 @@ Aplicación web instalable (PWA) para registrar los reemplazos de luminarias de 
 | Datos | Google Sheets | Desde la app o directamente en la hoja |
 
 La app funciona sin conexión: guarda los registros en el dispositivo y los envía cuando vuelve a tener internet. Un aviso en el encabezado indica cuando no hay conexión o quedan registros pendientes.
+
+## Tablero de dirección (`dashboard/`)
+
+Página aparte de la app para presentar el informe mensual: filtros a la izquierda (período, locataire, piso, categoría, tipo de tarea y motivo), cifras clave arriba y gráficas debajo. Cada gráfica tiene una vista de tabla. El botón **Imprimir / PDF** saca el informe en 2 páginas A4.
+
+**De dónde toma los datos** (no guarda ningún dato en el repositorio):
+
+1. **En un navegador donde la app ya está configurada:** usa la misma URL y el mismo token, y lee la hoja en vivo. Mientras carga, muestra la copia que la app guardó en ese navegador.
+2. **En otro navegador:** con **Connexion** se escriben la URL `/exec` y el token. Se guardan solo en ese navegador.
+3. **Sin conexión a la hoja:** con **Importer un CSV** se carga un CSV de la hoja Registros (en Google Sheets: Archivo → Descargar → CSV) o el que exporta la app.
+
+Al abrirse, muestra el último mes completo. Si el mes en curso ya pasó del día 25, muestra ese mes. Las réceptions de matériel no cuentan. Las cifras usan las mismas reglas que Statistiques: los ascensores se agrupan y los bons y tournées se cuentan una sola vez.
 
 ## Configurar un dispositivo
 

@@ -15,6 +15,15 @@ export default [
         rules: { 'no-unused-vars': unusedVars }
     },
     {
+        // Tablero de dirección: página aparte, módulos del navegador con Chart.js cargado por CDN
+        files: ['dashboard/**/*.js'],
+        languageOptions: {
+            sourceType: 'module',
+            globals: { ...globals.browser, Chart: 'readonly', ChartDataLabels: 'readonly' }
+        },
+        rules: { 'no-unused-vars': unusedVars }
+    },
+    {
         files: ['sw.js'],
         languageOptions: { sourceType: 'script', globals: globals.serviceworker },
         rules: { 'no-unused-vars': unusedVars }

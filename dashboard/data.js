@@ -1,0 +1,320 @@
+// dashboard/data.js
+// Lógica del tablero de dirección, sin DOM: lectura de los datos, períodos, filtros y totales.
+// Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
+import {
+    toDateOnly, recordMonthKey, isReceptionTask, docReference, etageGroupKey, etageLabel,
+    monthRange, naturalCompare, incompleteMonths, monthlyAverage, ELEVATOR_GROUP
+} from '../js/utils.js';
+
+export { etageLabel, ELEVATOR_GROUP };
+
+// Valor del filtro "Motif" para los registros que aún no tienen motivo
+export const NO_MOTIF = '__sans-motif__';
+export const NO_MOTIF_LABEL = 'Sans motif';
+
+const text = (value) => (value === undefined || value === null ? '' : String(value).trim());
+
+// Encabezados de la hoja Registros (o del CSV exportado por la app) -> campos de un registro
+const HEADER_FIELDS = {
+    'date': 'date', 'fecha': 'date',
+    'type de tâche': 'tache', 'tâche': 'tache',
+    'tournée': 'num_tache', '# type de tâche': 'num_tache',
+    'bon de travail': 'num_bon', '# bon de travail': 'num_bon',
+    'soumission': 'num_soumission', '# soumission': 'num_soumission',
+    'étage': 'etage', 'locataire': 'locataire', 'locataires': 'locataire',
+    'catégorie': 'categorie', 'description': 'description',
+    'quantité': 'quantite', 'id': 'id_item', 'note': 'note',
+    'motif': 'motif', 'produit retiré': 'produit_retire', 'uuid': 'uuid'
+};
+
+// Registro con la forma que usa el tablero. Acepta los registros de Apps Script (o de la app) y las filas de un CSV.
+export function normalizeRecord(raw) {
+    const quantity = Number(String(raw.quantite ?? '').replace(',', '.'));
+    return {
+        date: toDateOnly(raw.date || raw.fecha),
+        tache: text(raw.tache),
+        num_tache: text(raw.num_tache),
+        num_bon: text(raw.num_bon),
+        num_soumission: text(raw.num_soumission),
+        etage: text(raw.etage),
+        locataire: text(raw.locataire),
+        categorie: text(raw.categorie),
+        description: text(raw.description) || text(raw.id_item),
+        id_item: text(raw.id_item),
+        quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : 0,
+        note: text(raw.note),
+        motif: text(raw.motif),
+        produit_retire: text(raw.produit_retire)
+    };
+}
+
+// Los registros que cuentan: con fecha válida, y sin las réceptions de matériel (son entradas de stock)
+export function prepareRecords(rawRecords) {
+    return (Array.isArray(rawRecords) ? rawRecords : [])
+        .map(normalizeRecord)
+        .filter(record => recordMonthKey(record) && !isReceptionTask(record.tache));
+}
+
+// Lee un CSV (exportado de Google Sheets con "," o de la app con ";"). Respeta las comillas.
+export function parseCsv(content) {
+    const source = String(content ?? '').replace(/^\uFEFF/, '');
+    const firstLine = source.split(/\r?\n/, 1)[0] || '';
+    const delimiter = [';', ',', '\t'].reduce((best, candidate) =>
+        (firstLine.split(candidate).length > firstLine.split(best).length ? candidate : best), ',');
+
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < source.length; i += 1) {
+        const char = source[i];
+        if (quoted) {
+            if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
+            else if (char === '"') quoted = false;
+            else cell += char;
+        } else if (char === '"') {
+            quoted = true;
+        } else if (char === delimiter) {
+            row.push(cell); cell = '';
+        } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && source[i + 1] === '\n') i += 1;
+            row.push(cell); rows.push(row); row = []; cell = '';
+        } else {
+            cell += char;
+        }
+    }
+    if (cell !== '' || row.length > 0) { row.push(cell); rows.push(row); }
+
+    const [header, ...body] = rows.filter(line => line.some(value => value.trim() !== ''));
+    if (!header) return [];
+    const fields = header.map(name => HEADER_FIELDS[name.trim().toLowerCase()] || null);
+    if (!fields.includes('date') || !fields.includes('quantite')) {
+        throw new Error("Le fichier n'a pas les colonnes « Date » et « Quantité » de la feuille Registros.");
+    }
+    return body.map(values => {
+        const raw = {};
+        fields.forEach((field, index) => {
+            if (!field) return;
+            // La app exporta los textos libres con un apóstrofo delante (protección contra fórmulas)
+            raw[field] = String(values[index] ?? '').replace(/^'(?=[=+\-@])/, '');
+        });
+        return raw;
+    });
+}
+
+// --- Períodos ---------------------------------------------------------------------------------
+
+export function monthKeyOf(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function shiftMonth(key, delta) {
+    const [year, month] = key.split('-').map(Number);
+    const index = year * 12 + (month - 1) + delta;
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+// Meses con datos, del más antiguo al más reciente
+export function dataMonths(records) {
+    return [...new Set(records.map(recordMonthKey).filter(Boolean))].sort();
+}
+
+// Opciones del filtro "Période": cada mes (el más reciente primero) y algunos tramos.
+// value: "AAAA-MM", "last-3", "last-12" o "all"
+export function periodOptions(records) {
+    const months = dataMonths(records);
+    const options = [];
+    if (months.length > 1) {
+        options.push({ value: 'last-3', label: '3 derniers mois' });
+        options.push({ value: 'last-12', label: '12 derniers mois' });
+        options.push({ value: 'all', label: "Tout l'historique" });
+    }
+    return [...[...months].reverse().map(month => ({ value: month, label: monthLabel(month) })), ...options];
+}
+
+// Período con el que se abre el informe: el último mes con datos, salvo que sea el mes en curso y aún
+// le falte casi todo (antes del día 25): entonces el mes anterior, que es el que se presenta a la dirección.
+export function defaultPeriod(records, now = new Date()) {
+    const months = dataMonths(records);
+    if (months.length === 0) return '';
+    const last = months[months.length - 1];
+    if (last === monthKeyOf(now) && now.getDate() < 25 && months.length > 1) return months[months.length - 2];
+    return last;
+}
+
+// { from, to } (meses incluidos) de un período, con el último mes con datos como referencia
+export function periodRange(value, records) {
+    const months = dataMonths(records);
+    if (months.length === 0) return null;
+    const last = months[months.length - 1];
+    if (/^\d{4}-\d{2}$/.test(value)) return { from: value, to: value };
+    const lastN = /^last-(\d+)$/.exec(value || '');
+    if (lastN) return { from: shiftMonth(last, -(Number(lastN[1]) - 1)), to: last };
+    return { from: months[0], to: last };
+}
+
+// El período anterior de la misma duración, o null si cae antes del inicio del historial
+export function previousRange(range, records) {
+    const months = dataMonths(records);
+    if (!range || months.length === 0) return null;
+    const length = monthRange(range.from, range.to).length;
+    const to = shiftMonth(range.from, -1);
+    const from = shiftMonth(range.from, -length);
+    return to < months[0] ? null : { from, to };
+}
+
+export function inRange(record, range) {
+    const key = recordMonthKey(record);
+    return Boolean(key && range && key >= range.from && key <= range.to);
+}
+
+// --- Filtros ----------------------------------------------------------------------------------
+
+// filters: { locataire, etage, categorie, tache, motif } ('' = todos). El piso usa la clave agrupada
+// (las cabinas de ascensor cuentan juntas como "Ascenseurs").
+export function applyFilters(records, filters = {}) {
+    return records.filter(record => {
+        if (filters.locataire && record.locataire !== filters.locataire) return false;
+        if (filters.etage && etageGroupKey(record) !== filters.etage) return false;
+        if (filters.categorie && record.categorie !== filters.categorie) return false;
+        if (filters.tache && record.tache !== filters.tache) return false;
+        if (filters.motif === NO_MOTIF) return !record.motif;
+        if (filters.motif && record.motif !== filters.motif) return false;
+        return true;
+    });
+}
+
+// Valores de cada filtro presentes en los datos
+export function filterOptions(records) {
+    const values = (pick) => [...new Set(records.map(pick).filter(Boolean))];
+    const motifs = values(record => record.motif).sort((a, b) => a.localeCompare(b, 'fr'));
+    if (records.some(record => !record.motif)) motifs.push(NO_MOTIF);
+    return {
+        locataire: values(record => record.locataire).sort((a, b) => a.localeCompare(b, 'fr')),
+        etage: values(etageGroupKey).sort(naturalCompare),
+        categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr')),
+        tache: values(record => record.tache).sort((a, b) => a.localeCompare(b, 'fr')),
+        motif: motifs
+    };
+}
+
+// --- Totales ----------------------------------------------------------------------------------
+
+export function bulbs(records) {
+    return records.reduce((sum, record) => sum + record.quantite, 0);
+}
+
+// Bons de travail y tournées distintos (un bon tiene una fila por material)
+export function documentCounts(records) {
+    const sets = { bon: new Set(), tournee: new Set() };
+    records.forEach(record => {
+        const doc = docReference(record);
+        if (doc && sets[doc.kind] && doc.number) sets[doc.kind].add(doc.number.toLowerCase());
+    });
+    return { bons: sets.bon.size, tournees: sets.tournee.size };
+}
+
+export function summary(records) {
+    const docs = documentCounts(records);
+    return {
+        bulbs: bulbs(records),
+        lines: records.length,
+        bons: docs.bons,
+        tournees: docs.tournees,
+        etages: new Set(records.map(etageGroupKey).filter(Boolean)).size
+    };
+}
+
+// Variación entre dos valores: { diff, pct } (pct null si el anterior es 0)
+export function variation(current, previous) {
+    const diff = current - previous;
+    return { diff, pct: previous > 0 ? Math.round((diff / previous) * 100) : null };
+}
+
+// Clasificación por una clave, de mayor a menor (desempate por nombre). value = ampoules.
+export function rankBy(records, keyOf, labelOf = (key) => key) {
+    const totals = new Map();
+    records.forEach(record => {
+        const key = keyOf(record);
+        if (!key) return;
+        totals.set(key, (totals.get(key) || 0) + record.quantite);
+    });
+    return [...totals.entries()]
+        .map(([key, value]) => ({ key, label: labelOf(key), value }))
+        .sort((a, b) => b.value - a.value || naturalCompare(a.label, b.label));
+}
+
+// Los `limit` primeros y el resto sumado en una fila "Autres"
+export function topWithOthers(rows, limit, othersLabel = 'Autres') {
+    if (rows.length <= limit) return rows;
+    const rest = rows.slice(limit).reduce((sum, row) => sum + row.value, 0);
+    return [...rows.slice(0, limit), { key: '__autres__', label: othersLabel, value: rest, isOther: true }];
+}
+
+// Meses seguidos de una ventana (con 0 donde no hubo registros) y su total de ampoules y documentos
+export function monthlySeries(records, months) {
+    const byMonth = new Map(months.map(month => [month, []]));
+    records.forEach(record => {
+        const key = recordMonthKey(record);
+        if (byMonth.has(key)) byMonth.get(key).push(record);
+    });
+    return months.map(month => {
+        const list = byMonth.get(month);
+        return { month, bulbs: bulbs(list), ...documentCounts(list) };
+    });
+}
+
+// Ventana de meses de las gráficas mensuales: los 12 meses que terminan en el final del período
+// (o el período entero si es más largo), sin meses anteriores al primer registro
+export function chartMonths(range, records) {
+    const months = dataMonths(records);
+    if (!range || months.length === 0) return [];
+    const length = monthRange(range.from, range.to).length;
+    const from = shiftMonth(range.to, -(Math.max(12, length) - 1));
+    return monthRange(from < months[0] ? months[0] : from, range.to);
+}
+
+// Media mensual de ampoules sobre los meses completos de la ventana
+export function averagePerMonth(records, months, now = new Date()) {
+    const totals = {};
+    monthlySeries(records, months).forEach(item => { totals[item.month] = item.bulbs; });
+    const incomplete = new Set(incompleteMonths(records, now).keys());
+    return monthlyAverage(totals, now, incomplete);
+}
+
+// Meses incompletos (inicio del historial a mitad de mes, mes en curso) con su explicación
+export function incompleteNotes(records, months, now = new Date()) {
+    const notes = [];
+    incompleteMonths(records, now).forEach((info, month) => {
+        if (!months.includes(month)) return;
+        notes.push(info.kind === 'current'
+            ? `${monthLabel(month)} est en cours (données jusqu'au ${info.day}).`
+            : `${monthLabel(month)} est incomplet : les données commencent le ${info.day}.`);
+    });
+    return notes;
+}
+
+// --- Textos -----------------------------------------------------------------------------------
+
+const MONTHS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+export function monthLabel(key) {
+    const [year, month] = key.split('-').map(Number);
+    return `${MONTHS_LONG[month - 1]} ${year}`;
+}
+
+export function shortMonthLabel(key) {
+    const [year, month] = key.split('-').map(Number);
+    return `${MONTHS_SHORT[month - 1]} ${String(year).slice(2)}`;
+}
+
+export function rangeLabel(range) {
+    if (!range) return '';
+    if (range.from === range.to) return monthLabel(range.from);
+    return `${monthLabel(range.from)} – ${monthLabel(range.to)}`;
+}
+
+export function motifLabel(value) {
+    return value === NO_MOTIF ? NO_MOTIF_LABEL : value;
+}
