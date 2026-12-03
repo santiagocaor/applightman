@@ -74,6 +74,7 @@ export const DEFAULT_MOTIFS = [
     { motif: 'Grillée', retire: false },
     { motif: 'Clignote', retire: false },
     { motif: 'Cassée', retire: false },
+    { motif: 'Fin de vie', retire: false },
     { motif: 'Préventif', retire: false },
     { motif: 'Conversion LED', retire: true },
     { motif: 'Changement de couleur', retire: true },
