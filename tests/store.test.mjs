@@ -286,3 +286,26 @@ test('la primera vez, las notas que solo estaban en el teléfono se suben a la h
     store.markNotesSynced(store.notesQueue[0].seq);
     assert.deepEqual(store.applyServerNotes([]), []);
 });
+
+test('los motivos de la hoja se normalizan; sin hoja, la app usa los motivos por defecto', async () => {
+    const store = await openStore(CLOUD);
+    store.setAppOptions({ motif: [{ motif: ' Grillée ', retire: false }, { motif: 'Conversion LED', retire: true }, { motif: 'grillée' }, 'Autre', { motif: '' }] });
+    assert.deepEqual(store.appOptions.motif, [
+        { motif: 'Grillée', retire: false },
+        { motif: 'Conversion LED', retire: true },
+        { motif: 'Autre', retire: false }
+    ]);
+    store.setAppOptions({});
+    assert.deepEqual(store.appOptions.motif, []);
+    assert.equal(store.DEFAULT_MOTIFS[0].motif, 'Grillée');
+    assert.ok(store.DEFAULT_MOTIFS.find(item => item.motif === 'Conversion LED').retire);
+});
+
+test('un registro conserva su motivo y el producto retirado como texto', async () => {
+    const store = await openStore(CLOUD);
+    store.setRecords([{ uuid: 'm1', fecha: '2026-12-02', quantite: 18, motif: 'Conversion LED', produit_retire: 'LED A19 15W' }, { uuid: 'm2', fecha: '2026-12-02' }]);
+    const [withMotif, without] = store.getAllRecords().filter(r => r.uuid === 'm1' || r.uuid === 'm2').sort((a, b) => a.uuid.localeCompare(b.uuid));
+    assert.equal(withMotif.motif, 'Conversion LED');
+    assert.equal(withMotif.produit_retire, 'LED A19 15W');
+    assert.equal(without.motif, '');
+});

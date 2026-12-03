@@ -305,7 +305,10 @@ function setupEventListeners() {
                 num_bon: formData.get('num_bon') || "",
                 num_soumission: formData.get('num_soumission') || "",
                 num_tache: formData.get('num_tache') || "",
-                note: formData.get('note') || ""
+                note: formData.get('note') || "",
+                motif: formData.get('motif') || "",
+                // Solo los motivos que lo piden (conversión, cambio de color) guardan el producto retirado
+                produit_retire: ui.motifNeedsRetire(formData.get('motif')) ? String(formData.get('produit_retire') || "").trim() : ""
             };
 
             // El precio queda guardado en el registro: un cambio de precio futuro no altera este costo

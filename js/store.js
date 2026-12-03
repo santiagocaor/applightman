@@ -34,7 +34,7 @@ function toText(value) {
     return value === undefined || value === null ? "" : String(value).trim();
 }
 
-const RECORD_TEXT_FIELDS = ['uuid', 'id_item', 'description', 'categorie', 'tache', 'locataire', 'etage', 'num_bon', 'num_tache', 'num_soumission', 'note'];
+const RECORD_TEXT_FIELDS = ['uuid', 'id_item', 'description', 'categorie', 'tache', 'locataire', 'etage', 'num_bon', 'num_tache', 'num_soumission', 'note', 'motif', 'produit_retire'];
 
 function normalizeRecord(record) {
     const normalized = { ...record };
@@ -68,6 +68,25 @@ function normalizeLocataireEtages(value) {
     return result;
 }
 
+// Motivos por defecto (los de la hoja "Motifs" cuando se creó): se usan si la hoja aún no envía los suyos.
+// retire = se pide el producto que había antes.
+export const DEFAULT_MOTIFS = [
+    { motif: 'Grillée', retire: false },
+    { motif: 'Clignote', retire: false },
+    { motif: 'Cassée', retire: false },
+    { motif: 'Préventif', retire: false },
+    { motif: 'Conversion LED', retire: true },
+    { motif: 'Changement de couleur', retire: true }
+];
+
+function normalizeMotifs(value) {
+    const seen = new Set();
+    return (Array.isArray(value) ? value : [])
+        .map(item => (typeof item === 'string' ? { motif: item, retire: false } : item || {}))
+        .map(item => ({ motif: toText(item.motif), retire: item.retire === true }))
+        .filter(item => item.motif && !seen.has(item.motif.toLowerCase()) && seen.add(item.motif.toLowerCase()));
+}
+
 function normalizeOptions(options) {
     const source = options || {};
     const list = (value) => (Array.isArray(value) ? value : []);
@@ -76,7 +95,8 @@ function normalizeOptions(options) {
         etage: list(source.etage).map(toText).filter(Boolean),
         tache: list(source.tache).map(toText).filter(Boolean),
         locataire: list(source.locataire).map(toText).filter(Boolean),
-        locataireEtages: normalizeLocataireEtages(source.locataireEtages)
+        locataireEtages: normalizeLocataireEtages(source.locataireEtages),
+        motif: normalizeMotifs(source.motif)
     };
 }
 
