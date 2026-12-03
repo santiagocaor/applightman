@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as charts from './charts.js';
 import * as api from './api.js';
-import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine } from './utils.js';
+import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode } from './utils.js';
 
 const ThemeManager = {
     init() {
@@ -306,10 +306,15 @@ function setupEventListeners() {
                 num_soumission: formData.get('num_soumission') || "",
                 num_tache: formData.get('num_tache') || "",
                 note: formData.get('note') || "",
+                zone: normalizeZone(formData.get('zone')),
+                num_point: normalizePointNumber(formData.get('num_point')),
                 motif: formData.get('motif') || "",
                 // Solo los motivos que lo piden (conversión, cambio de color) guardan el producto retirado
                 produit_retire: ui.motifNeedsRetire(formData.get('motif')) ? String(formData.get('produit_retire') || "").trim() : ""
             };
+
+            // Código completo del punto (10-Z24-05): se guarda ya armado para buscarlo y filtrarlo en la hoja
+            record.point = pointCode(record.etage, record.zone, record.num_point);
 
             // El precio queda guardado en el registro: un cambio de precio futuro no altera este costo
             const editedRecord = store.editingRecordUuid
@@ -319,6 +324,12 @@ function setupEventListeners() {
                 && editedRecord.id_item === record.id_item
                 && parsePrice(editedRecord.prix) !== null;
             record.prix = keepsStoredPrice ? editedRecord.prix : (charts.getCatalogPrice(record) ?? "");
+
+            // Un número de punto sin zona no forma el código: se avisa antes de guardar
+            if (record.num_point && !record.zone) {
+                const keepGoing = await ui.showConfirm("⚠️ Le N° point n'a pas de zone : le code du point ne sera pas formé. Voulez-vous enregistrer quand même ?");
+                if (!keepGoing) return;
+            }
 
             // Número de bon o tournée vacío o con una forma rara (p. ej. una cifra de más): se pide confirmación
             const numberWarnings = docNumberWarnings(record, store.getAllRecords());

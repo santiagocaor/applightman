@@ -232,6 +232,71 @@ export function docReference(record) {
     return { kind, number };
 }
 
+// --- Ubicación en el plano: piso-zona-número (p. ej. 10-Z24-05) ---------------------------------
+
+// Zona tal como aparece en el plano: "24" o "z24" -> "Z24"; "24b" -> "Z24B" (zonas repetidas);
+// un lugar sin zona se escribe con su abreviación ("esc" -> "ESC")
+export function normalizeZone(value) {
+    const text = String(value ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!text) return '';
+    const numbered = /^Z?-?(\d+)([A-Z]?)$/.exec(text);
+    return numbered ? `Z${numbered[1]}${numbered[2]}` : text;
+}
+
+// Número del punto dentro de la zona, con dos cifras: "5" -> "05"
+export function normalizePointNumber(value) {
+    const text = String(value ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!text) return '';
+    return /^\d+$/.test(text) ? text.padStart(2, '0') : text;
+}
+
+// Código completo del punto; vacío si falta el piso, la zona o el número
+export function pointCode(etage, zone, number) {
+    const floor = String(etage ?? '').trim();
+    const z = normalizeZone(zone);
+    const n = normalizePointNumber(number);
+    return floor && z && n ? `${floor}-${z}-${n}` : '';
+}
+
+// Zonas ya usadas en un piso, para proponerlas al escribir (Z2, Z10, Z24A...)
+export function zonesForEtage(records, etage) {
+    const floor = String(etage ?? '').trim();
+    if (!floor) return [];
+    const zones = new Set();
+    records.forEach(record => {
+        if (String(record.etage ?? '').trim() !== floor) return;
+        const zone = normalizeZone(record.zone);
+        if (zone) zones.add(zone);
+    });
+    return [...zones].sort(naturalCompare);
+}
+
+// Números de punto ya usados en una zona de un piso
+export function pointNumbersForZone(records, etage, zone) {
+    const floor = String(etage ?? '').trim();
+    const z = normalizeZone(zone);
+    if (!floor || !z) return [];
+    const numbers = new Set();
+    records.forEach(record => {
+        if (String(record.etage ?? '').trim() !== floor || normalizeZone(record.zone) !== z) return;
+        const n = normalizePointNumber(record.num_point);
+        if (n) numbers.add(n);
+    });
+    return [...numbers].sort(naturalCompare);
+}
+
+// Texto bajo los campos: el código que se guardará, o lo que falta para formarlo
+export function pointHint(etage, zone, number) {
+    const code = pointCode(etage, zone, number);
+    if (code) return { text: `Point : ${code}`, warning: false };
+    const hasZone = Boolean(normalizeZone(zone));
+    const hasNumber = Boolean(normalizePointNumber(number));
+    if (hasNumber && !hasZone) return { text: 'Indiquez la zone pour former le code du point.', warning: true };
+    if (hasZone && !hasNumber) return { text: 'Zone seule : ajoutez le numéro du point si vous le connaissez.', warning: false };
+    if ((hasZone || hasNumber) && !String(etage ?? '').trim()) return { text: "Choisissez l'étage pour former le code du point.", warning: true };
+    return { text: '', warning: false };
+}
+
 // Registros ya guardados que podrían ser el mismo reemplazo registrado dos veces: mismo día, misma
 // referencia, mismo piso y mismo número de bon, tournée o soumission (sin número: mismo tipo de tarea y
 // mismo locataire). La cantidad no cuenta, así se detecta también el mismo reemplazo con otra cantidad.
@@ -248,6 +313,8 @@ export function findPossibleDuplicates(record, existing = [], ignoreUuid = '') {
         if (ignoreUuid && other.uuid === ignoreUuid) return false;
         if (toDateOnly(other.fecha || other.date) !== day || refOf(other) !== ref) return false;
         if (clean(other.etage) !== clean(record.etage)) return false;
+        // Mismo artículo en dos puntos distintos del mismo bon: son dos reemplazos, no un duplicado
+        if (clean(record.point) && clean(other.point) && clean(record.point) !== clean(other.point)) return false;
         const otherDoc = docReference(other);
         if (doc && doc.number) {
             return Boolean(otherDoc) && otherDoc.kind === doc.kind && clean(otherDoc.number) === clean(doc.number);
@@ -265,6 +332,7 @@ export function describeRecordLine(record) {
         isNaN(date) ? '' : date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }),
         doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(record.tache ?? '').trim(),
         etageKey(record) ? `Étage ${etageKey(record)}` : '',
+        String(record.point ?? '').trim() ? `Point ${String(record.point).trim()}` : '',
         String(record.description ?? '').trim() || String(record.id_item ?? '').trim(),
         `${qty} ampoule${qty > 1 ? 's' : ''}`
     ].filter(Boolean).join(' · ');

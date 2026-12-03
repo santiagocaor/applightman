@@ -1538,6 +1538,60 @@ body {
 }
 
 /* Nota de Notes: dónde se guardan */
+/* Ubicación en el plano: zona y número del punto, lado a lado */
+.point-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--text-secondary);
+}
+
+.point-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.point-field {
+    min-width: 0;
+}
+
+.form-group .point-field label {
+    font-size: 0.8rem;
+    margin-bottom: 0.3rem;
+}
+
+.point-field input {
+    text-transform: uppercase;
+}
+
+.point-hint {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.point-hint:empty {
+    display: none;
+}
+
+.point-hint.is-code {
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.point-hint.field-warning {
+    color: #9a3412;
+}
+
+:root[data-theme="dark"] .point-hint.field-warning {
+    color: #fdba74;
+}
+
 /* Motivo del cambio: botones de un toque */
 .motif-label {
     display: flex;

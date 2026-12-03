@@ -111,6 +111,23 @@
                         </p>
                     </div>
 
+                    <div class="form-group" id="group-point">
+                        <span id="point-label" class="point-label"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">location_on</span> Emplacement sur le plan (optionnel)</span>
+                        <div class="point-fields">
+                            <div class="point-field">
+                                <label for="zone">Zone</label>
+                                <input type="text" id="zone" name="zone" list="zones-list" placeholder="Z24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="point-hint">
+                                <datalist id="zones-list"></datalist>
+                            </div>
+                            <div class="point-field">
+                                <label for="num_point">N° point</label>
+                                <input type="text" id="num_point" name="num_point" list="points-list" placeholder="05" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="point-hint">
+                                <datalist id="points-list"></datalist>
+                            </div>
+                        </div>
+                        <p id="point-hint" class="point-hint" aria-live="polite"></p>
+                    </div>
+
                     <div class="form-group hidden-field" id="recent-refs-group">
                         <span id="recent-label" class="recent-label">Articles récents</span>
                         <div id="recent-refs" class="recent-refs"></div>
@@ -172,7 +189,7 @@
                         </label>
                         <button type="button" id="clear-form-btn" class="quick-date-btn" aria-label="Vider le formulaire" title="Vider le formulaire">Vider</button>
                     </div>
-                    <p id="keep-visit-hint" class="keep-visit-hint">Après l'enregistrement, la date, la tâche, le numéro, le locataire et l'étage restent remplis.</p>
+                    <p id="keep-visit-hint" class="keep-visit-hint">Après l'enregistrement, la date, la tâche, le numéro, le locataire, l'étage et la zone restent remplis.</p>
 
                     <div class="form-actions">
                         <button type="submit" class="btn-primary">

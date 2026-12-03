@@ -99,7 +99,9 @@ El plano solo dice **dónde**. La categoría, la descripción y la cantidad est�
 - **Catégorie y Description:** repiten el catálogo para que la hoja se lea sola; la app las rellena a partir del Id.
 - **X e Y:** quedan vacías hasta la etapa 2. La app las rellena al tocar el plano, en % del ancho y del alto desde la esquina superior izquierda.
 
-En "Registros" se añade una columna **Point** al final. Queda vacía en los registros antiguos o sin punto, y Apps Script la añade solo.
+En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`, guardado como texto) y **Point** (`10-Z24-05`, armado por la app). Quedan vacías en los registros antiguos o sin punto, y Apps Script las añade si faltan.
+
+**Ya hecho:** en Saisie, los campos Zone y N° point (con sugerencias de lo ya usado en el piso), el código visible antes de guardar, "Enchaîner les lignes" que conserva la zona, la búsqueda por código en el Historique y los filtros Zone y Point en el tablero.
 
 ### Etapa 1: la base
 
