@@ -762,6 +762,34 @@ button:focus-visible,
     gap: 0.5rem;
 }
 
+.share {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.4rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--hairline);
+}
+
+.share h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.98rem;
+}
+
+.share code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+    font-size: 0.82rem;
+}
+
+.share .btn { align-self: flex-start; }
+
+#share-link { font-size: 0.8rem; }
+
 @media (prefers-reduced-motion: reduce) {
     .spinner { animation: none; }
     .card, .kpi, .meter-fill, .content { transition: none; }

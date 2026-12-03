@@ -176,3 +176,14 @@ test('ampoules por mes según el tipo de tarea', () => {
         { month: '2026-11', bon: 4, tournee: 3, autre: 1 }
     ]);
 });
+
+test('enlace de lectura: se arma y se lee; solo direcciones de Google Apps Script', () => {
+    const url = 'https://script.google.com/macros/s/ABC_def-123/exec';
+    const link = D.buildShareLink('https://example.org/app/dashboard/#viejo', { url, token: 'lect ure', building: 'Tour A' });
+    assert.equal(link.split('#')[0], 'https://example.org/app/dashboard/');
+    assert.deepEqual(D.parseShareHash(link.slice(link.indexOf('#'))), { url, token: 'lect ure', building: 'Tour A' });
+    assert.throws(() => D.buildShareLink('https://x/', { url: 'https://evil.example/exec', token: 't' }), /Google/);
+    assert.throws(() => D.buildShareLink('https://x/', { url, token: '' }), /jeton/);
+    assert.equal(D.parseShareHash('#u=https%3A%2F%2Fevil.example%2Fexec&k=t'), null);
+    assert.equal(D.parseShareHash(''), null);
+});

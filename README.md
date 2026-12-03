@@ -26,6 +26,14 @@ Página aparte de la app para presentar el informe mensual: filtros a la izquier
 2. **En otro navegador:** con **Connexion** se escriben la URL `/exec` y el token. Se guardan solo en ese navegador.
 3. **Sin conexión a la hoja:** con **Importer un CSV** se carga un CSV de la hoja Registros (en Google Sheets: Archivo → Descargar → CSV) o el que exporta la app.
 
+**Acceso de solo lectura para la dirección:** un enlace que abre el tablero en vivo sin poder modificar nada.
+
+1. En Apps Script, ve a **Configuración del proyecto → Propiedades de la secuencia de comandos**. Agrega `READ_TOKEN` con una clave larga distinta de `API_TOKEN` y despliega una **Nueva versión**.
+2. En el tablero, abre **Paramètres**, escribe esa clave en **Jeton de lecture** y pulsa **Copier le lien de lecture**.
+3. Envía el enlace. Al abrirlo, el tablero queda configurado en ese navegador en modo lectura y el enlace desaparece de la barra de direcciones.
+
+Con `READ_TOKEN`, Apps Script solo responde a la lectura de datos: rechaza cualquier escritura y no envía las notas ni los precios. Para retirar el acceso, cambia o borra `READ_TOKEN`. El enlace lleva la clave después de `#`, una parte que el navegador no envía al servidor de la página. Aun así, quien tenga el enlace puede ver los datos.
+
 Al abrirse, muestra el último mes completo. Si el mes en curso ya pasó del día 25, muestra ese mes. Las réceptions de matériel no cuentan. Las cifras usan las mismas reglas que Statistiques: los ascensores se agrupan y los bons y tournées se cuentan una sola vez.
 
 ## Configurar un dispositivo

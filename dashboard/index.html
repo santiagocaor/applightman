@@ -332,6 +332,21 @@
                 <button type="button" class="btn btn-ghost" id="connect-cancel">Annuler</button>
                 <button type="submit" class="btn btn-primary">Enregistrer</button>
             </div>
+
+            <!-- Enlace para la dirección: consulta en vivo con un token que solo permite leer -->
+            <section class="share" id="share-section" aria-labelledby="share-title">
+                <h3 id="share-title"><span class="material-symbols-rounded" aria-hidden="true">share</span> Accès en lecture pour la direction</h3>
+                <p class="dialog-help">Créez d'abord la propriété <code>READ_TOKEN</code> dans Apps Script. Ce jeton permet seulement de consulter : il ne peut rien modifier et ne donne pas accès aux notes.</p>
+                <label class="field">
+                    <span>Jeton de lecture (READ_TOKEN)</span>
+                    <input type="password" id="read-token" autocomplete="off">
+                </label>
+                <button type="button" class="btn btn-ghost" id="share-btn">
+                    <span class="material-symbols-rounded" aria-hidden="true">content_copy</span> Copier le lien de lecture
+                </button>
+                <input type="text" id="share-link" readonly hidden aria-label="Lien de lecture">
+                <p class="dialog-help" id="share-status" role="status"></p>
+            </section>
         </form>
     </dialog>
 

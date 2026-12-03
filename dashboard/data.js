@@ -433,3 +433,31 @@ export function sparklinePoints(values, width, height, pad = 4) {
         y: Math.round((height - pad - ((value - min) / span) * (height - pad * 2)) * 10) / 10
     }));
 }
+
+// --- Enlace de lectura para la dirección ----------------------------------------------------------
+// El enlace lleva la dirección de Apps Script, el token de lectura y el nombre del edificio después de "#":
+// esa parte nunca se envía al servidor de la página. Solo se aceptan direcciones de Google Apps Script.
+
+const APPS_SCRIPT_URL = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+
+export function isAppsScriptUrl(url) {
+    return APPS_SCRIPT_URL.test(String(url ?? '').trim());
+}
+
+export function buildShareLink(pageUrl, { url, token, building = '' }) {
+    if (!isAppsScriptUrl(url)) throw new Error("L'adresse Apps Script doit être celle de Google (…/exec).");
+    if (!String(token ?? '').trim()) throw new Error('Indiquez le jeton de lecture.');
+    const base = String(pageUrl).split('#')[0];
+    const params = new URLSearchParams({ u: url.trim(), k: token.trim() });
+    if (String(building).trim()) params.set('b', building.trim());
+    return `${base}#${params.toString()}`;
+}
+
+// { url, token, building } a partir del "#..." de la dirección, o null si no es un enlace de lectura válido
+export function parseShareHash(hash) {
+    const params = new URLSearchParams(String(hash ?? '').replace(/^#/, ''));
+    const url = params.get('u') || '';
+    const token = params.get('k') || '';
+    if (!isAppsScriptUrl(url) || !token) return null;
+    return { url, token, building: (params.get('b') || '').slice(0, 60) };
+}

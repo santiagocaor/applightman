@@ -4,10 +4,14 @@
 import * as D from './data.js';
 import { getCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel } from '../js/utils.js';
 
-// Las mismas claves que la app: abierto en el navegador donde la app está configurada, funciona solo
+// Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
-    url: 'lightman_api_url',
-    token: 'lightman_api_token',
+    appUrl: 'lightman_api_url',
+    appToken: 'lightman_api_token',
+    url: 'lightman_dashboard_api_url',
+    token: 'lightman_dashboard_api_token',
+    readToken: 'lightman_dashboard_read_token',
+    shared: 'lightman_dashboard_shared',
     cache: 'lightman_cloud_records',
     theme: 'lightman_theme',
     // Nombre del edificio para el encabezado y el PDF: solo en este navegador, nunca en el repositorio
@@ -37,6 +41,7 @@ const state = {
     totalInSheet: null,
     period: '',
     tables: {},
+    readOnly: false,
     articleLabels: new Map(),
     // Al imprimir se dibuja sin animación: si no, el papel recoge las gráficas a medio dibujar
     printing: false
@@ -68,10 +73,27 @@ function token(name) {
 
 // --- Carga de datos ---------------------------------------------------------------------------
 
+// La conexión propia del tablero manda; si no existe, se usa la de la app (mismo navegador)
+function connection() {
+    const own = storage.get(KEYS.url);
+    if (own) return { url: own, token: storage.get(KEYS.token) };
+    return { url: storage.get(KEYS.appUrl), token: storage.get(KEYS.appToken) };
+}
+
+// Un enlace de lectura ("#u=…&k=…&b=…") se guarda en este navegador y se borra de la barra de direcciones
+function importShareLink() {
+    const shared = D.parseShareHash(window.location.hash);
+    if (!shared) return;
+    storage.set(KEYS.url, shared.url);
+    storage.set(KEYS.token, shared.token);
+    if (shared.building) storage.set(KEYS.building, shared.building);
+    storage.set(KEYS.shared, '1');
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
 async function fetchLive() {
-    const url = storage.get(KEYS.url);
+    const { url, token: apiToken } = connection();
     if (!url) return false;
-    const apiToken = storage.get(KEYS.token);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     setLoading(true);
@@ -83,6 +105,7 @@ async function fetchLive() {
         if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
         const result = await response.json();
         if (result.status !== 'success') throw new Error(result.message || 'Erreur du serveur');
+        state.readOnly = Boolean(result.readOnly);
         setData(result.records || [], 'live', result.totalRecords);
         return true;
     } catch (error) {
@@ -104,7 +127,7 @@ function setLoading(on) {
 }
 
 function sourceLabel() {
-    if (state.source === 'live') return 'feuille Google Sheets';
+    if (state.source === 'live') return state.readOnly ? 'feuille Google Sheets (lecture seule)' : 'feuille Google Sheets';
     if (state.source === 'cache') return "copie enregistrée par l'app dans ce navigateur";
     if (state.source.startsWith('csv:')) return `fichier ${state.source.slice(4)}`;
     return '';
@@ -806,10 +829,42 @@ async function importCsv(file) {
 }
 
 function openConnect() {
+    const current = connection();
     $('building-name').value = storage.get(KEYS.building);
-    $('api-url').value = storage.get(KEYS.url);
-    $('api-token').value = storage.get(KEYS.token);
+    $('api-url').value = current.url;
+    $('api-token').value = current.token;
+    $('read-token').value = storage.get(KEYS.readToken);
+    $('share-link').hidden = true;
+    $('share-status').textContent = '';
+    // Quien abrió el tablero con un enlace de lectura no crea enlaces
+    $('share-section').hidden = storage.get(KEYS.shared) === '1';
     $('connect-dialog').showModal();
+}
+
+async function copyShareLink() {
+    const status = $('share-status');
+    const output = $('share-link');
+    try {
+        const readToken = $('read-token').value.trim();
+        const link = D.buildShareLink(window.location.href, {
+            url: $('api-url').value.trim(),
+            token: readToken,
+            building: $('building-name').value.trim()
+        });
+        storage.set(KEYS.readToken, readToken);
+        output.value = link;
+        output.hidden = false;
+        try {
+            await navigator.clipboard.writeText(link);
+            status.textContent = 'Lien copié. Envoyez-le à la direction : un clic suffit pour ouvrir le tableau en lecture seule.';
+        } catch {
+            output.select();
+            status.textContent = 'Copiez le lien ci-dessus et envoyez-le à la direction.';
+        }
+    } catch (error) {
+        output.hidden = true;
+        status.textContent = error.message;
+    }
 }
 
 function bindUi() {
@@ -831,16 +886,19 @@ function bindUi() {
     });
 
     $('refresh-btn').addEventListener('click', () => {
-        if (storage.get(KEYS.url)) fetchLive();
+        if (connection().url) fetchLive();
         else openConnect();
     });
+    $('share-btn').addEventListener('click', copyShareLink);
     $('connect-btn').addEventListener('click', openConnect);
     $('empty-connect').addEventListener('click', openConnect);
     $('connect-cancel').addEventListener('click', () => $('connect-dialog').close());
     $('connect-form').addEventListener('submit', () => {
         const url = $('api-url').value.trim();
         const apiToken = $('api-token').value.trim();
-        const connectionChanged = url !== storage.get(KEYS.url) || apiToken !== storage.get(KEYS.token);
+        const previous = connection();
+        const connectionChanged = url !== previous.url || apiToken !== previous.token;
+        storage.set(KEYS.readToken, $('read-token').value.trim());
         storage.set(KEYS.building, $('building-name').value.trim());
         storage.set(KEYS.url, url);
         storage.set(KEYS.token, apiToken);
@@ -904,13 +962,14 @@ function bindUi() {
 }
 
 async function init() {
+    importShareLink();
     applySavedTheme();
     applyBuilding();
     bindUi();
     // Primero lo que ya hay en este navegador (inmediato), luego la hoja en vivo
     const cached = storage.json(KEYS.cache);
     if (Array.isArray(cached) && cached.length) setData(cached, 'cache');
-    if (storage.get(KEYS.url)) {
+    if (connection().url) {
         await fetchLive();
     } else if (!state.records.length) {
         setStatus('Non connecté à la feuille.');
