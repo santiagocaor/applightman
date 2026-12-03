@@ -83,14 +83,18 @@ test('clasificación con "Autres" y serie mensual con meses vacíos', () => {
     assert.deepEqual(D.chartMonths({ from: '2026-11', to: '2026-11' }, records), ['2026-09', '2026-10', '2026-11']);
 });
 
-test('media mensual sobre meses completos y avisos de meses incompletos', () => {
+test('media mensual ponderada y avisos de meses incompletos', () => {
     const records = D.prepareRecords([
         rec({ date: '2026-09-15', quantite: 10 }), rec({ date: '2026-10-03', quantite: 20 }), rec({ date: '2026-11-03', quantite: 6 })
     ]);
     const months = ['2026-09', '2026-10', '2026-11'];
     const now = new Date(2026, 10, 20);
-    // Septiembre empieza a mitad de mes y noviembre está en curso: solo cuenta octubre
-    assert.deepEqual(D.averagePerMonth(records, months, now), { average: 20, months: 1 });
+    // Septiembre cuenta desde el 15 (16/30 de mes) y noviembre, en curso, no entra
+    const start = D.trackingStart(records);
+    const { average, months: weight } = D.averagePerMonth(records, months, start, now);
+    assert.ok(Math.abs(weight - (16 / 30 + 1)) < 1e-9);
+    assert.ok(Math.abs(average - 30 / weight) < 1e-9);
+    assert.equal(D.dayLabel(start), '15 septembre 2026');
     assert.deepEqual(D.incompleteNotes(records, months, now), [
         'septembre 2026 est incomplet : les données commencent le 15.',
         "novembre 2026 est en cours (données jusqu'au 20)."
