@@ -27,9 +27,19 @@ function getApiToken() {
   return PropertiesService.getScriptProperties().getProperty('API_TOKEN') || "";
 }
 
-function assertAuthorized(token) {
-  const expected = getApiToken();
-  if (expected && token !== expected) throw new Error("Jeton d'accès invalide");
+// Token de solo lectura (Propiedades de la secuencia de comandos > READ_TOKEN), para el tablero de dirección:
+// permite consultar los datos y nada más. Se revoca cambiándolo o borrándolo.
+function getReadToken() {
+  return PropertiesService.getScriptProperties().getProperty('READ_TOKEN') || "";
+}
+
+// 'full' (API_TOKEN, o API abierta si no hay token) o 'read' (READ_TOKEN); cualquier otro token se rechaza
+function accessLevel(token) {
+  const full = getApiToken();
+  if (!full || token === full) return 'full';
+  const read = getReadToken();
+  if (read && token === read) return 'read';
+  throw new Error("Jeton d'accès invalide");
 }
 
 function setup() {
@@ -126,10 +136,12 @@ function doPost(e) {
   let lock = null;
   try {
     const data = JSON.parse(e.postData.contents);
-    assertAuthorized(data.token);
+    const access = accessLevel(data.token);
     const action = data.action;
 
-    if (action === 'getData') return buildDataResponse();
+    if (action === 'getData') return buildDataResponse({ readOnly: access === 'read' });
+    // Con el token de lectura no se escribe nada
+    if (access !== 'full') throw new Error("Ce jeton permet seulement de consulter les données.");
 
     // Solo una escritura a la vez: dos envíos simultáneos podrían pisarse en la misma fila
     lock = LockService.getScriptLock();
@@ -396,7 +408,10 @@ function formatSheetDate(value, timeZone) {
   return value;
 }
 
-function buildDataResponse() {
+// readOnly (token de lectura): no se escribe nada en la hoja (ni los UUID que falten) y no se envían
+// las notas personales ni los precios
+function buildDataResponse(settings) {
+  const readOnly = Boolean(settings && settings.readOnly);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const timeZone = typeof ss.getSpreadsheetTimeZone === 'function' ? ss.getSpreadsheetTimeZone() : Session.getScriptTimeZone();
 
@@ -544,7 +559,7 @@ function buildDataResponse() {
     const retireIdx = headers.indexOf("Produit retiré");
     const uuidIdx = headers.indexOf("UUID");
 
-    if (uuidIdx > -1) backfillMissingUuids(recordsSheet, uuidIdx);
+    if (uuidIdx > -1 && !readOnly) backfillMissingUuids(recordsSheet, uuidIdx);
 
     const startRow = Math.max(2, lastRow - RECORDS_LIMIT + 1);
     const numRows = lastRow - startRow + 1;
@@ -590,6 +605,11 @@ function buildDataResponse() {
     motif: motifsList
   };
 
+  if (readOnly) {
+    records.forEach(record => { record.prix = ""; });
+    options.opciones.forEach(item => { delete item.prix; });
+    return createJsonResponse({ status: 'success', readOnly: true, options: options, records: records, totalRecords: totalRecords });
+  }
   return createJsonResponse({ status: 'success', options: options, records: records, totalRecords: totalRecords, notes: readNotes(ss) });
 }
 

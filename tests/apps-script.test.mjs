@@ -91,7 +91,8 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
                 insertSheet: (name) => (sheets[name] = new FakeSheet(name))
             })
         },
-        PropertiesService: { getScriptProperties: () => ({ getProperty: () => token }) },
+        // token: texto (solo API_TOKEN) u objeto con varias propiedades ({ API_TOKEN, READ_TOKEN })
+        PropertiesService: { getScriptProperties: () => ({ getProperty: (key) => (token && typeof token === 'object' ? token[key] ?? null : (key === 'API_TOKEN' ? token : null)) }) },
         LockService: { getScriptLock: () => lock },
         Utilities: {
             getUuid: () => `gen-${++generated}`,
@@ -437,4 +438,33 @@ test('editar cambia el motivo, pero una app que no lo envía no lo borra', () =>
     s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1, motif: 'Conversion LED', produit_retire: 'F32T8' } });
     assert.equal(s.sheets.Registros.rows[1][mcol('Motif')], 'Conversion LED');
     assert.equal(s.sheets.Registros.rows[1][mcol('Produit retiré')], 'F32T8');
+});
+
+test('el token de lectura solo consulta: sin escrituras, sin notas y sin precios', () => {
+    const s = setup([row('u1', 3), row('', 4)], { API_TOKEN: 'total', READ_TOKEN: 'lecture' });
+    s.sheets.Notes = new FakeSheet('Notes', [['Id', 'Texte', 'Couleur', 'Terminée', 'Créée le'], ['n1', 'Privé', 'note-blue', false, '2026-12-01']]);
+    const data = s.post({ action: 'getData', token: 'lecture' });
+    assert.equal(data.status, 'success');
+    assert.equal(data.readOnly, true);
+    assert.equal(data.records.length, 2);
+    assert.ok(data.records.every(record => record.prix === ''));
+    assert.equal(data.notes, undefined);
+    assert.ok(data.options.opciones.every(item => item.prix === undefined));
+    // La fila sin UUID no se completa con el token de lectura
+    assert.equal(s.sheets.Registros.rows[2][col('UUID')], '');
+    for (const action of ['addRecordsBatch', 'editRecord', 'deleteRecord', 'syncNotes']) {
+        const result = s.post({ action, token: 'lecture', uuid: 'u1', records: [], record: {}, operations: [] });
+        assert.equal(result.status, 'error', action);
+        assert.match(result.message, /seulement de consulter/);
+    }
+    assert.equal(s.sheets.Registros.rows.length, 3);
+});
+
+test('el token completo sigue leyendo todo y escribiendo; un token desconocido se rechaza', () => {
+    const s = setup([row('u1', 3)], { API_TOKEN: 'total', READ_TOKEN: 'lecture' });
+    const data = s.post({ action: 'getData', token: 'total' });
+    assert.equal(data.readOnly, undefined);
+    assert.ok(Array.isArray(data.notes));
+    assert.equal(s.post({ action: 'deleteRecord', uuid: 'u1', token: 'total' }).status, 'success');
+    assert.match(s.post({ action: 'getData', token: 'autre' }).message, /invalide/);
 });
