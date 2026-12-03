@@ -78,7 +78,8 @@
 
                     <div class="form-group hidden-field" id="group-bon">
                         <label for="num_bon"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Bon de travail</label>
-                        <input type="text" id="num_bon" name="num_bon" placeholder="Numéro du bon de travail">
+                        <input type="text" id="num_bon" name="num_bon" placeholder="Numéro du bon de travail" inputmode="numeric" aria-describedby="num_bon-hint">
+                        <p id="num_bon-hint" class="field-warning hidden-field" role="status" aria-live="polite"></p>
                     </div>
 
                     <div class="form-group hidden-field" id="group-soumission">
@@ -88,7 +89,8 @@
 
                     <div class="form-group hidden-field" id="group-tache-num">
                         <label for="num_tache"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Tournée</label>
-                        <input type="text" id="num_tache" name="num_tache" placeholder="Numéro de la tournée">
+                        <input type="text" id="num_tache" name="num_tache" placeholder="Numéro de la tournée" inputmode="numeric" aria-describedby="num_tache-hint">
+                        <p id="num_tache-hint" class="field-warning hidden-field" role="status" aria-live="polite"></p>
                     </div>
 
                     <p id="visit-summary" class="visit-summary hidden-field" role="status"></p>

@@ -276,10 +276,40 @@ const DOC_NUMBER_NAMES = {
     soumission: { one: 'soumission', many: 'soumissions' }
 };
 
+// Los bons y las tournées tienen 9 cifras. Un bon puede llevar un sufijo de secuencia ("123456789-48").
+// Un número provisional (cuando no se conoce el bon) empieza por 100, p. ej. 100 + fecha: "10003122026".
+export const DOC_NUMBER_DIGITS = 9;
+
+// Problema de forma de un número de bon o tournée, o null si está bien (o vacío, o provisional).
+// { chars: true } si lleva otra cosa que cifras; { digits } si no tiene 9 cifras.
+export function docNumberIssue(kind, value) {
+    const number = String(value ?? '').trim();
+    if (!number || (kind !== 'bon' && kind !== 'tournee')) return null;
+    if (/^100\d+$/.test(number)) return null;
+    const pattern = kind === 'bon' ? /^\d+(-\d{1,3})?$/ : /^\d+$/;
+    if (!pattern.test(number)) return { chars: true };
+    const digits = number.split('-')[0].length;
+    return digits === DOC_NUMBER_DIGITS ? null : { digits };
+}
+
+// Aviso corto que se muestra debajo del campo mientras se escribe el número
+export function docNumberHint(kind, value) {
+    const issue = docNumberIssue(kind, value);
+    if (!issue) return '';
+    if (issue.chars) return kind === 'bon'
+        ? 'Seulement des chiffres (et un suffixe comme « -48 » si le bon en a un).'
+        : 'Seulement des chiffres.';
+    const diff = Math.abs(issue.digits - DOC_NUMBER_DIGITS);
+    const s = (n) => (n > 1 ? 's' : '');
+    return issue.digits < DOC_NUMBER_DIGITS
+        ? `${issue.digits} chiffre${s(issue.digits)} : il en manque ${diff} (un numéro a ${DOC_NUMBER_DIGITS} chiffres).`
+        : `${issue.digits} chiffres : ${diff} de trop (un numéro a ${DOC_NUMBER_DIGITS} chiffres).`;
+}
+
 // Avisos sobre el número de bon, tournée o soumission de un registro antes de guardarlo.
-// Avisa si falta, si lleva caracteres inesperados, o si su cantidad de cifras no es la habitual
-// para ese tipo (la habitual se aprende de los registros existentes: al menos 10 y el 60 % con el mismo largo).
-// Un número como "112492734-45" se mide por su parte antes del guion.
+// Avisa si falta, si lleva caracteres inesperados, o si no tiene la cantidad de cifras esperada: 9 para
+// bons y tournées (un bon con sufijo, "123456789-45", se mide antes del guion; un provisional "100…" se acepta).
+// Para las soumissions el largo habitual se aprende de los registros (al menos 10 y el 60 % con el mismo largo).
 export function docNumberWarnings(record, existing = []) {
     const doc = docReference(record);
     if (!doc) return [];
@@ -287,6 +317,12 @@ export function docNumberWarnings(record, existing = []) {
     const number = String(own ?? '').trim();
     const names = DOC_NUMBER_NAMES[doc.kind];
     if (!number) return [`Le numéro de ${names.one} est vide.`];
+    if (doc.kind !== 'soumission') {
+        const issue = docNumberIssue(doc.kind, number);
+        if (!issue) return [];
+        if (issue.chars) return [`Le numéro de ${names.one} « ${number} » contient des caractères inattendus.`];
+        return [`Le numéro de ${names.one} « ${number} » a ${issue.digits} chiffres ; il en faut ${DOC_NUMBER_DIGITS}.`];
+    }
     if (!/^\d+(-\d+)?$/.test(number)) return [`Le numéro de ${names.one} « ${number} » contient des caractères inattendus.`];
 
     const lengthCounts = {};

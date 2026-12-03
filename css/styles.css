@@ -1538,6 +1538,35 @@ body {
 }
 
 /* Nota de Notes: dónde se guardan */
+/* Aviso del número de bon o tournée que no tiene 9 cifras */
+.field-warning {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin: 0.35rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #9a3412;
+}
+
+.field-warning::before {
+    content: "⚠";
+}
+
+input.input-warning {
+    border-color: #c2410c;
+    box-shadow: 0 0 0 1px #c2410c;
+}
+
+:root[data-theme="dark"] .field-warning {
+    color: #fdba74;
+}
+
+:root[data-theme="dark"] input.input-warning {
+    border-color: #fb923c;
+    box-shadow: 0 0 0 1px #fb923c;
+}
+
 /* Lista de pisos reducida al locataire elegido, con la opción de ver todos */
 .etage-filter-note {
     display: flex;

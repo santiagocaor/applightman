@@ -38,6 +38,8 @@ import {
     parseRecordDate,
     toDateOnly,
     docNumberWarnings,
+    docNumberIssue,
+    docNumberHint,
     findPossibleDuplicates,
     describeRecordLine,
     previousMonthKey,
@@ -602,10 +604,10 @@ test('docNumberWarnings avisa si falta el número de bon o de tournée', () => {
 test('docNumberWarnings avisa de caracteres raros y de una cifra de más', () => {
     const existing = Array.from({ length: 12 }, (_, i) => ({ tache: 'Tournée', num_tache: String(119636260 + i) }));
     assert.deepEqual(docNumberWarnings({ tache: 'Tournée', num_tache: '119636299' }, existing), []);
-    assert.match(docNumberWarnings({ tache: 'Tournée', num_tache: '1189883672' }, existing)[0], /10 chiffres ; les tournées en ont habituellement 9/);
+    assert.match(docNumberWarnings({ tache: 'Tournée', num_tache: '1189883672' }, existing)[0], /10 chiffres ; il en faut 9/);
     assert.match(docNumberWarnings({ tache: 'Tournée', num_tache: '11963A' }, existing)[0], /caractères inattendus/);
-    // Con pocos registros no hay "largo habitual" y no se avisa
-    assert.deepEqual(docNumberWarnings({ tache: 'Tournée', num_tache: '1189883672' }, existing.slice(0, 3)), []);
+    // Bons y tournées tienen siempre 9 cifras: se avisa aunque no haya historial
+    assert.match(docNumberWarnings({ tache: 'Bon de travail', num_bon: '12345678' })[0], /8 chiffres ; il en faut 9/);
 });
 
 test('docNumberWarnings acepta los bons con sufijo y los mide antes del guion', () => {
@@ -713,4 +715,27 @@ test('mostUsedReferences desempata por ampoules y luego por el uso más reciente
         { id_item: 'C', locataire: 'L', etage: '1', quantite: 1, date: '2026-11-01' }
     ];
     assert.deepEqual(mostUsedReferences(records, { locataire: 'L', etage: '1' }).map(entry => entry.id), ['B', 'C', 'A']);
+});
+
+test('docNumberIssue: bons y tournées con 9 cifras; sufijo solo en bons; provisionales "100…" aceptados', () => {
+    assert.equal(docNumberIssue('tournee', '123456789'), null);
+    assert.equal(docNumberIssue('bon', '234567891'), null);
+    assert.equal(docNumberIssue('bon', '123456789-48'), null);
+    assert.equal(docNumberIssue('bon', ''), null);
+    assert.equal(docNumberIssue('bon', '10001012026'), null);
+    assert.equal(docNumberIssue('tournee', '1000000'), null);
+    assert.deepEqual(docNumberIssue('bon', '12345678'), { digits: 8 });
+    assert.deepEqual(docNumberIssue('tournee', '1234567890'), { digits: 10 });
+    assert.deepEqual(docNumberIssue('bon', '12345678-48'), { digits: 8 });
+    assert.deepEqual(docNumberIssue('tournee', '123456789-01'), { chars: true });
+    assert.deepEqual(docNumberIssue('bon', '1234 56789'), { chars: true });
+    assert.equal(docNumberIssue('soumission', '12'), null);
+});
+
+test('docNumberHint explica cuántas cifras faltan o sobran', () => {
+    assert.equal(docNumberHint('bon', '12345678'), '8 chiffres : il en manque 1 (un numéro a 9 chiffres).');
+    assert.equal(docNumberHint('tournee', '1234567890'), '10 chiffres : 1 de trop (un numéro a 9 chiffres).');
+    assert.equal(docNumberHint('tournee', '119'), '3 chiffres : il en manque 6 (un numéro a 9 chiffres).');
+    assert.match(docNumberHint('bon', '1234A'), /Seulement des chiffres \(et un suffixe/);
+    assert.equal(docNumberHint('bon', '123456789'), '');
 });
