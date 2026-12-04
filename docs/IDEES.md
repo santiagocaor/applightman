@@ -92,7 +92,11 @@ El plano solo dice **dónde**. La categoría, la descripción y la cantidad est�
 
 ### Hoja nueva "Points"
 
-**Columnas:** Point, Étage, Zone, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+**Columnas:** Point, Étage, Zone, N° point, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+
+- **N° point:** el número final del código (`07` en `10-Z32-07`), de tipo texto para no perder el cero. Repite lo que dice el código, como en Registros, para filtrar sin fórmulas.
+- **Emplacement:** descripción corta del lugar ("Pasillo frente a la puerta 1007", "Toilettes hommes"), para reconocer el punto sin abrir el plano. Opcional.
+- **Id:** el código del artículo en la hoja Opciones (p. ej. `FC-24`), el mismo que en Registros; con él salen Catégorie y Description.
 
 - **Una fila = un punto del plano.** El código Point no se repite en la hoja.
 - **Un punto es una lámpara, o un grupo de lámparas que siempre se cambia completo.** Si en un mismo lugar hay productos distintos (p. ej. fluorescentes y una PL), cada lámpara lleva su propio número de punto.
@@ -112,11 +116,11 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 - **Un cambio de referencia actualiza Points:** en Changement de référence o Conversion LED, Registros guarda el antes (Produit retiré) y el después, y Points pasa al producto nuevo. La app propondrá esa actualización al guardar.
 - **Zone y N° point también quedan en Registros,** aunque salgan del código, para filtrar en la hoja sin fórmulas.
 
-**Llenado inicial automático desde Registros:**
+**Llenado automático desde Registros (ya hecho):** al guardar o editar un registro, Apps Script agrega a Points cada código Point que aún no está.
 - Una fila por cada código Point distinto que aparezca en Registros.
 - Artículo y cantidad del reemplazo **más reciente** de ese punto (el producto nuevo si hubo un cambio de referencia).
 - Nota "à vérifier" solo si algo no cuadra: el mismo punto con cantidades distintas, o con dos artículos distintos en un mismo bon sin ser un cambio de referencia.
-- Después solo se agregan los puntos nuevos, sin tocar lo corregido a mano.
+- Solo se agregan los puntos nuevos: una fila que ya está en Points nunca se modifica, así se conserva lo corregido a mano (Emplacement, cantidad, X, Y…).
 
 ### Columnas de ubicación en Registros
 
