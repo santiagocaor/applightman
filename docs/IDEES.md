@@ -92,7 +92,11 @@ El plano solo dice **dónde**. La categoría, la descripción y la cantidad est�
 
 ### Hoja nueva "Points"
 
-**Columnas:** Point, Étage, Zone, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+**Columnas:** Point, Étage, Zone, N° point, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
+
+- **N° point:** el número final del código (`07` en `10-Z32-07`), de tipo texto para no perder el cero. Repite lo que dice el código, como en Registros, para filtrar sin fórmulas.
+- **Emplacement:** descripción corta del lugar ("Pasillo frente a la puerta 1007", "Toilettes hommes"), para reconocer el punto sin abrir el plano. Opcional.
+- **Id:** el código del artículo en la hoja Opciones (p. ej. `FC-24`), el mismo que en Registros; con él salen Catégorie y Description.
 
 - **Una fila = un punto del plano.** El código Point no se repite en la hoja.
 - **Un punto es una lámpara, o un grupo de lámparas que siempre se cambia completo.** Si en un mismo lugar hay productos distintos (p. ej. fluorescentes y una PL), cada lámpara lleva su propio número de punto.
