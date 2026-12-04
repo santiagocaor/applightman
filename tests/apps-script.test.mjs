@@ -587,3 +587,39 @@ test('sin hoja Points se crea con sus encabezados', () => {
     assert.deepEqual(s.sheets.Points.rows[0], POINTS_SHEET_HEADERS);
     assert.equal(s.sheets.Points.rows[1][0], '10-Z25-10');
 });
+
+test('al borrar el único registro de un punto, el punto sale de Points', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' })] });
+    assert.equal(s.sheets.Points.rows.length, 2);
+    s.post({ action: 'deleteRecord', uuid: 'p1' });
+    assert.deepEqual(s.sheets.Points.rows, [POINTS_SHEET_HEADERS]);
+});
+
+test('al borrar un registro, el punto se queda si tiene otros registros', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' }), pointRecord({ uuid: 'p2', fecha: '2026-12-04' })] });
+    s.post({ action: 'deleteRecord', uuid: 'p1' });
+    assert.equal(s.sheets.Points.rows[1][0], '10-Z25-10');
+});
+
+test('al borrar, el punto se queda si alguien completó Emplacement, X, Y o Note', () => {
+    for (const [index, value] of [[4, 'Pasillo norte'], [10, 42.5], [11, 63.1], [12, 'nota']]) {
+        const filled = ['10-Z25-10', '10', 'Z25', '10', '', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', '', '', ''];
+        filled[index] = value;
+        const s = setupPoints([POINTS_SHEET_HEADERS, filled]);
+        s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' })] });
+        s.post({ action: 'deleteRecord', uuid: 'p1' });
+        assert.equal(s.sheets.Points.rows.length, 2, `columna ${POINTS_SHEET_HEADERS[index]}`);
+    }
+});
+
+test('al cambiar el punto de un registro, el punto anterior sin registros sale de Points', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' })] });
+    s.post({ action: 'editRecord', uuid: 'p1', record: { quantite: 3, etage: '10', zone: 'Z25', num_point: '11', point: '10-Z25-11' } });
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-11']);
+    // Una app que no envía el punto no lo cambia ni borra nada
+    s.post({ action: 'editRecord', uuid: 'p1', record: { quantite: 2 } });
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-11']);
+});

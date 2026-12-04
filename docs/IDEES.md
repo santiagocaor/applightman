@@ -121,6 +121,7 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 - Artículo y cantidad del reemplazo **más reciente** de ese punto (el producto nuevo si hubo un cambio de referencia).
 - Nota "à vérifier" solo si algo no cuadra: el mismo punto con cantidades distintas, o con dos artículos distintos en un mismo bon sin ser un cambio de referencia.
 - Solo se agregan los puntos nuevos: una fila que ya está en Points nunca se modifica, así se conserva lo corregido a mano (Emplacement, cantidad, X, Y…).
+- **Limpieza al borrar desde la app:** si se borra (o se cambia de punto) el único registro de un punto, su fila sale de Points, pero solo si Emplacement, X, Y y Note están vacías. Un punto real que deja de existir se marca `Actif = Non`, no se borra.
 
 ### Columnas de ubicación en Registros
 
