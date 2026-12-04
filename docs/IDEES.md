@@ -94,10 +94,31 @@ El plano solo dice **dónde**. La categoría, la descripción y la cantidad est�
 
 **Columnas:** Point, Étage, Zone, Emplacement, Catégorie, Id, Description, Quantité, Actif, X, Y, Note.
 
+- **Una fila = un punto del plano.** El código Point no se repite en la hoja.
+- **Un punto es una lámpara, o un grupo de lámparas que siempre se cambia completo.** Si en un mismo lugar hay productos distintos (p. ej. fluorescentes y una PL), cada lámpara lleva su propio número de punto.
 - **Obligatorias:** Point, Étage, Id y Quantité.
-- **Productos:** si un punto tiene dos productos distintos, son dos filas con el mismo código.
+- **Quantité:** las luces instaladas en el punto. Al cambiar una lámpara se cambian todas sus luces (si se quema 1 de 3 neones, se cambian los 3), así que coincide con la cantidad de cada reemplazo en Registros.
 - **Catégorie y Description:** repiten el catálogo para que la hoja se lea sola; la app las rellena a partir del Id.
 - **X e Y:** quedan vacías hasta la etapa 2. La app las rellena al tocar el plano, en % del ancho y del alto desde la esquina superior izquierda.
+
+### Relación entre Points y Registros
+
+Es una relación **uno a muchos** por la columna **Point**: una fila en Points, muchos reemplazos en Registros.
+
+- **Points es el estado actual** (lo que está instalado hoy) y **Registros es la historia** (cada reemplazo con fecha, bon o tournée, motivo y cantidad).
+- **Ficha de un punto** (al buscar `15-Z32-24` o tocarlo en el plano): sus características salen de Points y su historial, de Registros filtrado por ese código.
+- **El código es idéntico en las dos tablas:** lo arma la app (`15-Z32-24`), sin variantes como `15-z32-24` o `15-Z32-024`.
+- **Un código nunca se renombra ni se reutiliza:** si cambiara, el historial quedaría huérfano. Si una lámpara se quita, se marca `Actif = Non` en vez de borrar la fila.
+- **Un cambio de referencia actualiza Points:** en Changement de référence o Conversion LED, Registros guarda el antes (Produit retiré) y el después, y Points pasa al producto nuevo. La app propondrá esa actualización al guardar.
+- **Zone y N° point también quedan en Registros,** aunque salgan del código, para filtrar en la hoja sin fórmulas.
+
+**Llenado inicial automático desde Registros:**
+- Una fila por cada código Point distinto que aparezca en Registros.
+- Artículo y cantidad del reemplazo **más reciente** de ese punto (el producto nuevo si hubo un cambio de referencia).
+- Nota "à vérifier" solo si algo no cuadra: el mismo punto con cantidades distintas, o con dos artículos distintos en un mismo bon sin ser un cambio de referencia.
+- Después solo se agregan los puntos nuevos, sin tocar lo corregido a mano.
+
+### Columnas de ubicación en Registros
 
 En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`, guardado como texto) y **Point** (`10-Z24-05`, armado por la app). Quedan vacías en los registros antiguos o sin punto, y Apps Script las añade si faltan.
 
@@ -105,11 +126,11 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
 
 ### Etapa 1: la base
 
-- **Saisie:** campo **Point**, opcional, filtrado por étage y con búsqueda (p. ej. "Z10" o "Pasillo"). Al elegir un punto se rellenan solos la categoría, el producto y la cantidad, que se propone completa y se puede cambiar.
+- **Saisie:** con los campos Zone y N° point que ya existen, si el código está en Points se rellenan solos la categoría, el producto y la cantidad (se pueden cambiar). Búsqueda también por Emplacement (p. ej. "Pasillo").
 - **Crear un punto** desde la app, la primera vez que se cambian luces en ese lugar, o pegando un listado en la hoja.
 - **Ficha del punto:** se abre buscando el código o tocándolo en el Historique.
   - **Identificación:** código, piso, zona, Emplacement, Actif y nota.
-  - **Lo instalado:** cada producto con su categoría, descripción y cantidad.
+  - **Lo instalado:** el producto con su categoría, descripción y cantidad.
   - **Resumen:**
     - número de cambios y de luces cambiadas;
     - último cambio;
