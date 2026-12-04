@@ -68,6 +68,45 @@ function syncPointsSafely() {
   }
 }
 
+// Quita de Points un punto que se quedó sin registros, solo si nadie completó su fila a mano
+// (Emplacement, X, Y y Note vacías). Devuelve true si se borró.
+function removeOrphanPoint(code) {
+  const target = String(code || "").trim();
+  if (!target) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const recordsSheet = ss.getSheetByName(SHEET_NAME_RECORDS);
+  if (recordsSheet && recordsSheet.getLastRow() > 1) {
+    const headers = recordsSheet.getRange(1, 1, 1, recordsSheet.getLastColumn()).getValues()[0];
+    const pointCol = pointColumnIndexes(headers).point;
+    if (pointCol > -1) {
+      const codes = recordsSheet.getRange(2, pointCol + 1, recordsSheet.getLastRow() - 1, 1).getValues();
+      if (codes.some(r => String(r[0]).trim() === target)) return false;
+    }
+  }
+  const pointsSheet = getSheetByNameCaseInsensitive(ss, SHEET_NAME_POINTS);
+  if (!pointsSheet || pointsSheet.getLastRow() < 2) return false;
+  const data = pointsSheet.getRange(1, 1, pointsSheet.getLastRow(), pointsSheet.getLastColumn()).getValues();
+  const headers = data[0].map(h => String(h).trim());
+  const codeCol = headers.indexOf("Point");
+  if (codeCol === -1) return false;
+  const manual = ["Emplacement", "X", "Y", "Note"].map(name => headers.indexOf(name)).filter(i => i > -1);
+  for (let r = data.length - 1; r >= 1; r--) {
+    if (String(data[r][codeCol]).trim() !== target) continue;
+    if (manual.some(i => String(data[r][i]).trim() !== "")) return false;
+    pointsSheet.deleteRow(r + 1);
+    return true;
+  }
+  return false;
+}
+
+function removeOrphanPointSafely(code) {
+  try {
+    removeOrphanPoint(code);
+  } catch (error) {
+    Logger.log("Points : " + error);
+  }
+}
+
 function timeOfCell(value) {
   if (value instanceof Date) return value.getTime();
   const parsed = Date.parse(String(value));
@@ -419,7 +458,11 @@ function doPost(e) {
           const uuidValues = sheet.getRange(2, uuidIdx + 1, lastRow - 1, 1).getValues();
           for (let i = 0; i < uuidValues.length; i++) {
             if (uuidValues[i][0] === targetUuid) {
+              const pointCol = pointColumnIndexes(headers).point;
+              const deletedPoint = pointCol > -1 ? sheet.getRange(i + 2, pointCol + 1).getValues()[0][0] : "";
               sheet.deleteRow(i + 2); // +2 porque el arreglo empieza en 0 y la primera fila es cabecera
+              // Si era el único registro de su punto, el punto también sale de Points
+              removeOrphanPointSafely(deletedPoint);
               return createJsonResponse({ status: 'success', message: 'Record deleted successfully' });
             }
           }
@@ -447,6 +490,8 @@ function doPost(e) {
           for (let i = 0; i < uuidValues.length; i++) {
             if (uuidValues[i][0] === targetUuid) {
               const rowIndex = i + 2;
+              const pointCol = pointColumnIndexes(headers).point;
+              const previousPoint = pointCol > -1 ? String(sheet.getRange(rowIndex, pointCol + 1).getValues()[0][0]).trim() : "";
 
               // Solo se escriben las columnas de la app: Prix, fórmulas y otras columnas no se tocan
               for (let c = 0; c < headers.length; c++) {
@@ -461,6 +506,8 @@ function doPost(e) {
               }
 
               syncPointsSafely();
+              // Si el registro pasó a otro punto, el anterior puede haberse quedado sin registros
+              if (previousPoint && previousPoint !== String(record.point || "").trim() && record.point !== undefined) removeOrphanPointSafely(previousPoint);
               return createJsonResponse({ status: 'success', message: 'Record updated successfully' });
             }
           }
