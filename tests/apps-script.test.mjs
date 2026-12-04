@@ -91,6 +91,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
     const context = vm.createContext({
         SpreadsheetApp: {
             CopyPasteType: { PASTE_FORMULA: 'PASTE_FORMULA' },
+            flush() {},
             getActiveSpreadsheet: () => ({
                 getSpreadsheetTimeZone: () => timeZone,
                 getSheetByName: (name) => sheets[name] || null,
@@ -491,9 +492,9 @@ test('agregar guarda la zona, el número como texto y el código del punto', () 
     s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u1', quantite: 2, etage: '10', zone: 'Z24', num_point: '05', point: '10-Z24-05' }] });
     const added = s.sheets.Registros.rows[1];
     assert.equal(added[pcol('Zone')], 'Z24');
-    // Con formato de texto la hoja guarda "05" y no lo convierte en 5
     assert.equal(added[pcol('N° point')], '05');
-    assert.equal(s.sheets.Registros.formats[`2,${pcol('N° point') + 1}`], '@');
+    // No se cambia el formato: en una columna con tipo de tabla esa operación falla
+    assert.deepEqual(s.sheets.Registros.formats, {});
     assert.equal(added[pcol('Point')], '10-Z24-05');
 });
 
@@ -512,7 +513,7 @@ test('editar cambia la ubicación, pero una app que no la envía no la borra', (
     assert.equal(s.sheets.Registros.rows[1][pcol('Point')], '3-Z24-05');
     s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1, zone: 'Z10', num_point: '07', point: '3-Z10-07' } });
     assert.deepEqual(s.sheets.Registros.rows[1].slice(pcol('Zone')), ['Z10', '07', '3-Z10-07']);
-    assert.equal(s.sheets.Registros.formats[`2,${pcol('N° point') + 1}`], '@');
+    assert.deepEqual(s.sheets.Registros.formats, {});
 });
 
 const POINTS_SHEET_HEADERS = ['Point', 'Étage', 'Zone', 'N° point', 'Emplacement', 'Catégorie', 'Id', 'Description', 'Quantité', 'Actif', 'X', 'Y', 'Note'];
@@ -532,7 +533,7 @@ test('un punto nuevo en Registros se agrega a Points, en la primera fila libre d
     const rows = s.sheets.Points.rows;
     assert.equal(rows.length, 2);
     assert.deepEqual(rows[1], ['10-Z25-10', '10', 'Z25', '10', '', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', '', '', '']);
-    assert.equal(s.sheets.Points.formats['2,4'], '@');
+    assert.deepEqual(s.sheets.Points.formats, {});
 });
 
 test('un punto que ya está en Points no se repite ni se modifica', () => {

@@ -29,13 +29,12 @@ function pointFieldOfHeader(header) {
   return column ? column.field : null;
 }
 
-// Valor de una celda de ubicación, siempre como texto
+// Valor de una celda de ubicación, siempre como texto. Las columnas Zone, N° point y Point de las
+// tablas son de tipo texto, así "05" se conserva; si una hoja lo convierte en 5, la app lo lee como "05".
+// (No se cambia el formato desde aquí: en una columna con tipo de tabla esa operación falla.)
 function pointCellValue(field, value) {
   return value === undefined || value === null ? "" : String(value).trim();
 }
-
-// "05" se guardaría como 5: la columna N° point se escribe con formato de texto
-const TEXT_FORMAT = "@";
 
 // Agrega al final de Registros las columnas de ubicación que falten
 function ensurePointColumns() {
@@ -194,8 +193,6 @@ function syncPointsFromRecords() {
   if (newRows.length === 0) return 0;
 
   const firstRow = lastUsedRow + 1;
-  const numCol = pointsHeaders.findIndex(h => pointFieldOfHeader(h) === "num_point");
-  if (numCol > -1) pointsSheet.getRange(firstRow, numCol + 1, newRows.length, 1).setNumberFormat(TEXT_FORMAT);
   pointsSheet.getRange(firstRow, 1, newRows.length, pointsHeaders.length).setValues(newRows);
   return newRows.length;
 }
@@ -426,7 +423,6 @@ function doPost(e) {
 
       if (rowsToAppend.length > 0) {
         const firstNewRow = sheet.getLastRow() + 1;
-        if (pointIdx.num_point > -1) sheet.getRange(firstNewRow, pointIdx.num_point + 1, rowsToAppend.length, 1).setNumberFormat(TEXT_FORMAT);
         sheet.getRange(firstNewRow, 1, rowsToAppend.length, headers.length).setValues(rowsToAppend);
         if (prixFormulaRow) {
           copyPrixFormula(sheet, prixFormulaRow, prixIdx + 1, firstNewRow, rowsToAppend.length);
@@ -434,6 +430,8 @@ function doPost(e) {
       }
 
       // Un punto que aparece por primera vez en Registros se agrega a la hoja Points
+      // Las escrituras se aplican ya: si una falla, la app recibe el error en vez de un falso "ok"
+      SpreadsheetApp.flush();
       if (rowsToAppend.length > 0) syncPointsSafely();
       return createJsonResponse({ status: 'success', message: 'Records added successfully' });
     }
@@ -496,7 +494,6 @@ function doPost(e) {
               // Solo se escriben las columnas de la app: Prix, fórmulas y otras columnas no se tocan
               for (let c = 0; c < headers.length; c++) {
                 const value = getEditedCellValue(headers[c], record);
-                if (value !== undefined && pointFieldOfHeader(headers[c]) === "num_point") sheet.getRange(rowIndex, c + 1).setNumberFormat(TEXT_FORMAT);
                 if (value !== undefined) sheet.getRange(rowIndex, c + 1).setValue(value);
                 if (PRIX_HEADER.test(String(headers[c]).trim()) && record.prix !== undefined && record.prix !== ""
                     && canWritePrix(sheet, rowIndex, c + 1)) {
@@ -505,6 +502,8 @@ function doPost(e) {
                 }
               }
 
+              // Las escrituras se aplican ya: si una falla, la app recibe el error en vez de un falso "ok"
+              SpreadsheetApp.flush();
               syncPointsSafely();
               // Si el registro pasó a otro punto, el anterior puede haberse quedado sin registros
               if (previousPoint && previousPoint !== String(record.point || "").trim() && record.point !== undefined) removeOrphanPointSafely(previousPoint);
