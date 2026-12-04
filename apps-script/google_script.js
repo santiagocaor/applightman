@@ -54,6 +54,112 @@ function ensurePointColumns() {
 
 // Motivos del cambio de luces (hoja "Motifs": columnas "Motif" y "Produit retiré" Oui/Non)
 const SHEET_NAME_MOTIFS = "Motifs";
+
+// Base de datos de los puntos del plano: una fila por punto, unida a Registros por la columna Point
+const SHEET_NAME_POINTS = "Points";
+const POINTS_HEADERS = ["Point", "Étage", "Zone", "N° point", "Emplacement", "Catégorie", "Id", "Description", "Quantité", "Actif", "X", "Y", "Note"];
+
+// El registro ya quedó guardado: un problema con la hoja Points no debe hacerlo parecer fallido
+function syncPointsSafely() {
+  try {
+    syncPointsFromRecords();
+  } catch (error) {
+    Logger.log("Points : " + error);
+  }
+}
+
+function timeOfCell(value) {
+  if (value instanceof Date) return value.getTime();
+  const parsed = Date.parse(String(value));
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+// Agrega a Points cada código Point de Registros que aún no está. Nunca modifica las filas que ya
+// existen (pueden estar corregidas a mano). Artículo y cantidad: los del reemplazo más reciente;
+// si desde el último cambio de referencia hay cantidades o artículos distintos, se deja una nota.
+// Devuelve cuántos puntos se agregaron.
+function syncPointsFromRecords() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const recordsSheet = ss.getSheetByName(SHEET_NAME_RECORDS);
+  if (!recordsSheet || recordsSheet.getLastRow() < 2) return 0;
+  const data = recordsSheet.getRange(1, 1, recordsSheet.getLastRow(), recordsSheet.getLastColumn()).getValues();
+  const headers = data[0].map(h => String(h).trim());
+  const pointIdx = pointColumnIndexes(headers);
+  if (pointIdx.point === -1) return 0;
+  const col = (name) => headers.indexOf(name);
+  const idx = {
+    date: col("Date") > -1 ? col("Date") : col("Fecha"), etage: col("Étage"), categorie: col("Catégorie"),
+    id: col("Id"), description: col("Description"), quantite: col("Quantité"), retire: col("Produit retiré")
+  };
+  const cell = (row, i) => (i > -1 && row[i] !== undefined && row[i] !== null ? String(row[i]).trim() : "");
+
+  // Reemplazos de cada punto, en orden cronológico (a igual fecha, en el orden de la hoja)
+  const byPoint = {};
+  for (let r = 1; r < data.length; r++) {
+    const code = cell(data[r], pointIdx.point);
+    if (!code) continue;
+    (byPoint[code] = byPoint[code] || []).push({ row: data[r], order: r, time: idx.date > -1 ? timeOfCell(data[r][idx.date]) : 0 });
+  }
+  const codes = Object.keys(byPoint);
+  if (codes.length === 0) return 0;
+
+  const pointsSheet = getOrCreateSheetWithHeaders(SHEET_NAME_POINTS, POINTS_HEADERS);
+  const lastCol = Math.max(pointsSheet.getLastColumn(), 1);
+  const pointsHeaders = pointsSheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  const codeCol = pointsHeaders.indexOf("Point");
+  if (codeCol === -1) return 0;
+  const existing = new Set();
+  // La última fila con un código: una tabla puede tener filas vacías al final
+  let lastUsedRow = 1;
+  if (pointsSheet.getLastRow() > 1) {
+    pointsSheet.getRange(2, codeCol + 1, pointsSheet.getLastRow() - 1, 1).getValues().forEach((r, i) => {
+      const code = String(r[0]).trim();
+      if (code) {
+        existing.add(code);
+        lastUsedRow = i + 2;
+      }
+    });
+  }
+
+  const newRows = [];
+  codes.filter(code => !existing.has(code)).forEach(code => {
+    const items = byPoint[code].sort((a, b) => (a.time - b.time) || (a.order - b.order));
+    // Desde el último cambio de referencia (con producto retirado), el producto instalado es el nuevo
+    let from = 0;
+    items.forEach((item, i) => { if (cell(item.row, idx.retire)) from = i; });
+    const current = items.slice(from);
+    const latest = current[current.length - 1].row;
+    const quantities = [...new Set(current.map(item => cell(item.row, idx.quantite)).filter(Boolean))];
+    const articles = [...new Set(current.map(item => cell(item.row, idx.id) || cell(item.row, idx.description)).filter(Boolean))];
+    const notes = [];
+    if (quantities.length > 1) notes.push("Quantités différentes : " + quantities.join(", ") + " — à vérifier");
+    if (articles.length > 1) notes.push("Articles différents : " + articles.join(", ") + " — à vérifier");
+    const values = {
+      "Point": code,
+      "Étage": cell(latest, idx.etage),
+      "Zone": cell(latest, pointIdx.zone),
+      "N° point": cell(latest, pointIdx.num_point),
+      "Catégorie": cell(latest, idx.categorie),
+      "Id": cell(latest, idx.id),
+      "Description": cell(latest, idx.description),
+      "Quantité": idx.quantite > -1 && latest[idx.quantite] !== "" ? Number(latest[idx.quantite]) : "",
+      "Actif": "Oui",
+      "Note": notes.join(" · ")
+    };
+    newRows.push(pointsHeaders.map(header => {
+      const field = pointFieldOfHeader(header);
+      if (field === "num_point") return values["N° point"];
+      return values[header] !== undefined ? values[header] : "";
+    }));
+  });
+  if (newRows.length === 0) return 0;
+
+  const firstRow = lastUsedRow + 1;
+  const numCol = pointsHeaders.findIndex(h => pointFieldOfHeader(h) === "num_point");
+  if (numCol > -1) pointsSheet.getRange(firstRow, numCol + 1, newRows.length, 1).setNumberFormat(TEXT_FORMAT);
+  pointsSheet.getRange(firstRow, 1, newRows.length, pointsHeaders.length).setValues(newRows);
+  return newRows.length;
+}
 const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
 
 // Tiempo máximo de espera para escribir cuando otro envío está en curso
@@ -288,6 +394,8 @@ function doPost(e) {
         }
       }
 
+      // Un punto que aparece por primera vez en Registros se agrega a la hoja Points
+      if (rowsToAppend.length > 0) syncPointsSafely();
       return createJsonResponse({ status: 'success', message: 'Records added successfully' });
     }
 
@@ -352,6 +460,7 @@ function doPost(e) {
                 }
               }
 
+              syncPointsSafely();
               return createJsonResponse({ status: 'success', message: 'Record updated successfully' });
             }
           }

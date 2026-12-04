@@ -514,3 +514,76 @@ test('editar cambia la ubicación, pero una app que no la envía no la borra', (
     assert.deepEqual(s.sheets.Registros.rows[1].slice(pcol('Zone')), ['Z10', '07', '3-Z10-07']);
     assert.equal(s.sheets.Registros.formats[`2,${pcol('N° point') + 1}`], '@');
 });
+
+const POINTS_SHEET_HEADERS = ['Point', 'Étage', 'Zone', 'N° point', 'Emplacement', 'Catégorie', 'Id', 'Description', 'Quantité', 'Actif', 'X', 'Y', 'Note'];
+const RET_HEADERS = [...HEADERS, 'Motif', 'Produit retiré', 'Zone', 'N° point', 'Point'];
+const pointRecord = (over = {}) => ({ uuid: `u${Math.random()}`, fecha: '2026-12-03', etage: '10', categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, zone: 'Z25', num_point: '10', point: '10-Z25-10', ...over });
+
+function setupPoints(pointsRows = [POINTS_SHEET_HEADERS, Array(13).fill('')]) {
+    const s = setup();
+    s.sheets.Registros.rows = [RET_HEADERS];
+    s.sheets.Points = new FakeSheet('Points', pointsRows);
+    return s;
+}
+
+test('un punto nuevo en Registros se agrega a Points, en la primera fila libre de la tabla', () => {
+    const s = setupPoints();
+    s.post({ action: 'addRecordsBatch', records: [pointRecord()] });
+    const rows = s.sheets.Points.rows;
+    assert.equal(rows.length, 2);
+    assert.deepEqual(rows[1], ['10-Z25-10', '10', 'Z25', '10', '', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', '', '', '']);
+    assert.equal(s.sheets.Points.formats['2,4'], '@');
+});
+
+test('un punto que ya está en Points no se repite ni se modifica', () => {
+    const corrected = ['10-Z25-10', '10', 'Z25', '10', 'Pasillo norte', 'Flux Compact', 'FC-24', 'F32T8', 4, 'Oui', '', '', 'corregido'];
+    const s = setupPoints([POINTS_SHEET_HEADERS, corrected]);
+    s.post({ action: 'addRecordsBatch', records: [pointRecord(), pointRecord({ quantite: 1 })] });
+    assert.deepEqual(s.sheets.Points.rows, [POINTS_SHEET_HEADERS, corrected]);
+});
+
+test('los registros sin punto no agregan nada y varios puntos nuevos se agregan una vez cada uno', () => {
+    const s = setupPoints();
+    s.post({ action: 'addRecordsBatch', records: [
+        pointRecord({ zone: '', num_point: '', point: '' }),
+        pointRecord({ uuid: 'a' }), pointRecord({ uuid: 'b' }),
+        pointRecord({ uuid: 'c', num_point: '11', point: '10-Z25-11', id_item: 'PL-26', description: 'PL26', quantite: 2 })
+    ] });
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => [r[0], r[6], r[8]]), [['10-Z25-10', 'FC-24', 3], ['10-Z25-11', 'PL-26', 2]]);
+});
+
+test('Points toma el reemplazo más reciente y avisa si las cantidades difieren', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.sheets.Registros.rows = [RET_HEADERS,
+        ['2026-12-01', 'Tournée', '1', '', '', 'L', '10', 'Flux Compact', 'F32T8', 2, 'FC-24', '', '', 'r1', 'Grillée', '', 'Z25', '10', '10-Z25-10']
+    ];
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ fecha: '2026-12-03', quantite: 3 })] });
+    const added = s.sheets.Points.rows[1];
+    assert.equal(added[8], 3);
+    assert.match(added[12], /Quantités différentes : 2, 3 — à vérifier/);
+});
+
+test('tras un cambio de referencia, Points usa el producto nuevo sin aviso', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.sheets.Registros.rows = [RET_HEADERS,
+        ['2026-11-01', 'Tournée', '1', '', '', 'L', '10', 'LED', 'LED 15W', 2, 'LD-15', '', '', 'r1', 'Grillée', '', 'Z25', '10', '10-Z25-10']
+    ];
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ categorie: 'LED', id_item: 'LD-12', description: 'LED 12W', quantite: 2, motif: 'Changement de référence', produit_retire: 'LED 15W' })] });
+    const added = s.sheets.Points.rows[1];
+    assert.deepEqual([added[6], added[8], added[12]], ['LD-12', 2, '']);
+});
+
+test('al editar un registro y ponerle un punto, el punto se agrega a Points', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.sheets.Registros.rows = [RET_HEADERS, [...row('u1', 3), '', '', '', '', '']];
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 2, etage: '7', zone: 'Z3', num_point: '01', point: '7-Z3-01' } });
+    assert.equal(s.sheets.Points.rows[1][0], '7-Z3-01');
+});
+
+test('sin hoja Points se crea con sus encabezados', () => {
+    const s = setup();
+    s.sheets.Registros.rows = [RET_HEADERS];
+    s.post({ action: 'addRecordsBatch', records: [pointRecord()] });
+    assert.deepEqual(s.sheets.Points.rows[0], POINTS_SHEET_HEADERS);
+    assert.equal(s.sheets.Points.rows[1][0], '10-Z25-10');
+});
