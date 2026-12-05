@@ -1,6 +1,7 @@
 // js/points.js — Pestaña Points: crear y corregir los puntos del plano sin abrir la hoja
 import * as store from './store.js';
 import * as ui from './ui.js';
+import * as plan from './plan.js';
 import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -204,7 +205,13 @@ async function onSubmit(event) {
         y: previous ? previous.y : ''
     };
     store.savePoint(point);
-    ui.showToast(editingCode ? `Point ${code} modifié.` : `Point ${code} enregistré.`, 'success');
+    // Un punto nuevo, o uno que aún no está en el plano, se puede colocar enseguida
+    const placed = Boolean(previous) && previous.x !== '' && previous.y !== '';
+    ui.showToast(editingCode ? `Point ${code} modifié.` : `Point ${code} enregistré.`, 'success', placed ? {} : {
+        actionLabel: 'Placer sur le plan',
+        onAction: () => plan.placePointOnPlan(code),
+        duration: 8000
+    });
     if (navigator.vibrate) navigator.vibrate([120]);
     openCode = code;
     resetForm(!editingCode);
@@ -259,16 +266,21 @@ function pointItemHtml(point, records) {
                     ${fact('pin_drop', point.emplacement)}
                     ${fact('local_offer', article)}
                     ${fact('history', summary)}
-                    ${isPointPlaced(point) ? fact('map', 'Placé sur le plan') : ''}
+                    ${isPointPlaced(point) ? fact('map', 'Placé sur le plan') : fact('wrong_location', 'Pas encore sur le plan')}
                 </ul>
             </summary>
             <div class="point-detail">
                 ${point.note ? `<p class="hr-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span><span>${escapeHtml(point.note)}</span></p>` : ''}
                 <h3 class="point-detail-title">Historique des remplacements</h3>
                 ${historyHtml(history)}
-                <button type="button" class="btn-secondary point-edit-btn" data-code="${escapeHtml(point.point)}">
-                    <span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier ce point
-                </button>
+                <div class="plan-actions">
+                    <button type="button" class="btn-secondary point-edit-btn" data-code="${escapeHtml(point.point)}">
+                        <span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier ce point
+                    </button>
+                    <button type="button" class="btn-secondary point-place-btn" data-code="${escapeHtml(point.point)}">
+                        <span aria-hidden="true" class="material-symbols-rounded">${isPointPlaced(point) ? 'open_with' : 'add_location'}</span> ${isPointPlaced(point) ? 'Déplacer sur le plan' : 'Placer sur le plan'}
+                    </button>
+                </div>
             </div>
         </details>`;
 }
@@ -347,6 +359,8 @@ export function initPoints() {
     els.list?.addEventListener('click', (event) => {
         const button = event.target.closest('.point-edit-btn');
         if (button) editPoint(button.dataset.code);
+        const place = event.target.closest('.point-place-btn');
+        if (place) plan.placePointOnPlan(place.dataset.code);
     });
     els.list?.addEventListener('toggle', (event) => {
         const item = event.target.closest?.('.point-item');

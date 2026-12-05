@@ -34,7 +34,8 @@ const els = {
     canvas: $('plan-canvas'),
     image: $('plan-image'),
     markers: $('plan-markers'),
-    panel: $('plan-panel')
+    panel: $('plan-panel'),
+    unplaced: $('plan-unplaced')
 };
 
 let plans = readPlans();
@@ -238,6 +239,19 @@ function updateIdleStatus() {
     setStatus(`${parts.join(' · ')}. Touchez un point pour voir sa fiche.`);
 }
 
+// Puntos del piso que aún no están en el plano: un toque y se colocan
+function renderUnplaced() {
+    if (!els.unplaced) return;
+    const waiting = currentPlan ? planPoints().filter(point => !isPointPlaced(point) && isPointActive(point)).sort((a, b) => a.point.localeCompare(b.point, 'fr', { numeric: true })) : [];
+    els.unplaced.classList.toggle('hidden-field', waiting.length === 0);
+    if (waiting.length === 0) {
+        els.unplaced.innerHTML = '';
+        return;
+    }
+    const target = mode && mode.type === 'move' ? mode.code : '';
+    els.unplaced.innerHTML = `<span class="plan-unplaced-title">À placer (${waiting.length}) :</span>${waiting.map(point => `<button type="button" class="plan-chip${point.point === target ? ' active' : ''}" data-place="${escapeHtml(point.point)}" title="${escapeHtml(point.emplacement || point.point)}">${escapeHtml(point.point)}</button>`).join('')}`;
+}
+
 export function renderPlanMarkers() {
     if (!els.markers || !currentPlan) return;
     const markers = planPoints().filter(isPointPlaced).map(point => {
@@ -250,6 +264,7 @@ export function renderPlanMarkers() {
         markers.push(`<span class="plan-marker new" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" aria-hidden="true">+</span>`);
     }
     els.markers.innerHTML = markers.join('');
+    renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
         showDetail(selectedCode, false);
     }
@@ -496,7 +511,10 @@ function startMode(nextMode) {
         selectedCode = '';
         setStatus('Touchez le plan à l\'endroit du point. Utilisez le zoom pour plus de précision.');
     } else {
-        setStatus(`Touchez le nouvel emplacement de ${mode.code} sur le plan.`);
+        const point = store.findPoint(mode.code);
+        setStatus(point && isPointPlaced(point)
+            ? `Touchez le nouvel emplacement de ${mode.code} sur le plan.`
+            : `Touchez l'emplacement de ${mode.code} sur le plan${point && point.emplacement ? ` (${point.emplacement})` : ''}.`);
     }
     renderPlanMarkers();
 }
@@ -514,8 +532,9 @@ function onCanvasClick(event) {
     if (mode.type === 'move') {
         const point = store.findPoint(mode.code);
         if (point) {
+            const wasPlaced = isPointPlaced(point);
             store.savePoint({ ...point, ...position });
-            ui.showToast(`Point ${point.point} déplacé.`, 'success');
+            ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
             finishPlacement(point.point);
         }
         return;
@@ -551,6 +570,30 @@ async function onPanelClick(event) {
         points.renderPointsList();
         renderPlanMarkers();
     }
+}
+
+// Desde la lista de puntos o tras crear uno: abre el plano de su piso, listo para tocar su lugar
+export async function placePointOnPlan(code) {
+    const point = store.findPoint(code);
+    if (!point) return;
+    if (!plansFetched) await loadPlanList();
+    const plan = planForEtage(plans, point.etage);
+    if (!plan) {
+        ui.showToast(`Aucun plan pour l'étage ${point.etage} : ajoutez-le dans le dossier Lightman › Plans de Google Drive.`, 'warning');
+        return;
+    }
+    if (els.etage) els.etage.value = plan.etage;
+    if (!currentPlan || currentPlan.id !== plan.id || els.stage?.classList.contains('hidden-field')) await showPlan(plan.etage);
+    if (currentPlan !== plan && currentPlan?.id !== plan.id) return;
+    selectedCode = '';
+    hidePanel();
+    startMode({ type: 'move', code: point.point });
+    els.card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ¿Hay plano para el piso de este punto? (según la última lista recibida)
+export function hasPlanFor(etage) {
+    return Boolean(planForEtage(plans, etage));
 }
 
 // ---------- Zoom ----------
@@ -642,5 +685,12 @@ export function initPlan() {
     });
     els.canvas?.addEventListener('click', onCanvasClick);
     els.panel?.addEventListener('click', onPanelClick);
+    els.unplaced?.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-place]');
+        if (!chip) return;
+        hidePanel();
+        selectedCode = '';
+        startMode({ type: 'move', code: chip.dataset.place });
+    });
     setZoom(1);
 }
