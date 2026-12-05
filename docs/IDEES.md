@@ -113,7 +113,7 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 - **Ficha de un punto** (al buscar `15-Z32-24` o tocarlo en el plano): sus características salen de Points y su historial, de Registros filtrado por ese código.
 - **El código es idéntico en las dos tablas:** lo arma la app (`15-Z32-24`), sin variantes como `15-z32-24` o `15-Z32-024`.
 - **Un código nunca se renombra ni se reutiliza:** si cambiara, el historial quedaría huérfano. Si una lámpara se quita, se marca `Actif = Non` en vez de borrar la fila.
-- **Un cambio de referencia actualiza Points:** en Changement de référence o Conversion LED, Registros guarda el antes (Produit retiré) y el después, y Points pasa al producto nuevo. La app propondrá esa actualización al guardar.
+- **Un cambio de referencia actualiza Points:** en Changement de référence o Conversion LED, Registros guarda el antes (Produit retiré) y el después, y Points pasa al producto nuevo. **Ya hecho:** al guardar un registro con un motivo que pide el producto retirado, en un punto que Points tiene con otro artículo, la app pregunta si actualiza el punto (artículo, categoría y cantidad del registro).
 - **Zone y N° point también quedan en Registros,** aunque salgan del código, para filtrar en la hoja sin fórmulas.
 
 **Llenado automático desde Registros (ya hecho):** al guardar o editar un registro, Apps Script agrega a Points cada código Point que aún no está.

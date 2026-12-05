@@ -936,3 +936,22 @@ export function filterPoints(points, { etage = 'all', zone = 'all', search = '' 
 export function sortPoints(points) {
     return [...points].sort((a, b) => naturalCompare(a.point, b.point));
 }
+
+// Cambio de referencia (Conversion LED, Changement de référence…) en un punto de Points:
+// el punto con el artículo y la cantidad nuevos, o null si Points ya tiene ese artículo
+export function pointAfterReferenceChange(point, record) {
+    if (!point || !record) return null;
+    const newId = String(record.id_item ?? '').trim();
+    const newDesc = String(record.description ?? '').trim();
+    if (!newId && !newDesc) return null;
+    const sameArticle = newId ? String(point.id_item ?? '').trim() === newId : String(point.description ?? '').trim() === newDesc;
+    if (sameArticle) return null;
+    const quantity = Number(record.quantite);
+    return {
+        ...point,
+        categorie: String(record.categorie ?? '').trim() || point.categorie,
+        id_item: newId,
+        description: newDesc,
+        quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : point.quantite
+    };
+}

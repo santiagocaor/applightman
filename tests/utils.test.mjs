@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     escapeHtml,
+    pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
     pointHistory,
@@ -886,4 +887,13 @@ test('filterPoints filtra por piso, zona y texto; sortPoints usa orden natural',
     assert.deepEqual(filterPoints(points, { zone: 'Z2' }).map(p => p.point), ['10-Z2-05', '9-Z2-01']);
     assert.deepEqual(filterPoints(points, { search: 'f32' }).map(p => p.point), ['10-Z2-05']);
     assert.deepEqual(sortPoints(points).map(p => p.point), ['9-Z2-01', '10-Z2-05', '10-Z10-01']);
+});
+
+test('pointAfterReferenceChange pasa el punto al artículo nuevo, o null si ya lo tiene', () => {
+    const point = { point: '7-Z1-01', emplacement: 'Hall', categorie: 'Halogène', id_item: 'HL-16', description: 'MR16', quantite: 3, actif: 'Oui' };
+    const updated = pointAfterReferenceChange(point, { categorie: 'LED', id_item: 'LD-15', description: 'LED A19', quantite: 2 });
+    assert.deepEqual(updated, { ...point, categorie: 'LED', id_item: 'LD-15', description: 'LED A19', quantite: 2 });
+    assert.equal(pointAfterReferenceChange(point, { id_item: 'HL-16', description: 'MR16', quantite: 1 }), null);
+    assert.equal(pointAfterReferenceChange(null, { id_item: 'LD-15' }), null);
+    assert.equal(pointAfterReferenceChange(point, { quantite: 2 }), null);
 });

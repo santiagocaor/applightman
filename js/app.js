@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as charts from './charts.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode } from './utils.js';
+import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode, pointAfterReferenceChange } from './utils.js';
 
 const ThemeManager = {
     init() {
@@ -353,6 +353,19 @@ function setupEventListeners() {
                 if (!isConfirmed) return;
             }
 
+            // Cambio de referencia en un punto conocido: Points puede pasar al artículo nuevo
+            let pointUpdate = null;
+            if (record.point && ui.motifNeedsRetire(record.motif)) {
+                const current = store.findPoint(record.point);
+                const updated = pointAfterReferenceChange(current, record);
+                if (updated) {
+                    const before = `${current.description || current.id_item || '—'}${current.quantite !== '' ? ` (qté ${current.quantite})` : ''}`;
+                    const after = `${updated.description || updated.id_item} (qté ${updated.quantite})`;
+                    const accept = await ui.showConfirm(`Changement de référence au point ${record.point}. Mettre à jour le point : ${before} → ${after} ?`);
+                    if (accept) pointUpdate = updated;
+                }
+            }
+
             isSubmitting = true;
             const submitBtn = ui.elements.form.querySelector('button[type="submit"]');
             if (submitBtn) submitBtn.disabled = true;
@@ -360,6 +373,8 @@ function setupEventListeners() {
             try {
                 if (store.editingRecordUuid) {
                     await api.editRecord(store.editingRecordUuid, record);
+                    // Modificación rechazada (sin conexión o error): el punto tampoco cambia
+                    if (store.editingRecordUuid) pointUpdate = null;
                 } else if (store.apiUrl) {
                     await api.saveRecordToCloud(record);
                 } else {
@@ -368,6 +383,11 @@ function setupEventListeners() {
                     ui.showSavedToast("Enregistré localement (Mode test). Configurez Google Sheets pour enregistrer dans le cloud.", "info", record.uuid);
                     store.addToHistory(record);
                     ui.resetFormAndRefresh(ui.shouldKeepVisit());
+                    api.refreshViews();
+                }
+                // Sin aviso aparte: no debe tapar el aviso de guardado (con su botón para deshacer)
+                if (pointUpdate) {
+                    store.savePoint(pointUpdate);
                     api.refreshViews();
                 }
             } catch (err) {
