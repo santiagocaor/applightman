@@ -2347,6 +2347,38 @@ input.input-warning {
     margin-bottom: 0.5rem;
 }
 
+.plan-selects {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0 0.75rem;
+}
+
+.plan-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.9rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.plan-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.plan-legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.plan-legend-count {
+    font-variant-numeric: tabular-nums;
+}
+
 /* El plano y, encima, en la esquina inferior derecha, los controles de zoom */
 .plan-stage {
     position: relative;
@@ -2505,7 +2537,19 @@ input.input-warning {
 .plan-actions .btn-primary {
     width: auto;
     flex: 1 1 auto;
+    min-height: 36px;
     margin: 0;
+    padding: 0.35rem 0.85rem;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+}
+
+.plan-actions .material-symbols-rounded {
+    font-size: 18px;
+}
+
+.plan-marker.heat-1 {
+    color: #1f2937;
 }
 
 /* Pantalla ancha: la ficha del punto a la derecha del plano */
