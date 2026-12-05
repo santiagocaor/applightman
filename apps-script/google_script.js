@@ -79,6 +79,38 @@ function isAppPoint(code) {
   return PropertiesService.getScriptProperties().getProperty(APP_POINT_PREFIX + code) === "1";
 }
 
+// ¿Algún registro de Registros apunta a este código?
+function pointHasRecords(code) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME_RECORDS);
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const col = pointColumnIndexes(headers).point;
+  if (col === -1) return false;
+  return sheet.getRange(2, col + 1, sheet.getLastRow() - 1, 1).getValues()
+    .some(row => String(row[0]).trim().toUpperCase() === code);
+}
+
+// Borra un punto pedido desde la app. Un punto con reemplazos no se borra (su historial quedaría
+// sin punto): se deja como está y la app lo vuelve a mostrar. Devuelve true si se borró.
+function deletePointRow(sheet, code) {
+  if (pointHasRecords(code)) {
+    Logger.log("Points : " + code + " a des remplacements, non supprimé");
+    return false;
+  }
+  if (sheet.getLastRow() < 2) return false;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  const codeCol = headers.indexOf("Point");
+  if (codeCol === -1) return false;
+  const codes = sheet.getRange(2, codeCol + 1, sheet.getLastRow() - 1, 1).getValues();
+  for (let i = codes.length - 1; i >= 0; i--) {
+    if (String(codes[i][0]).trim().toUpperCase() !== code) continue;
+    sheet.deleteRow(i + 2);
+    PropertiesService.getScriptProperties().deleteProperty(APP_POINT_PREFIX + code);
+    return true;
+  }
+  return false;
+}
+
 // Quita de Points un punto que se quedó sin registros, solo si nadie completó su fila a mano
 // (Emplacement, X, Y y Note vacías) y no se creó desde la pestaña Points. Devuelve true si se borró.
 function removeOrphanPoint(code) {
@@ -254,12 +286,18 @@ const POINT_APP_FIELDS = {
   x: "X", y: "Y"
 };
 
-// Aplica los puntos enviados desde la pestaña Points de la app: { op: 'save', point: {...} }.
+// Aplica los puntos enviados desde la pestaña Points de la app: { op: 'save', point: {...} }
+// o { op: 'delete', code } (solo si el punto no tiene reemplazos).
 // Si el código ya existe, se actualizan solo los campos enviados; si no, se agrega una fila nueva
 // después de la última con código (la tabla puede tener filas vacías al final).
 function applyPointOperations(operations) {
   const sheet = getOrCreateSheetWithHeaders(SHEET_NAME_POINTS, POINTS_HEADERS);
   (operations || []).forEach(item => {
+    if (item && item.op === 'delete') {
+      const target = String(item.code || "").trim().toUpperCase();
+      if (target) deletePointRow(sheet, target);
+      return;
+    }
     if (!item || item.op !== 'save' || !item.point) return;
     const point = item.point;
     const code = String(point.point || "").trim().toUpperCase();

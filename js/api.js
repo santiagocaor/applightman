@@ -252,7 +252,7 @@ export async function syncPoints() {
     try {
         const result = await postToApi({
             action: 'syncPoints',
-            operations: batch.map(({ op, point }) => ({ op, point }))
+            operations: batch.map(({ op, code, point }) => (op === 'delete' ? { op, code } : { op, point }))
         });
         store.markPointsSynced(lastSeq);
         if (Array.isArray(result.points)) store.applyServerPoints(result.points);

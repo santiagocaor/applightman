@@ -309,6 +309,7 @@ function showDetail(code, scroll = true) {
                 <button type="button" class="btn-secondary" data-plan-action="edit"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier</button>
                 <button type="button" class="btn-secondary" data-plan-action="move"><span aria-hidden="true" class="material-symbols-rounded">open_with</span> Déplacer</button>
                 <button type="button" class="btn-secondary" data-plan-action="unplace"><span aria-hidden="true" class="material-symbols-rounded">location_off</span> Retirer du plan</button>
+                <button type="button" class="btn-secondary btn-danger" data-plan-action="delete"><span aria-hidden="true" class="material-symbols-rounded">delete</span> Supprimer</button>
                 <button type="button" class="btn-secondary" data-plan-action="close"><span aria-hidden="true" class="material-symbols-rounded">close</span> Fermer</button>
             </div>
         </div>`;
@@ -559,6 +560,12 @@ async function onPanelClick(event) {
         points.editPoint(selectedCode);
     } else if (action === 'move') {
         startMode({ type: 'move', code: selectedCode });
+    } else if (action === 'delete') {
+        if (await points.confirmDeletePoint(selectedCode)) {
+            selectedCode = '';
+            hidePanel();
+            renderPlanMarkers();
+        }
     } else if (action === 'unplace') {
         const point = store.findPoint(selectedCode);
         if (!point) return;

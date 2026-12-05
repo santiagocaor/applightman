@@ -118,7 +118,8 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => (key in props ? props[key] : (token && typeof token === 'object' ? token[key] ?? null : (key === 'API_TOKEN' ? token : null))),
-                setProperty: (key, value) => { props[key] = String(value); }
+                setProperty: (key, value) => { props[key] = String(value); },
+                deleteProperty: (key) => { delete props[key]; }
             })
         },
         LockService: { getScriptLock: () => lock },
@@ -139,6 +140,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
         sheets,
         lock,
         drive,
+        props,
         post: (body) => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(body) } }).text),
         get: (action = 'getData') => JSON.parse(context.doGet({ parameter: { action } }).text)
     };
@@ -724,4 +726,16 @@ test('planos: lista de la carpeta Lightman › Plans por piso y lectura solo de 
     assert.equal(s.post({ action: 'getPlan', token: 'full', fileId: 'txt' }).status, 'error');
     assert.equal(s.post({ action: 'getPlans', token: 'read' }).status, 'error');
     assert.equal(s.lock.taken, 0);
+});
+
+test('la app borra un punto sin reemplazos, pero nunca uno con reemplazos', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint() }, { op: 'save', point: appPoint({ point: '10-Z25-10', etage: '10', zone: 'Z25', num_point: '10' }) }] });
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' })] });
+    assert.equal(s.props['APP_POINT_21-Z105-37'], '1');
+    const result = s.post({ action: 'syncPoints', operations: [{ op: 'delete', code: '21-z105-37' }, { op: 'delete', code: '10-Z25-10' }] });
+    assert.equal(result.status, 'success');
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-10']);
+    assert.equal(s.props['APP_POINT_21-Z105-37'], undefined);
+    assert.deepEqual(result.points.map(p => p.point), ['10-Z25-10']);
 });

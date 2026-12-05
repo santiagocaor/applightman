@@ -2557,3 +2557,9 @@ input.input-warning {
     color: #ffffff;
     border-style: solid;
 }
+
+/* Acción que borra: en rojo, separada visualmente de las demás */
+.btn-secondary.btn-danger {
+    border-color: rgba(239, 68, 68, 0.45);
+    color: var(--error);
+}
