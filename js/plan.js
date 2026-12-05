@@ -12,8 +12,11 @@ const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
 const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 // Ancho de la imagen hecha a partir de un PDF: nítida con zoom, liviana para el teléfono
-const PDF_RENDER_WIDTH = 2400;
-const ZOOM_LEVELS = [1, 1.5, 2, 3, 4];
+const PDF_RENDER_WIDTH = 4000;
+// Zoom continuo (botones ×1,5 y dos dedos) entre el plano completo y 12 veces
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 12;
+const ZOOM_STEP = 1.5;
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -21,6 +24,9 @@ const els = {
     etage: $('plan-etage'),
     zoomIn: $('plan-zoom-in'),
     zoomOut: $('plan-zoom-out'),
+    zoomFit: $('plan-zoom-fit'),
+    zoomLevel: $('plan-zoom-level'),
+    stage: $('plan-stage'),
     place: $('plan-place-btn'),
     placeText: $('plan-place-text'),
     status: $('plan-status'),
@@ -35,7 +41,9 @@ let plans = readPlans();
 let plansFetched = false;
 let currentPlan = null;
 let imageUrl = '';
-let zoomIndex = 0;
+let zoom = 1;
+let pinch = null;
+let lastPinchEnd = 0;
 // null; { type: 'new' } para colocar un punto; { type: 'move', code } para mover uno
 let mode = null;
 let pendingPosition = null;
@@ -129,7 +137,7 @@ async function renderPdf(bytes) {
     try {
         const page = await pdf.getPage(1);
         const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: Math.min(4, PDF_RENDER_WIDTH / base.width) });
+        const viewport = page.getViewport({ scale: Math.min(8, PDF_RENDER_WIDTH / base.width) });
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(viewport.width);
         canvas.height = Math.round(viewport.height);
@@ -144,7 +152,7 @@ async function renderPdf(bytes) {
 }
 
 function cacheKey(plan) {
-    return `https://lightman.invalid/plans/${encodeURIComponent(plan.id)}?v=${encodeURIComponent(plan.updated || '')}`;
+    return `https://lightman.invalid/plans/${encodeURIComponent(plan.id)}?v=${encodeURIComponent(plan.updated || '')}&w=${PDF_RENDER_WIDTH}`;
 }
 
 async function openCache() {
@@ -188,7 +196,7 @@ async function showPlan(etage) {
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
     if (!plan) {
-        els.viewport?.classList.add('hidden-field');
+        els.stage?.classList.add('hidden-field');
         if (plans.length) setStatus('');
         return;
     }
@@ -201,13 +209,13 @@ async function showPlan(etage) {
         imageUrl = URL.createObjectURL(blob);
         els.image.src = imageUrl;
         await els.image.decode().catch(() => {});
-        els.viewport?.classList.remove('hidden-field');
-        applyZoom();
+        els.stage?.classList.remove('hidden-field');
+        setZoom(1);
         renderPlanMarkers();
         updateIdleStatus();
     } catch (error) {
         console.error('Plan Error:', error);
-        els.viewport?.classList.add('hidden-field');
+        els.stage?.classList.add('hidden-field');
         setStatus(`Plan indisponible : ${error.message}`);
     }
 }
@@ -334,9 +342,27 @@ function showNewPointForm() {
                 </div>
             </div>
             <p id="plan-code-hint" class="point-hint" aria-live="polite"></p>
-            <div class="form-group" id="plan-emplacement-group">
-                <label for="plan-emplacement">Emplacement (recommandé)</label>
-                <input type="text" id="plan-emplacement" placeholder="Ex. : couloir devant le 2107" autocomplete="off">
+            <div id="plan-new-details">
+                <div class="form-group">
+                    <label for="plan-emplacement">Emplacement (recommandé)</label>
+                    <input type="text" id="plan-emplacement" placeholder="Ex. : couloir devant le 2107" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="plan-categorie">Catégorie</label>
+                    <select id="plan-categorie"></select>
+                </div>
+                <div class="form-group">
+                    <label for="plan-description">Article installé</label>
+                    <select id="plan-description"></select>
+                </div>
+                <div class="form-group">
+                    <label for="plan-quantite">Quantité (luminaires du point)</label>
+                    <input type="number" id="plan-quantite" min="1" inputmode="numeric" placeholder="3">
+                </div>
+                <div class="form-group">
+                    <label for="plan-note">Note (optionnel)</label>
+                    <input type="text" id="plan-note" autocomplete="off">
+                </div>
             </div>
             <div class="plan-actions">
                 <button type="submit" class="btn-primary"><span aria-hidden="true" class="material-symbols-rounded">add_location</span> Placer ici</button>
@@ -366,22 +392,54 @@ function showNewPointForm() {
             hint.textContent = `Nouveau point : ${code}`;
             hint.classList.add('is-code');
         }
-        $('plan-emplacement-group')?.classList.toggle('hidden-field', Boolean(existing));
+        // Un punto ya registrado conserva sus datos (se corrigen con Modifier)
+        $('plan-new-details')?.classList.toggle('hidden-field', Boolean(existing));
     };
+    const category = $('plan-categorie');
+    const article = $('plan-description');
+    const fillArticles = () => {
+        const chosen = category.value;
+        const previousId = article.selectedOptions[0]?.dataset.id || '';
+        const items = store.appOptions.opciones.filter(opt => opt.description && (!chosen || opt.categorie === chosen));
+        article.replaceChildren(new Option("Sélectionnez l'article", ''), ...items.map(opt => {
+            const option = new Option(opt.id ? `${opt.description} — ${opt.id}` : opt.description, `${opt.id}\u0000${opt.description}`);
+            Object.assign(option.dataset, { id: opt.id || '', description: opt.description, categorie: opt.categorie || '' });
+            return option;
+        }));
+        const keep = [...article.options].find(opt => previousId && opt.dataset.id === previousId);
+        if (keep) keep.selected = true;
+    };
+    const categories = [...new Set(store.appOptions.opciones.map(opt => opt.categorie).filter(Boolean))];
+    category.replaceChildren(new Option('Sélectionnez la catégorie', ''), ...categories.map(c => new Option(c, c)));
+    category.addEventListener('change', fillArticles);
+    article.addEventListener('change', () => {
+        const chosen = article.selectedOptions[0]?.dataset.categorie;
+        if (chosen && category.value !== chosen) category.value = chosen;
+    });
+    fillArticles();
     zone.addEventListener('input', refresh);
     zone.addEventListener('change', () => { zone.value = normalizeZone(zone.value); refresh(); });
     num.addEventListener('input', refresh);
     num.addEventListener('change', () => { num.value = normalizePointNumber(num.value); refresh(); });
     $('plan-new-form').addEventListener('submit', (event) => {
         event.preventDefault();
-        placeNewPoint(etage, zone.value, num.value, $('plan-emplacement')?.value);
+        const chosen = article.selectedOptions[0];
+        const quantity = Number($('plan-quantite')?.value);
+        placeNewPoint(etage, zone.value, num.value, {
+            emplacement: String($('plan-emplacement')?.value ?? '').trim(),
+            categorie: chosen?.dataset.categorie || category.value,
+            id_item: chosen?.dataset.id || '',
+            description: chosen?.dataset.description || '',
+            quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : '',
+            note: String($('plan-note')?.value ?? '').trim()
+        });
     });
     refresh();
     zone.focus({ preventScroll: true });
     els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function placeNewPoint(etage, zoneValue, numValue, emplacementValue) {
+function placeNewPoint(etage, zoneValue, numValue, details) {
     const zone = normalizeZone(zoneValue);
     const num = normalizePointNumber(numValue);
     const code = pointCode(etage, zone, num);
@@ -392,7 +450,7 @@ function placeNewPoint(etage, zoneValue, numValue, emplacementValue) {
     const existing = store.findPoint(code);
     const point = existing
         ? { ...existing, ...pendingPosition }
-        : { point: code, etage, zone, num_point: num, emplacement: String(emplacementValue ?? '').trim(), categorie: '', id_item: '', description: '', quantite: '', actif: 'Oui', note: '', ...pendingPosition };
+        : { point: code, etage, zone, num_point: num, ...details, actif: 'Oui', ...pendingPosition };
     store.savePoint(point);
     ui.showToast(existing ? `Point ${code} placé sur le plan.` : `Point ${code} créé et placé sur le plan.`, 'success');
     if (navigator.vibrate) navigator.vibrate([120]);
@@ -444,6 +502,8 @@ function startMode(nextMode) {
 }
 
 function onCanvasClick(event) {
+    // Al soltar los dos dedos del zoom el navegador puede enviar un toque: no coloca nada
+    if (Date.now() - lastPinchEnd < 400) return;
     const marker = event.target.closest('.plan-marker[data-code]');
     if (!mode) {
         if (marker) showDetail(marker.dataset.code);
@@ -495,26 +555,58 @@ async function onPanelClick(event) {
 
 // ---------- Zoom ----------
 
-function applyZoom(previous) {
-    if (!els.canvas || !els.viewport) return;
+// Cambia el zoom dejando fijo el punto bajo el dedo (o el centro de lo que se ve)
+function setZoom(next, anchor = null) {
     const viewport = els.viewport;
-    // Se conserva el centro de lo que se estaba viendo
-    const centerX = previous ? (viewport.scrollLeft + viewport.clientWidth / 2) / previous : 0;
-    const centerY = previous ? (viewport.scrollTop + viewport.clientHeight / 2) / previous : 0;
-    const zoom = ZOOM_LEVELS[zoomIndex];
+    if (!els.canvas || !viewport) return;
+    const previous = zoom;
+    zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+    const rect = viewport.getBoundingClientRect();
+    const ax = anchor ? anchor.x - rect.left : viewport.clientWidth / 2;
+    const ay = anchor ? anchor.y - rect.top : viewport.clientHeight / 2;
+    const contentX = (viewport.scrollLeft + ax) / previous;
+    const contentY = (viewport.scrollTop + ay) / previous;
     els.canvas.style.width = `${zoom * 100}%`;
-    if (previous) {
-        viewport.scrollLeft = centerX * zoom - viewport.clientWidth / 2;
-        viewport.scrollTop = centerY * zoom - viewport.clientHeight / 2;
-    }
-    if (els.zoomOut) els.zoomOut.disabled = zoomIndex === 0;
-    if (els.zoomIn) els.zoomIn.disabled = zoomIndex === ZOOM_LEVELS.length - 1;
+    viewport.scrollLeft = contentX * zoom - ax;
+    viewport.scrollTop = contentY * zoom - ay;
+    if (els.zoomOut) els.zoomOut.disabled = zoom <= ZOOM_MIN;
+    if (els.zoomIn) els.zoomIn.disabled = zoom >= ZOOM_MAX;
+    if (els.zoomFit) els.zoomFit.disabled = zoom <= ZOOM_MIN;
+    if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
 }
 
-function changeZoom(step) {
-    const previous = ZOOM_LEVELS[zoomIndex];
-    zoomIndex = Math.min(ZOOM_LEVELS.length - 1, Math.max(0, zoomIndex + step));
-    applyZoom(previous);
+const touchDistance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+const touchMiddle = (touches) => ({ x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 });
+
+function initGestures() {
+    const viewport = els.viewport;
+    if (!viewport) return;
+    // Dos dedos: zoom del plano (no de la página)
+    viewport.addEventListener('touchstart', (event) => {
+        if (event.touches.length === 2) {
+            pinch = { distance: touchDistance(event.touches), zoom };
+            event.preventDefault();
+        }
+    }, { passive: false });
+    viewport.addEventListener('touchmove', (event) => {
+        if (!pinch || event.touches.length !== 2) return;
+        event.preventDefault();
+        setZoom(pinch.zoom * touchDistance(event.touches) / pinch.distance, touchMiddle(event.touches));
+    }, { passive: false });
+    const endPinch = (event) => {
+        if (pinch && event.touches.length < 2) {
+            pinch = null;
+            lastPinchEnd = Date.now();
+        }
+    };
+    viewport.addEventListener('touchend', endPinch);
+    viewport.addEventListener('touchcancel', endPinch);
+    // Computadora: Ctrl + rueda (o pellizco en el trackpad)
+    viewport.addEventListener('wheel', (event) => {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        setZoom(zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
+    }, { passive: false });
 }
 
 // ---------- Inicio ----------
@@ -536,8 +628,10 @@ export function initPlan() {
     if (!els.card) return;
     fillPlanSelect();
     els.etage?.addEventListener('change', () => showPlan(els.etage.value));
-    els.zoomIn?.addEventListener('click', () => changeZoom(1));
-    els.zoomOut?.addEventListener('click', () => changeZoom(-1));
+    els.zoomIn?.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
+    els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
+    els.zoomFit?.addEventListener('click', () => setZoom(1));
+    initGestures();
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();
@@ -548,5 +642,5 @@ export function initPlan() {
     });
     els.canvas?.addEventListener('click', onCanvasClick);
     els.panel?.addEventListener('click', onPanelClick);
-    applyZoom();
+    setZoom(1);
 }
