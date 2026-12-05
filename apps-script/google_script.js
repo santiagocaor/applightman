@@ -67,11 +67,23 @@ function syncPointsSafely() {
   }
 }
 
+// Puntos creados o corregidos desde la pestaña Points de la app: la limpieza nunca los borra,
+// aunque no tengan Emplacement. Se recuerdan en las propiedades del script (una por código).
+const APP_POINT_PREFIX = "APP_POINT_";
+
+function markAppPoint(code) {
+  PropertiesService.getScriptProperties().setProperty(APP_POINT_PREFIX + code, "1");
+}
+
+function isAppPoint(code) {
+  return PropertiesService.getScriptProperties().getProperty(APP_POINT_PREFIX + code) === "1";
+}
+
 // Quita de Points un punto que se quedó sin registros, solo si nadie completó su fila a mano
-// (Emplacement, X, Y y Note vacías). Devuelve true si se borró.
+// (Emplacement, X, Y y Note vacías) y no se creó desde la pestaña Points. Devuelve true si se borró.
 function removeOrphanPoint(code) {
   const target = String(code || "").trim();
-  if (!target) return false;
+  if (!target || isAppPoint(target)) return false;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const recordsSheet = ss.getSheetByName(SHEET_NAME_RECORDS);
   if (recordsSheet && recordsSheet.getLastRow() > 1) {
@@ -241,6 +253,7 @@ function applyPointOperations(operations) {
     const point = item.point;
     const code = String(point.point || "").trim().toUpperCase();
     if (!code) return;
+    markAppPoint(code);
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
     const codeCol = headers.indexOf("Point");
     if (codeCol === -1) throw new Error("La pestaña Points n'a pas de colonne Point");

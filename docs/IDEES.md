@@ -121,10 +121,10 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 - Artículo y cantidad del reemplazo **más reciente** de ese punto (el producto nuevo si hubo un cambio de referencia).
 - Nota "à vérifier" solo si algo no cuadra: el mismo punto con cantidades distintas, o con dos artículos distintos en un mismo bon sin ser un cambio de referencia.
 - Solo se agregan los puntos nuevos: una fila que ya está en Points nunca se modifica, así se conserva lo corregido a mano (Emplacement, cantidad, X, Y…).
-- **Limpieza al borrar desde la app:** si se borra (o se cambia de punto) el único registro de un punto, su fila sale de Points, pero solo si Emplacement, X, Y y Note están vacías. Un punto real que deja de existir se marca `Actif = Non`, no se borra.
+- **Limpieza al borrar desde la app:** si se borra (o se cambia de punto) el único registro de un punto, su fila sale de Points, pero solo si Emplacement, X, Y y Note están vacías y el punto no se creó ni se corrigió desde la pestaña Points (Apps Script recuerda esos códigos en las propiedades del script, `APP_POINT_<código>`). Un punto real que deja de existir se marca `Actif = Non`, no se borra.
 
 **Pestaña Points de la app (ya hecho):** para agregar los puntos marcados en el plano sin abrir la hoja ni esperar un reemplazo.
-- Formulario: Étage, Zone y N° point (el código se ve antes de guardar), Emplacement obligatorio (así la limpieza nunca borra la fila), artículo instalado, cantidad y nota. Si el código ya existe, la app lo avisa y propone abrirlo.
+- Formulario: Étage, Zone y N° point (el código se ve antes de guardar), Emplacement recomendado pero opcional, artículo instalado, cantidad y nota. Si el código ya existe, la app lo avisa y propone abrirlo.
 - Corregir un punto: Emplacement, artículo, cantidad, Actif y nota. El código no se cambia (el historial apunta a él) y X e Y no se tocan.
 - Lista con búsqueda y filtros por piso y zona; al tocar un punto se ven su nota y su historial de reemplazos.
 - Sin conexión, los puntos quedan en el teléfono ("En attente d'envoi") y se envían al volver la red, como las notas.
