@@ -318,3 +318,40 @@ test('los registros traen la zona y el número normalizados, y el código si fal
     assert.equal(b.point, '9-Z10-07');
     assert.deepEqual([c.zone, c.num_point, c.point], ['', '', '']);
 });
+
+test('un punto guardado en la app queda pendiente y se ve en la lista', async () => {
+    const store = await openStore(CLOUD);
+    const code = store.savePoint({ etage: '21', zone: '105', num_point: '37', emplacement: 'Couloir', quantite: 3, actif: 'Oui' });
+    assert.equal(code, '21-Z105-37');
+    assert.equal(store.pointsQueue.length, 1);
+    const point = store.findPoint('21-z105-37');
+    assert.equal(point.emplacement, 'Couloir');
+    assert.equal(point.isPending, true);
+});
+
+test('al recibir los puntos de la hoja, lo pendiente se aplica encima y lo enviado sale de la cola', async () => {
+    const store = await openStore(CLOUD);
+    store.savePoint({ point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '37', emplacement: 'Nuevo', actif: 'Oui' });
+    store.applyServerPoints([
+        { point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '37', emplacement: 'Viejo', quantite: 2 },
+        { point: '10-Z24-05', etage: '10', zone: 'Z24', num_point: 5, emplacement: '' }
+    ]);
+    assert.equal(store.findPoint('21-Z105-37').emplacement, 'Nuevo');
+    assert.equal(store.findPoint('10-Z24-05').num_point, '05');
+    const lastSeq = store.pointsQueue[0].seq;
+    store.markPointsSynced(lastSeq);
+    assert.equal(store.pointsQueue.length, 0);
+    assert.equal(store.findPoint('21-Z105-37').emplacement, 'Viejo');
+    assert.equal(store.findPoint('21-Z105-37').isPending, undefined);
+});
+
+test('dos cambios seguidos del mismo punto salen como uno solo y la cola sobrevive al reabrir', async () => {
+    let store = await openStore(CLOUD);
+    store.savePoint({ point: '21-Z105-37', emplacement: 'A', actif: 'Oui' });
+    store.savePoint({ point: '21-Z105-37', emplacement: 'B', actif: 'Oui' });
+    assert.equal(store.pointsQueue.length, 1);
+    const saved = localStorage.getItem('lightman_points_queue');
+    store = await openStore({ ...CLOUD, lightman_points_queue: saved });
+    assert.equal(store.findPoint('21-Z105-37').emplacement, 'B');
+    assert.equal(store.savePoint({ emplacement: 'sin código' }), null);
+});

@@ -5,6 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     escapeHtml,
+    normalizePointRow,
+    isPointActive,
+    pointHistory,
+    filterPoints,
+    sortPoints,
     etageKey,
     uniqueDocsByMonth,
     docReference,
@@ -840,4 +845,45 @@ test('"Sans emplacement" muestra las líneas sin código desde el primer cambio 
     assert.equal(filterByLocation(records, 'all').length, 6);
     assert.deepEqual(filterByLocation([{ fecha: '2026-12-01' }], 'missing'), []);
     assert.equal(locationTrackingStart([]), '');
+});
+
+test('normalizePointRow arma el código y deja zona y número con formato', () => {
+    const point = normalizePointRow({ etage: '10', zone: '24', num_point: 5, quantite: '3', emplacement: ' Pasillo ' });
+    assert.equal(point.point, '10-Z24-05');
+    assert.equal(point.zone, 'Z24');
+    assert.equal(point.num_point, '05');
+    assert.equal(point.quantite, 3);
+    assert.equal(point.emplacement, 'Pasillo');
+    assert.equal(normalizePointRow({ point: '7-montroyal-03', quantite: '' }).point, '7-MONTROYAL-03');
+    assert.equal(normalizePointRow({ point: 'X', quantite: 'abc' }).quantite, '');
+});
+
+test('isPointActive: solo Non (o equivalente) lo desactiva', () => {
+    assert.equal(isPointActive({ actif: 'Oui' }), true);
+    assert.equal(isPointActive({ actif: '' }), true);
+    assert.equal(isPointActive({ actif: 'Non' }), false);
+    assert.equal(isPointActive({ actif: 'no' }), false);
+});
+
+test('pointHistory devuelve los reemplazos del punto, el más reciente primero', () => {
+    const records = [
+        { point: '10-Z24-05', date: '2026-07-01', uuid: 'a' },
+        { point: '10-Z24-06', date: '2026-08-01', uuid: 'b' },
+        { point: '10-z24-05', date: '2026-09-01', uuid: 'c' },
+        { point: '', date: '2026-10-01', uuid: 'd' }
+    ];
+    assert.deepEqual(pointHistory(records, '10-Z24-05').map(r => r.uuid), ['c', 'a']);
+    assert.deepEqual(pointHistory(records, ''), []);
+});
+
+test('filterPoints filtra por piso, zona y texto; sortPoints usa orden natural', () => {
+    const points = [
+        { point: '10-Z10-01', etage: '10', zone: 'Z10', emplacement: 'Hall' },
+        { point: '10-Z2-05', etage: '10', zone: 'Z2', emplacement: 'Couloir', description: 'F32T8' },
+        { point: '9-Z2-01', etage: '9', zone: 'Z2', emplacement: '' }
+    ];
+    assert.deepEqual(filterPoints(points, { etage: '10' }).map(p => p.point), ['10-Z10-01', '10-Z2-05']);
+    assert.deepEqual(filterPoints(points, { zone: 'Z2' }).map(p => p.point), ['10-Z2-05', '9-Z2-01']);
+    assert.deepEqual(filterPoints(points, { search: 'f32' }).map(p => p.point), ['10-Z2-05']);
+    assert.deepEqual(sortPoints(points).map(p => p.point), ['9-Z2-01', '10-Z2-05', '10-Z10-01']);
 });

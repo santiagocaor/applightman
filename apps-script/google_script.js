@@ -196,6 +196,94 @@ function syncPointsFromRecords() {
   pointsSheet.getRange(firstRow, 1, newRows.length, pointsHeaders.length).setValues(newRows);
   return newRows.length;
 }
+// Puntos de la hoja Points para la app (pestaña Points y sugerencias al registrar). X e Y no se envían.
+function readPoints(ss) {
+  const sheet = getSheetByNameCaseInsensitive(ss, SHEET_NAME_POINTS);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
+  const headers = values[0].map(h => String(h).trim());
+  const indexOf = (name) => headers.indexOf(name);
+  const numIdx = headers.findIndex(h => pointFieldOfHeader(h) === "num_point");
+  const text = (row, i) => (i > -1 && row[i] !== undefined && row[i] !== null ? String(row[i]).trim() : "");
+  return values.slice(1)
+    .filter(row => text(row, indexOf("Point")) !== "")
+    .map(row => {
+      const quantity = indexOf("Quantité") > -1 ? row[indexOf("Quantité")] : "";
+      return {
+        point: text(row, indexOf("Point")),
+        etage: text(row, indexOf("Étage")),
+        zone: text(row, indexOf("Zone")),
+        num_point: text(row, numIdx),
+        emplacement: text(row, indexOf("Emplacement")),
+        categorie: text(row, indexOf("Catégorie")),
+        id_item: text(row, indexOf("Id")),
+        description: text(row, indexOf("Description")),
+        quantite: quantity === "" || quantity === null ? "" : Number(quantity),
+        actif: text(row, indexOf("Actif")),
+        note: text(row, indexOf("Note"))
+      };
+    });
+}
+
+// Campos que la app puede escribir en Points (X e Y se dejan para el plano)
+const POINT_APP_FIELDS = {
+  point: "Point", etage: "Étage", zone: "Zone", num_point: "N° point", emplacement: "Emplacement",
+  categorie: "Catégorie", id_item: "Id", description: "Description", quantite: "Quantité", actif: "Actif", note: "Note"
+};
+
+// Aplica los puntos enviados desde la pestaña Points de la app: { op: 'save', point: {...} }.
+// Si el código ya existe, se actualizan solo los campos enviados; si no, se agrega una fila nueva
+// después de la última con código (la tabla puede tener filas vacías al final).
+function applyPointOperations(operations) {
+  const sheet = getOrCreateSheetWithHeaders(SHEET_NAME_POINTS, POINTS_HEADERS);
+  (operations || []).forEach(item => {
+    if (!item || item.op !== 'save' || !item.point) return;
+    const point = item.point;
+    const code = String(point.point || "").trim().toUpperCase();
+    if (!code) return;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const codeCol = headers.indexOf("Point");
+    if (codeCol === -1) throw new Error("La pestaña Points n'a pas de colonne Point");
+
+    // Valor de cada encabezado según lo enviado; undefined = no se toca
+    const valueFor = (header) => {
+      const field = pointFieldOfHeader(header) === "num_point" ? "num_point"
+        : Object.keys(POINT_APP_FIELDS).find(key => POINT_APP_FIELDS[key] === header);
+      if (!field) return undefined;
+      if (field === "point") return code;
+      if (!Object.prototype.hasOwnProperty.call(point, field)) return undefined;
+      const raw = point[field];
+      if (field === "quantite") return raw === "" || raw === null || raw === undefined || isNaN(Number(raw)) ? "" : Number(raw);
+      if (field === "zone" || field === "num_point") return pointCellValue(field, raw);
+      return asPlainText(raw === undefined || raw === null ? "" : String(raw).trim());
+    };
+
+    let rowIndex = -1;
+    let lastUsedRow = 1;
+    if (sheet.getLastRow() > 1) {
+      sheet.getRange(2, codeCol + 1, sheet.getLastRow() - 1, 1).getValues().forEach((r, i) => {
+        const value = String(r[0]).trim();
+        if (!value) return;
+        lastUsedRow = i + 2;
+        if (rowIndex === -1 && value.toUpperCase() === code) rowIndex = i + 2;
+      });
+    }
+
+    if (rowIndex > -1) {
+      const current = sheet.getRange(rowIndex, 1, 1, headers.length).getValues()[0];
+      const row = headers.map((h, c) => { const v = valueFor(h); return v === undefined ? current[c] : v; });
+      sheet.getRange(rowIndex, 1, 1, headers.length).setValues([row]);
+    } else {
+      const row = headers.map(h => {
+        const v = valueFor(h);
+        if (h === "Actif" && (v === undefined || v === "")) return "Oui";
+        return v === undefined ? "" : v;
+      });
+      sheet.getRange(lastUsedRow + 1, 1, 1, headers.length).setValues([row]);
+    }
+  });
+}
+
 const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
 
 // Tiempo máximo de espera para escribir cuando otro envío está en curso
@@ -434,6 +522,12 @@ function doPost(e) {
       SpreadsheetApp.flush();
       if (rowsToAppend.length > 0) syncPointsSafely();
       return createJsonResponse({ status: 'success', message: 'Records added successfully' });
+    }
+
+    if (action === 'syncPoints') {
+      applyPointOperations(data.operations);
+      SpreadsheetApp.flush();
+      return createJsonResponse({ status: 'success', points: readPoints(SpreadsheetApp.getActiveSpreadsheet()) });
     }
 
     if (action === 'syncNotes') {
@@ -823,7 +917,7 @@ function buildDataResponse(settings) {
     options.opciones.forEach(item => { delete item.prix; });
     return createJsonResponse({ status: 'success', readOnly: true, options: options, records: records, totalRecords: totalRecords });
   }
-  return createJsonResponse({ status: 'success', options: options, records: records, totalRecords: totalRecords, notes: readNotes(ss) });
+  return createJsonResponse({ status: 'success', options: options, records: records, totalRecords: totalRecords, notes: readNotes(ss), points: readPoints(ss) });
 }
 
 // "2, 3, 7; SS1" -> ["2", "3", "7", "SS1"]. Vacío, "Tous", "Toutes", "All" o "*" -> [] (todos los pisos).

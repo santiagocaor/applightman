@@ -123,6 +123,13 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 - Solo se agregan los puntos nuevos: una fila que ya está en Points nunca se modifica, así se conserva lo corregido a mano (Emplacement, cantidad, X, Y…).
 - **Limpieza al borrar desde la app:** si se borra (o se cambia de punto) el único registro de un punto, su fila sale de Points, pero solo si Emplacement, X, Y y Note están vacías. Un punto real que deja de existir se marca `Actif = Non`, no se borra.
 
+**Pestaña Points de la app (ya hecho):** para agregar los puntos marcados en el plano sin abrir la hoja ni esperar un reemplazo.
+- Formulario: Étage, Zone y N° point (el código se ve antes de guardar), Emplacement obligatorio (así la limpieza nunca borra la fila), artículo instalado, cantidad y nota. Si el código ya existe, la app lo avisa y propone abrirlo.
+- Corregir un punto: Emplacement, artículo, cantidad, Actif y nota. El código no se cambia (el historial apunta a él) y X e Y no se tocan.
+- Lista con búsqueda y filtros por piso y zona; al tocar un punto se ven su nota y su historial de reemplazos.
+- Sin conexión, los puntos quedan en el teléfono ("En attente d'envoi") y se envían al volver la red, como las notas.
+- Saisie usa Points: sugiere sus zonas y números aunque nunca se hayan registrado, muestra el Emplacement junto al código y, si aún no se eligió artículo, propone el artículo y la cantidad del punto.
+
 ### Columnas de ubicación en Registros
 
 En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`, guardado como texto) y **Point** (`10-Z24-05`, armado por la app). Quedan vacías en los registros antiguos o sin punto, y Apps Script las añade si faltan.
@@ -131,8 +138,8 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
 
 ### Etapa 1: la base
 
-- **Saisie:** con los campos Zone y N° point que ya existen, si el código está en Points se rellenan solos la categoría, el producto y la cantidad (se pueden cambiar). Búsqueda también por Emplacement (p. ej. "Pasillo").
-- **Crear un punto** desde la app, la primera vez que se cambian luces en ese lugar, o pegando un listado en la hoja.
+- ~~**Saisie:** rellenar categoría, producto y cantidad desde Points~~ (hecho). Falta la búsqueda del Historique por Emplacement (p. ej. "Pasillo").
+- ~~**Crear un punto** desde la app~~ (hecho: pestaña Points).
 - **Ficha del punto:** se abre buscando el código o tocándolo en el Historique.
   - **Identificación:** código, piso, zona, Emplacement, Actif y nota.
   - **Lo instalado:** el producto con su categoría, descripción y cantidad.

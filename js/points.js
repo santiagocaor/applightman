@@ -1,0 +1,355 @@
+// js/points.js — Pestaña Points: crear y corregir los puntos del plano sin abrir la hoja
+import * as store from './store.js';
+import * as ui from './ui.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, naturalCompare, parseRecordDate } from './utils.js';
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+    form: $('point-form'),
+    titleText: $('point-form-title-text'),
+    supportNote: $('points-support-note'),
+    etage: $('pt-etage'),
+    zone: $('pt-zone'),
+    num: $('pt-num'),
+    hint: $('pt-code-hint'),
+    openExisting: $('pt-open-existing'),
+    emplacement: $('pt-emplacement'),
+    categorie: $('pt-categorie'),
+    description: $('pt-description'),
+    quantite: $('pt-quantite'),
+    actifGroup: $('pt-actif-group'),
+    actif: $('pt-actif'),
+    note: $('pt-note'),
+    saveText: $('pt-save-text'),
+    cancel: $('pt-cancel-btn'),
+    search: $('pt-search'),
+    filterEtage: $('pt-filter-etage'),
+    filterZone: $('pt-filter-zone'),
+    count: $('points-count'),
+    list: $('points-list-container')
+};
+
+// Código del punto que se está corrigiendo; vacío al crear uno nuevo
+let editingCode = '';
+let openCode = '';
+
+function allLocated() {
+    return [...store.getAllRecords(), ...store.getPoints()];
+}
+
+function currentCode() {
+    return pointCode(els.etage?.value, els.zone?.value, els.num?.value);
+}
+
+function fillDatalist(list, values) {
+    if (!list) return;
+    list.replaceChildren(...values.map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+    }));
+}
+
+function fillSelect(select, values, placeholder) {
+    if (!select) return;
+    const previous = select.value;
+    const options = [placeholder, ...values].map(([value, label, data]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        if (data) Object.assign(option.dataset, data);
+        return option;
+    });
+    select.replaceChildren(...options);
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+// ---------- Formulario ----------
+
+function fillEtageOptions() {
+    const etages = (store.appOptions.etage || []).map(e => String(e).trim()).filter(Boolean);
+    fillSelect(els.etage, etages.map(e => [e, e]), ['', "Sélectionnez l'étage"]);
+    if (els.etage && els.etage.options[0]) els.etage.options[0].disabled = true;
+}
+
+function fillCategoryOptions() {
+    const categories = [...new Set(store.appOptions.opciones.map(opt => opt.categorie).filter(Boolean))];
+    fillSelect(els.categorie, categories.map(c => [c, c]), ['', 'Sélectionnez la catégorie']);
+}
+
+// Artículos de la categoría elegida; la opción guarda su Id
+function fillArticleOptions() {
+    if (!els.description) return;
+    const category = els.categorie ? els.categorie.value : '';
+    const previousId = els.description.selectedOptions[0]?.dataset.id || '';
+    const items = store.appOptions.opciones.filter(opt => opt.description && (!category || opt.categorie === category));
+    const options = items.map(opt => [`${opt.id}\u0000${opt.description}`, opt.id ? `${opt.description} — ${opt.id}` : opt.description, { id: opt.id || '', description: opt.description, categorie: opt.categorie || '' }]);
+    fillSelect(els.description, options, ['', "Sélectionnez l'article"]);
+    if (previousId) selectArticle(previousId, '');
+}
+
+function selectArticle(id, description) {
+    if (!els.description) return;
+    const match = [...els.description.options].find(opt => id && opt.dataset.id === id)
+        || [...els.description.options].find(opt => description && opt.dataset.description === description);
+    els.description.value = match ? match.value : '';
+}
+
+function refreshFormLists() {
+    const etage = els.etage ? els.etage.value : '';
+    fillDatalist($('pt-zones-list'), zonesForEtage(allLocated(), etage));
+    fillDatalist($('pt-nums-list'), pointNumbersForZone(allLocated(), etage, els.zone ? els.zone.value : ''));
+}
+
+function updateCodeHint() {
+    if (!els.hint) return;
+    const code = currentCode();
+    const existing = code && !editingCode ? store.findPoint(code) : null;
+    els.hint.classList.remove('is-code', 'field-warning');
+    if (existing) {
+        els.hint.textContent = `Le point ${code} existe déjà${existing.emplacement ? ` (${existing.emplacement})` : ''}.`;
+        els.hint.classList.add('field-warning');
+    } else if (code) {
+        els.hint.textContent = `Point : ${code}`;
+        els.hint.classList.add('is-code');
+    } else {
+        els.hint.textContent = '';
+    }
+    els.openExisting?.classList.toggle('hidden-field', !existing);
+}
+
+function setMode(code) {
+    editingCode = code;
+    const editing = Boolean(code);
+    if (els.titleText) els.titleText.textContent = editing ? `Modifier le point ${code}` : 'Nouveau point';
+    if (els.saveText) els.saveText.textContent = editing ? 'Enregistrer les modifications' : 'Enregistrer le point';
+    els.cancel?.classList.toggle('hidden-field', !editing);
+    els.actifGroup?.classList.toggle('hidden-field', !editing);
+    // Al corregir, el código no cambia: los reemplazos ya registrados apuntan a él
+    [els.etage, els.zone, els.num].forEach(input => { if (input) input.disabled = editing; });
+}
+
+function resetForm(keepPlace = true) {
+    const etage = els.etage ? els.etage.value : '';
+    const zone = els.zone ? els.zone.value : '';
+    els.form?.reset();
+    setMode('');
+    // Varios puntos seguidos en la misma zona: piso y zona se conservan
+    if (keepPlace) {
+        if (els.etage) els.etage.value = etage;
+        if (els.zone) els.zone.value = zone;
+    }
+    fillArticleOptions();
+    refreshFormLists();
+    updateCodeHint();
+}
+
+function editPoint(code) {
+    const point = store.findPoint(code);
+    if (!point) return;
+    setMode(point.point);
+    if (els.etage) {
+        if (![...els.etage.options].some(opt => opt.value === point.etage)) {
+            els.etage.add(new Option(point.etage, point.etage));
+        }
+        els.etage.value = point.etage;
+    }
+    if (els.zone) els.zone.value = point.zone;
+    if (els.num) els.num.value = point.num_point;
+    if (els.emplacement) els.emplacement.value = point.emplacement;
+    if (els.categorie) els.categorie.value = point.categorie;
+    fillArticleOptions();
+    selectArticle(point.id_item, point.description);
+    if (els.quantite) els.quantite.value = point.quantite === '' ? '' : point.quantite;
+    if (els.actif) els.actif.value = isPointActive(point) ? 'Oui' : 'Non';
+    if (els.note) els.note.value = point.note;
+    updateCodeHint();
+    els.form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function onSubmit(event) {
+    event.preventDefault();
+    const etage = els.etage ? els.etage.value : '';
+    const zone = normalizeZone(els.zone?.value);
+    const num = normalizePointNumber(els.num?.value);
+    const code = editingCode || pointCode(etage, zone, num);
+    const emplacement = String(els.emplacement?.value ?? '').trim();
+
+    if (!code) {
+        ui.showToast("Indiquez l'étage, la zone et le numéro du point.", 'warning');
+        return;
+    }
+    if (!editingCode && store.findPoint(code)) {
+        ui.showToast(`Le point ${code} existe déjà : ouvrez-le pour le modifier.`, 'warning');
+        return;
+    }
+    // Sin emplacement, la fila se podría borrar sola si se borra su último reemplazo
+    if (!emplacement) {
+        ui.showToast("Décrivez l'emplacement (ex. : couloir devant le 2107).", 'warning');
+        els.emplacement?.focus();
+        return;
+    }
+
+    const article = els.description?.selectedOptions[0];
+    const quantity = Number(els.quantite?.value);
+    const previous = editingCode ? store.findPoint(editingCode) : null;
+    const point = {
+        point: code,
+        etage: previous ? previous.etage : etage,
+        zone: previous ? previous.zone : zone,
+        num_point: previous ? previous.num_point : num,
+        emplacement,
+        categorie: article?.dataset.categorie || (els.categorie ? els.categorie.value : ''),
+        id_item: article?.dataset.id || '',
+        description: article?.dataset.description || '',
+        quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : '',
+        actif: editingCode && els.actif ? els.actif.value : 'Oui',
+        note: String(els.note?.value ?? '').trim()
+    };
+    store.savePoint(point);
+    ui.showToast(editingCode ? `Point ${code} modifié.` : `Point ${code} enregistré.`, 'success');
+    if (navigator.vibrate) navigator.vibrate([120]);
+    openCode = code;
+    resetForm(!editingCode);
+    refreshPointViews();
+}
+
+// ---------- Lista ----------
+
+function fact(icon, text) {
+    if (!text) return '';
+    return `<li class="hr-fact"><span aria-hidden="true" class="material-symbols-rounded">${icon}</span><span>${escapeHtml(text)}</span></li>`;
+}
+
+function formatDay(value) {
+    const date = parseRecordDate(value);
+    return date ? date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : String(value ?? '');
+}
+
+function historyHtml(records) {
+    if (records.length === 0) return '<p class="help-text" style="margin: 0.5rem 0 0;">Aucun remplacement enregistré à ce point.</p>';
+    return `<ul class="point-history">${records.map(r => {
+        const article = [r.description || r.id_item, r.id_item && r.description ? r.id_item : ''].filter(Boolean).join(' — ');
+        const extra = [r.motif, r.produit_retire ? `avant : ${r.produit_retire}` : ''].filter(Boolean).join(' · ');
+        return `<li><strong>${escapeHtml(formatDay(r.fecha || r.date))}</strong> · ${escapeHtml(r.quantite)} × ${escapeHtml(article)}${extra ? ` <span class="point-history-extra">(${escapeHtml(extra)})</span>` : ''}</li>`;
+    }).join('')}</ul>`;
+}
+
+function pointItemHtml(point, records) {
+    const history = pointHistory(records, point.point);
+    const article = [point.description, point.id_item].filter(Boolean).join(' — ');
+    const last = history[0];
+    const summary = history.length
+        ? `${history.length} remplacement${history.length > 1 ? 's' : ''} · dernier : ${formatDay(last.fecha || last.date)}`
+        : 'Aucun remplacement';
+    const badges = [
+        point.isPending ? '<span class="point-badge pending">En attente d\'envoi</span>' : '',
+        isPointActive(point) ? '' : '<span class="point-badge inactive">Inactif</span>'
+    ].join('');
+    const open = point.point === openCode ? ' open' : '';
+    return `
+        <details class="history-row point-item" style="border-left-color: ${getCategoryColor(point.categorie)};"${open} data-code="${escapeHtml(point.point)}">
+            <summary>
+                <div class="hr-head">
+                    <div class="hr-desc"><span class="point-code">${escapeHtml(point.point)}</span>${badges}</div>
+                    ${point.quantite !== '' ? `<span class="hr-qty" title="Quantité">${escapeHtml(point.quantite)}</span>` : ''}
+                </div>
+                <ul class="hr-facts">
+                    ${fact('pin_drop', point.emplacement)}
+                    ${fact('local_offer', article)}
+                    ${fact('history', summary)}
+                </ul>
+            </summary>
+            <div class="point-detail">
+                ${point.note ? `<p class="hr-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span><span>${escapeHtml(point.note)}</span></p>` : ''}
+                <h3 class="point-detail-title">Historique des remplacements</h3>
+                ${historyHtml(history)}
+                <button type="button" class="btn-secondary point-edit-btn" data-code="${escapeHtml(point.point)}">
+                    <span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier ce point
+                </button>
+            </div>
+        </details>`;
+}
+
+function refreshFilterOptions(points) {
+    const etages = [...new Set(points.map(p => p.etage).filter(Boolean))].sort(naturalCompare);
+    fillSelect(els.filterEtage, etages.map(e => [e, e]), ['all', 'Tous']);
+    const etage = els.filterEtage ? els.filterEtage.value : 'all';
+    const zones = [...new Set(points.filter(p => etage === 'all' || p.etage === etage).map(p => p.zone).filter(Boolean))].sort(naturalCompare);
+    fillSelect(els.filterZone, zones.map(z => [z, z]), ['all', 'Toutes']);
+}
+
+export function renderPointsList() {
+    if (!els.list) return;
+    const points = store.getPoints();
+    refreshFilterOptions(points);
+    const shown = sortPoints(filterPoints(points, {
+        etage: els.filterEtage ? els.filterEtage.value : 'all',
+        zone: els.filterZone ? els.filterZone.value : 'all',
+        search: els.search ? els.search.value : ''
+    }));
+    if (els.count) {
+        els.count.textContent = points.length === 0
+            ? ''
+            : shown.length === points.length ? `${points.length} point${points.length > 1 ? 's' : ''}` : `${shown.length} sur ${points.length} points`;
+    }
+    if (points.length === 0) {
+        els.list.innerHTML = '<p class="help-text">Aucun point pour le moment. Les points apparaissent ici dès qu\'un remplacement a une zone et un numéro, ou quand vous en ajoutez un.</p>';
+        return;
+    }
+    if (shown.length === 0) {
+        els.list.innerHTML = '<p class="help-text">Aucun point ne correspond aux filtres.</p>';
+        return;
+    }
+    const records = store.getAllRecords();
+    els.list.innerHTML = shown.map(point => pointItemHtml(point, records)).join('');
+}
+
+// Llamada al recibir datos o al enviar la cola: listas del formulario y lista de puntos
+export function refreshPointViews() {
+    fillEtageOptions();
+    fillCategoryOptions();
+    fillArticleOptions();
+    refreshFormLists();
+    updateCodeHint();
+    renderPointsList();
+}
+
+export function setPointsSupport(supported) {
+    els.supportNote?.classList.toggle('hidden-field', supported);
+}
+
+export function initPoints() {
+    if (!els.form) return;
+    els.form.addEventListener('submit', onSubmit);
+    els.etage?.addEventListener('change', () => { refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('input', () => { refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('change', () => { els.zone.value = normalizeZone(els.zone.value); refreshFormLists(); updateCodeHint(); });
+    els.num?.addEventListener('input', updateCodeHint);
+    els.num?.addEventListener('change', () => { els.num.value = normalizePointNumber(els.num.value); updateCodeHint(); });
+    els.categorie?.addEventListener('change', fillArticleOptions);
+    els.description?.addEventListener('change', () => {
+        const category = els.description.selectedOptions[0]?.dataset.categorie;
+        if (category && els.categorie && els.categorie.value !== category) {
+            els.categorie.value = category;
+        }
+    });
+    els.openExisting?.addEventListener('click', () => editPoint(currentCode()));
+    els.cancel?.addEventListener('click', () => resetForm(false));
+    els.search?.addEventListener('input', renderPointsList);
+    els.filterEtage?.addEventListener('change', () => {
+        if (els.filterZone) els.filterZone.value = 'all';
+        renderPointsList();
+    });
+    els.filterZone?.addEventListener('change', renderPointsList);
+    els.list?.addEventListener('click', (event) => {
+        const button = event.target.closest('.point-edit-btn');
+        if (button) editPoint(button.dataset.code);
+    });
+    els.list?.addEventListener('toggle', (event) => {
+        const item = event.target.closest?.('.point-item');
+        if (item && item.open) openCode = item.dataset.code;
+    }, true);
+    refreshPointViews();
+}

@@ -1,5 +1,5 @@
 // js/store.js
-import { recordMonthKey, monthInPeriod, setCategoryOrder, toDateOnly, isElevator, ELEVATOR_GROUP, normalizeZone, normalizePointNumber, pointCode } from './utils.js';
+import { recordMonthKey, monthInPeriod, setCategoryOrder, toDateOnly, isElevator, ELEVATOR_GROUP, normalizeZone, normalizePointNumber, pointCode, normalizePointRow } from './utils.js';
 
 // Lee JSON de localStorage sin romper la app si el contenido está dañado
 export function readJson(key, fallback) {
@@ -498,6 +498,68 @@ export function clearCompletedNotes() {
     const completed = getNotes().filter(n => n.completed);
     writeNotes(getNotes().filter(n => !n.completed));
     completed.forEach(n => queueNoteOperation({ op: 'delete', id: n.id }));
+}
+
+// ------------------------------------------------------------
+// Puntos del plano (hoja "Points"): la pestaña Points de la app los crea y corrige.
+// Igual que las notas: cada cambio entra en una cola que se envía con conexión, y al recibir
+// los puntos de la hoja los cambios aún pendientes se aplican encima.
+// ------------------------------------------------------------
+const POINTS_KEY = 'lightman_points';
+const POINTS_QUEUE_KEY = 'lightman_points_queue';
+
+export let pointsQueue = readArray(POINTS_QUEUE_KEY);
+let pointsListener = null;
+
+export function onPointsChanged(listener) {
+    pointsListener = listener;
+}
+
+function mergePointOperations(points, operations) {
+    const byCode = new Map(points.map(point => [point.point, point]));
+    operations.forEach(item => {
+        if (item.op !== 'save' || !item.point) return;
+        const code = item.code;
+        byCode.set(code, { ...(byCode.get(code) || {}), ...normalizePointRow(item.point), point: code, isPending: true });
+    });
+    return [...byCode.values()];
+}
+
+// Puntos de la hoja con los cambios pendientes aplicados encima
+export function getPoints() {
+    const fromSheet = readArray(POINTS_KEY).map(normalizePointRow).filter(point => point.point);
+    return mergePointOperations(fromSheet, pointsQueue);
+}
+
+export function findPoint(code) {
+    const target = toText(code).toUpperCase();
+    return target ? getPoints().find(point => point.point === target) || null : null;
+}
+
+// Guarda (crea o corrige) un punto: queda en el teléfono y entra en la cola de envío
+export function savePoint(point) {
+    const normalized = normalizePointRow(point);
+    if (!normalized.point) return null;
+    const code = normalized.point;
+    const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
+    const previous = pointsQueue.find(item => item.code === code);
+    // Dos cambios seguidos del mismo punto salen como uno solo, con todos los campos
+    const merged = previous ? { ...previous.point, ...normalized } : normalized;
+    pointsQueue = [...pointsQueue.filter(item => item.code !== code), { op: 'save', code, point: merged, seq }];
+    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+    if (pointsListener) pointsListener();
+    return code;
+}
+
+export function markPointsSynced(lastSeq) {
+    pointsQueue = pointsQueue.filter(item => (item.seq || 0) > lastSeq);
+    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+}
+
+export function applyServerPoints(serverPoints) {
+    const list = (Array.isArray(serverPoints) ? serverPoints : []).map(normalizePointRow).filter(point => point.point);
+    writeJson(POINTS_KEY, list);
+    return getPoints();
 }
 
 // [FIX M-7] Función centralizada de filtrado — usada por charts.js y ui.js para evitar duplicación de lógica

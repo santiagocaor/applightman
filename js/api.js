@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as charts from './charts.js';
+import * as points from './points.js';
 
 // Apps Script puede tardar en arrancar, pero con mala señal la pantalla no debe quedar bloqueada
 const REQUEST_TIMEOUT_MS = 30000;
@@ -52,7 +53,8 @@ export function refreshViews() {
     [
         charts.populateFilters,
         charts.updateDashboard,
-        ui.renderHistory
+        ui.renderHistory,
+        points.refreshPointViews
     ].forEach(render => {
         try {
             render();
@@ -89,6 +91,14 @@ export async function fetchDataFromCloud(showBlockingLoader = true) {
             ui.renderNotes();
             syncNotes();
         }
+
+        // Un Apps Script antiguo no envía los puntos: la pestaña Points avisa que hay que actualizarlo
+        pointsSupported = Array.isArray(data.points);
+        if (pointsSupported) {
+            store.applyServerPoints(data.points);
+            syncPoints();
+        }
+        points.setPointsSupport(pointsSupported);
 
         ui.updateSyncBadge();
         ui.setConnectionStatus("Connecté à Google Sheets", true);
@@ -209,6 +219,39 @@ export async function syncNotes() {
     }
     // Lo que se cambió mientras se enviaba sale en un segundo envío
     if (store.notesQueue.length > 0) syncNotes();
+}
+
+let pointsSupported = false;
+let isSyncingPoints = false;
+
+export function arePointsSupported() {
+    return pointsSupported;
+}
+
+// Envía a la hoja Points los puntos creados o corregidos en la app. Sin conexión o con un Apps Script
+// que aún no conoce los puntos, la cola espera; los puntos siguen visibles en el teléfono.
+export async function syncPoints() {
+    if (isSyncingPoints || !pointsSupported || store.pointsQueue.length === 0 || !store.apiUrl || !navigator.onLine) return;
+
+    const batch = [...store.pointsQueue];
+    const lastSeq = Math.max(...batch.map(item => item.seq || 0));
+    isSyncingPoints = true;
+    try {
+        const result = await postToApi({
+            action: 'syncPoints',
+            operations: batch.map(({ op, point }) => ({ op, point }))
+        });
+        store.markPointsSynced(lastSeq);
+        if (Array.isArray(result.points)) store.applyServerPoints(result.points);
+        points.refreshPointViews();
+    } catch (error) {
+        console.error("Points Sync Error:", error);
+        ui.showToast(`Points : envoi impossible pour le moment (${error.message}). Ils restent sur l'appareil.`, "warning");
+        return;
+    } finally {
+        isSyncingPoints = false;
+    }
+    if (store.pointsQueue.length > 0) syncPoints();
 }
 
 // [FIX G-2] Se verifica la respuesta del servidor — antes se asumía éxito siempre
