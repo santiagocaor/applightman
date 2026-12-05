@@ -661,6 +661,41 @@ function setPoint(zone, number) {
     updatePointHint();
 }
 
+// Desde la ficha de un punto: abre Saisie con su piso, zona, número, artículo y cantidad.
+// Se conservan la tarea y el bon, para registrar varios puntos de la misma visita.
+export function prefillFromPoint(point) {
+    if (!point || !elements.form) return false;
+    if (store.editingRecordUuid) {
+        setActiveView('view-registro');
+        showToast("Terminez ou annulez la modification en cours avant d'enregistrer un autre point.", 'error');
+        return false;
+    }
+    setActiveView('view-registro');
+    const etage = String(point.etage ?? '');
+    const all = (store.appOptions && store.appOptions.etage) || [];
+    const locataire = elements.locataireSelect ? elements.locataireSelect.value : '';
+    const etagesOfLocataire = etagesForLocataire(all, locataire, store.appOptions ? store.appOptions.locataireEtages : {});
+    // Si el locataire elegido no ocupa ese piso, se vacía: hay que elegir el del punto
+    const clearLocataire = locataire && !etagesOfLocataire.some(value => value.toLowerCase() === etage.trim().toLowerCase());
+    setLocataireAndEtage(clearLocataire ? '' : locataire, etage);
+    setPoint(point.zone, point.num_point);
+    if (point.id_item || point.description) {
+        applyRecentReference({ categorie: point.categorie, id: point.id_item, description: point.description });
+    }
+    if (elements.quantiteInput) elements.quantiteInput.value = point.quantite === '' || point.quantite === undefined ? 1 : point.quantite;
+    scheduleDraftSave();
+    const missing = [
+        clearLocataire ? 'le locataire' : '',
+        (point.id_item || point.description) ? '' : "l'article",
+        'la tâche',
+        'son numéro',
+        'le motif'
+    ].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' et $1');
+    showToast(`Point ${point.point} prêt. Complétez ${missing}.`, 'success');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return true;
+}
+
 // Punto ya conocido en la hoja Points: si aún no se eligió artículo, se proponen el suyo y su cantidad.
 // Nunca se reemplaza lo que ya se eligió, ni al modificar un registro.
 function applyPointDefaults() {

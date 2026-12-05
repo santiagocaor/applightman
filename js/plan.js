@@ -306,6 +306,7 @@ function showDetail(code, scroll = true) {
             <h3 class="point-detail-title">Historique des remplacements</h3>
             ${points.historyHtml(history)}
             <div class="plan-actions">
+                ${isPointActive(point) ? '<button type="button" class="btn-primary" data-plan-action="record"><span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici</button>' : ''}
                 <button type="button" class="btn-secondary" data-plan-action="edit"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier</button>
                 <button type="button" class="btn-secondary" data-plan-action="move"><span aria-hidden="true" class="material-symbols-rounded">open_with</span> Déplacer</button>
                 <button type="button" class="btn-secondary" data-plan-action="unplace"><span aria-hidden="true" class="material-symbols-rounded">location_off</span> Retirer du plan</button>
@@ -556,6 +557,8 @@ async function onPanelClick(event) {
     } else if (action === 'cancel') {
         cancelMode();
         updateIdleStatus();
+    } else if (action === 'record') {
+        ui.prefillFromPoint(store.findPoint(selectedCode));
     } else if (action === 'edit') {
         points.editPoint(selectedCode);
     } else if (action === 'move') {
