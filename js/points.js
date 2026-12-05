@@ -295,6 +295,9 @@ function pointItemHtml(point, records) {
                 <h3 class="point-detail-title">Historique des remplacements</h3>
                 ${historyHtml(history)}
                 <div class="plan-actions">
+                    ${isPointActive(point) ? `<button type="button" class="btn-primary point-record-btn" data-code="${escapeHtml(point.point)}">
+                        <span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici
+                    </button>` : ''}
                     <button type="button" class="btn-secondary point-edit-btn" data-code="${escapeHtml(point.point)}">
                         <span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier ce point
                     </button>
@@ -387,6 +390,8 @@ export function initPoints() {
         if (place) plan.placePointOnPlan(place.dataset.code);
         const remove = event.target.closest('.point-delete-btn');
         if (remove) confirmDeletePoint(remove.dataset.code);
+        const record = event.target.closest('.point-record-btn');
+        if (record) ui.prefillFromPoint(store.findPoint(record.dataset.code));
     });
     els.list?.addEventListener('toggle', (event) => {
         const item = event.target.closest?.('.point-item');

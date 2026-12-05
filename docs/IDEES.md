@@ -125,6 +125,7 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 
 **Pestaña Points de la app (ya hecho):** para agregar los puntos marcados en el plano sin abrir la hoja ni esperar un reemplazo.
 - Formulario: Étage, Zone y N° point (el código se ve antes de guardar), Emplacement recomendado pero opcional, artículo instalado, cantidad y nota. Si el código ya existe, la app lo avisa y propone abrirlo.
+- **Enregistrer un remplacement ici** (en la tarjeta y en la ficha del plano, solo puntos activos): abre Saisie con el piso, la zona, el número, el artículo y la cantidad del punto. Se conservan la tarea y su número, para registrar varios puntos de la misma visita; si el locataire elegido no ocupa ese piso, se vacía. No funciona mientras se modifica un registro.
 - **Supprimer** (en la tarjeta y en la ficha del plano): borra el punto de Points y del plano, solo si no tiene reemplazos registrados; con historial, la app propone marcarlo `Actif = Non`. Apps Script vuelve a comprobarlo antes de borrar.
 - Corregir un punto: Emplacement, artículo, cantidad, Actif y nota. El código no se cambia (el historial apunta a él) y X e Y solo cambian desde el plano.
 - Lista con búsqueda y filtros por piso y zona; al tocar un punto se ven su nota y su historial de reemplazos.
