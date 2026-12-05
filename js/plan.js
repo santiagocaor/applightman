@@ -81,16 +81,23 @@ async function loadPlanList() {
         plansFetched = true;
         remember(PLANS_KEY, plans);
     } catch (error) {
+        // Se reintenta la próxima vez que se abra la pestaña; mientras, se dice por qué no hay planos
         console.error('Plans Error:', error);
-        if (/Action inconnue/.test(error.message)) {
-            setStatus('Le script Google Sheets doit être mis à jour pour afficher les plans.');
-        }
+        setStatus(planListError(error.message));
         return;
     }
     fillPlanSelect();
     if (!plans.length) {
         setStatus('Aucun plan : ajoutez un PDF ou une image nommée « Étage 9 » dans le dossier Lightman › Plans de Google Drive.');
     }
+}
+
+function planListError(message) {
+    if (/Action inconnue/.test(message)) return 'Le script Google Sheets doit être mis à jour pour afficher les plans.';
+    if (/autori|permission|DriveApp|drive\.readonly/i.test(message)) {
+        return "Autorisez l'accès à Google Drive : dans Apps Script, exécutez une fois la fonction listPlans et acceptez les permissions.";
+    }
+    return `Plans indisponibles : ${message}`;
 }
 
 // ---------- Imagen del plano ----------
