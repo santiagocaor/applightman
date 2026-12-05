@@ -2329,3 +2329,178 @@ input.input-warning {
 #view-points input:disabled {
     opacity: 0.65;
 }
+
+/* ---------- Plano interactivo ---------- */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.plan-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.plan-etage-field {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.plan-zoom {
+    display: flex;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+}
+
+.plan-tool {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.plan-tool:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.plan-place-btn {
+    width: 100%;
+    margin-bottom: 0.5rem;
+}
+
+.plan-place-btn.active {
+    border-color: var(--error);
+    color: var(--error);
+}
+
+.plan-viewport {
+    position: relative;
+    overflow: auto;
+    max-height: 70vh;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    -webkit-overflow-scrolling: touch;
+}
+
+.plan-canvas {
+    position: relative;
+    width: 100%;
+    min-width: 100%;
+}
+
+.plan-canvas.placing {
+    cursor: crosshair;
+}
+
+.plan-canvas img {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.plan-markers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.plan-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    min-width: 26px;
+    height: 26px;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    border: 2px solid #ffffff;
+    background: var(--marker-color, var(--primary));
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    pointer-events: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-canvas.placing .plan-marker {
+    pointer-events: none;
+    opacity: 0.75;
+}
+
+.plan-marker.selected {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+    z-index: 2;
+}
+
+.plan-marker.inactive {
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+
+.plan-marker.pending {
+    border-style: dashed;
+}
+
+.plan-marker.new {
+    background: var(--error);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.plan-panel {
+    margin-top: 0.75rem;
+}
+
+.plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.plan-actions .btn-secondary,
+.plan-actions .btn-primary {
+    width: auto;
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+/* Pantalla ancha: la ficha del punto a la derecha del plano */
+@media (min-width: 1000px) {
+    .plan-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 1rem;
+        align-items: start;
+    }
+
+    .plan-panel {
+        margin-top: 0;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+}

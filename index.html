@@ -602,6 +602,35 @@
         </section>
         <!-- VIEW: POINTS (hoja Points: los puntos del plano) -->
         <section id="view-points" class="view">
+            <div class="card" id="plan-card">
+                <h2><span aria-hidden="true" class="material-symbols-rounded">map</span> Plan de l'étage</h2>
+                <div class="plan-toolbar">
+                    <div class="form-group plan-etage-field">
+                        <label for="plan-etage" class="visually-hidden">Étage du plan</label>
+                        <select id="plan-etage">
+                            <option value="">Choisissez un plan</option>
+                        </select>
+                    </div>
+                    <div class="plan-zoom" role="group" aria-label="Zoom">
+                        <button type="button" id="plan-zoom-out" class="icon-btn plan-tool" aria-label="Dézoomer"><span aria-hidden="true" class="material-symbols-rounded">zoom_out</span></button>
+                        <button type="button" id="plan-zoom-in" class="icon-btn plan-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">zoom_in</span></button>
+                    </div>
+                </div>
+                <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
+                    <span aria-hidden="true" class="material-symbols-rounded">add_location</span> <span id="plan-place-text">Placer un point</span>
+                </button>
+                <p id="plan-status" class="chart-note" aria-live="polite"></p>
+                <div class="plan-layout">
+                    <div id="plan-viewport" class="plan-viewport hidden-field">
+                        <div id="plan-canvas" class="plan-canvas">
+                            <img id="plan-image" alt="Plan de l'étage" draggable="false">
+                            <div id="plan-markers" class="plan-markers"></div>
+                        </div>
+                    </div>
+                    <div id="plan-panel" class="plan-panel hidden-field" aria-live="polite"></div>
+                </div>
+            </div>
+
             <div class="card" style="border-top: 4px solid var(--primary);">
                 <h2 id="point-form-title"><span aria-hidden="true" class="material-symbols-rounded">add_location_alt</span> <span id="point-form-title-text">Nouveau point</span></h2>
                 <p class="help-text">Ajoutez ici les points marqués sur le plan, sans attendre un remplacement. Ils sont enregistrés dans l'onglet « Points » de la feuille.</p>

@@ -208,7 +208,14 @@ function syncPointsFromRecords() {
   pointsSheet.getRange(firstRow, 1, newRows.length, pointsHeaders.length).setValues(newRows);
   return newRows.length;
 }
-// Puntos de la hoja Points para la app (pestaña Points y sugerencias al registrar). X e Y no se envían.
+// Posición en el plano: número entre 0 y 100, o "" si no está colocado
+function coordinate(value, index) {
+  if (index === -1 || value === "" || value === null || value === undefined) return "";
+  const number = Number(value);
+  return isNaN(number) ? "" : number;
+}
+
+// Puntos de la hoja Points para la app (pestaña Points, plano y sugerencias al registrar)
 function readPoints(ss) {
   const sheet = getSheetByNameCaseInsensitive(ss, SHEET_NAME_POINTS);
   if (!sheet || sheet.getLastRow() < 2) return [];
@@ -232,15 +239,19 @@ function readPoints(ss) {
         description: text(row, indexOf("Description")),
         quantite: quantity === "" || quantity === null ? "" : Number(quantity),
         actif: text(row, indexOf("Actif")),
-        note: text(row, indexOf("Note"))
+        note: text(row, indexOf("Note")),
+        x: coordinate(row[indexOf("X")], indexOf("X")),
+        y: coordinate(row[indexOf("Y")], indexOf("Y"))
       };
     });
 }
 
-// Campos que la app puede escribir en Points (X e Y se dejan para el plano)
+// Campos que la app puede escribir en Points. X e Y (posición en el plano, en % del ancho y del alto)
+// solo cambian cuando la app los envía.
 const POINT_APP_FIELDS = {
   point: "Point", etage: "Étage", zone: "Zone", num_point: "N° point", emplacement: "Emplacement",
-  categorie: "Catégorie", id_item: "Id", description: "Description", quantite: "Quantité", actif: "Actif", note: "Note"
+  categorie: "Catégorie", id_item: "Id", description: "Description", quantite: "Quantité", actif: "Actif", note: "Note",
+  x: "X", y: "Y"
 };
 
 // Aplica los puntos enviados desde la pestaña Points de la app: { op: 'save', point: {...} }.
@@ -266,7 +277,7 @@ function applyPointOperations(operations) {
       if (field === "point") return code;
       if (!Object.prototype.hasOwnProperty.call(point, field)) return undefined;
       const raw = point[field];
-      if (field === "quantite") return raw === "" || raw === null || raw === undefined || isNaN(Number(raw)) ? "" : Number(raw);
+      if (field === "quantite" || field === "x" || field === "y") return raw === "" || raw === null || raw === undefined || isNaN(Number(raw)) ? "" : Number(raw);
       if (field === "zone" || field === "num_point") return pointCellValue(field, raw);
       return asPlainText(raw === undefined || raw === null ? "" : String(raw).trim());
     };
@@ -295,6 +306,56 @@ function applyPointOperations(operations) {
       sheet.getRange(lastUsedRow + 1, 1, 1, headers.length).setValues([row]);
     }
   });
+}
+
+// ============================================================
+// PLANOS: un archivo por piso en la carpeta "Plans" de la carpeta "Lightman" de Drive,
+// nombrado con el piso ("Étage 9.pdf", "Étage SS1.png"). Se puede fijar otra carpeta con la
+// propiedad del script PLANS_FOLDER_ID. Solo se leen; nunca se modifican.
+// ============================================================
+const PLANS_PARENT_FOLDER = "Lightman";
+const PLANS_FOLDER = "Plans";
+const PLAN_TYPES = /^(application\/pdf|image\/png|image\/jpeg)$/;
+
+// "Étage 9.pdf" -> "9"; "Étage ASC. # 22.png" -> "ASC. # 22"; "9.pdf" -> "9"
+function planEtageFromName(name) {
+  const match = /^(?:[ée]tage|etage|piso|floor|plan)?\s*(.+?)\s*\.(pdf|png|jpe?g)$/i.exec(String(name || "").trim());
+  return match ? match[1].trim() : "";
+}
+
+function getPlansFolder() {
+  const id = PropertiesService.getScriptProperties().getProperty("PLANS_FOLDER_ID");
+  if (id) return DriveApp.getFolderById(id);
+  const parents = DriveApp.getFoldersByName(PLANS_PARENT_FOLDER);
+  while (parents.hasNext()) {
+    const children = parents.next().getFoldersByName(PLANS_FOLDER);
+    if (children.hasNext()) return children.next();
+  }
+  return null;
+}
+
+// Planos disponibles: [{ etage, id, name, mimeType, updated }]
+function listPlans() {
+  const folder = getPlansFolder();
+  if (!folder) return [];
+  const plans = [];
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const etage = planEtageFromName(file.getName());
+    const mimeType = file.getMimeType();
+    if (!etage || !PLAN_TYPES.test(mimeType) || (file.isTrashed && file.isTrashed())) continue;
+    plans.push({ etage: etage, id: file.getId(), name: file.getName(), mimeType: mimeType, updated: file.getLastUpdated().toISOString() });
+  }
+  return plans;
+}
+
+// Contenido de un plano en base64. Solo los archivos de la carpeta de planos.
+function readPlan(fileId) {
+  const plan = listPlans().find(item => item.id === fileId);
+  if (!plan) throw new Error("Plan introuvable");
+  const bytes = DriveApp.getFileById(fileId).getBlob().getBytes();
+  return { id: plan.id, etage: plan.etage, mimeType: plan.mimeType, updated: plan.updated, data: Utilities.base64Encode(bytes) };
 }
 
 const NOTES_HEADERS = ["Id", "Texte", "Couleur", "Terminée", "Créée le"];
@@ -430,6 +491,10 @@ function doPost(e) {
     if (action === 'getData') return buildDataResponse({ readOnly: access === 'read' });
     // Con el token de lectura no se escribe nada
     if (access !== 'full') throw new Error("Ce jeton permet seulement de consulter les données.");
+
+    // Planos: solo lectura, sin bloqueo
+    if (action === 'getPlans') return createJsonResponse({ status: 'success', plans: listPlans() });
+    if (action === 'getPlan') return createJsonResponse({ status: 'success', plan: readPlan(String(data.fileId || "")) });
 
     // Solo una escritura a la vez: dos envíos simultáneos podrían pisarse en la misma fila
     lock = LockService.getScriptLock();

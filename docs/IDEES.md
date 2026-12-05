@@ -103,7 +103,7 @@ El plano solo dice **dónde**. La categoría, la descripción y la cantidad est�
 - **Obligatorias:** Point, Étage, Id y Quantité.
 - **Quantité:** las luces instaladas en el punto. Al cambiar una lámpara se cambian todas sus luces (si se quema 1 de 3 neones, se cambian los 3), así que coincide con la cantidad de cada reemplazo en Registros.
 - **Catégorie y Description:** repiten el catálogo para que la hoja se lea sola; la app las rellena a partir del Id.
-- **X e Y:** quedan vacías hasta la etapa 2. La app las rellena al tocar el plano, en % del ancho y del alto desde la esquina superior izquierda.
+- **X e Y:** posición en el plano, en % del ancho y del alto desde la esquina superior izquierda. La app las rellena al colocar el punto en la tarjeta "Plan de l'étage"; vacías = el punto aún no está en el plano.
 
 ### Relación entre Points y Registros
 
@@ -125,7 +125,7 @@ Es una relación **uno a muchos** por la columna **Point**: una fila en Points, 
 
 **Pestaña Points de la app (ya hecho):** para agregar los puntos marcados en el plano sin abrir la hoja ni esperar un reemplazo.
 - Formulario: Étage, Zone y N° point (el código se ve antes de guardar), Emplacement recomendado pero opcional, artículo instalado, cantidad y nota. Si el código ya existe, la app lo avisa y propone abrirlo.
-- Corregir un punto: Emplacement, artículo, cantidad, Actif y nota. El código no se cambia (el historial apunta a él) y X e Y no se tocan.
+- Corregir un punto: Emplacement, artículo, cantidad, Actif y nota. El código no se cambia (el historial apunta a él) y X e Y solo cambian desde el plano.
 - Lista con búsqueda y filtros por piso y zona; al tocar un punto se ven su nota y su historial de reemplazos.
 - Sin conexión, los puntos quedan en el teléfono ("En attente d'envoi") y se envían al volver la red, como las notas.
 - Saisie usa Points: sugiere sus zonas y números aunque nunca se hayan registrado, muestra el Emplacement junto al código y, si aún no se eligió artículo, propone el artículo y la cantidad del punto.
@@ -156,10 +156,17 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
 
 ### Etapa 2: plano interactivo
 
+**Primera versión (ya hecha, probada con un plano de prueba):**
+- **Planos en Drive:** carpeta **Lightman › Plans**, un archivo por piso nombrado con el piso (`Étage 9.pdf`, `Étage SS1.png`). PDF (primera página), PNG o JPG. Apps Script solo los lee (acciones `getPlans` y `getPlan`, con el token completo). Otra carpeta: propiedad del script `PLANS_FOLDER_ID`.
+- **En la pestaña Points, tarjeta "Plan de l'étage":** se elige el piso; un PDF se convierte en la app a imagen de 2400 px (pdf.js) y se guarda en el teléfono (caché `lightman-plans`) para verlo sin conexión. Si el archivo cambia en Drive, se descarga de nuevo.
+- **Zoom** con botones (hasta ×4) y desplazamiento con los dedos.
+- **Placer un point:** se toca el plano y se indica la zona y el número; un punto ya existente se coloca ahí, uno nuevo se crea (Emplacement opcional). X e Y se guardan en Points en % del ancho y del alto.
+- **Tocar un punto:** su ficha (Emplacement, artículo, nota e historial) con Modifier, Déplacer, Retirer du plan. En pantalla ancha, la ficha va a la derecha del plano.
+
+**Falta:**
 - **Vista "Plan":** eliges el piso y aparece el plano (a partir del PDF) con sus puntos, con zoom y desplazamiento con los dedos.
 - **Puntos iluminados:** los que tuvieron cambios en el periodo elegido (mes, 3 meses, año o todo) se encienden, más intensos cuantos más cambios tienen. Los demás quedan en gris.
 - **Al tocar un punto:** se abre su ficha; al buscar un código, el plano se centra en él.
-- **Modo edición:** se toca el plano para colocar un punto o se arrastra para moverlo.
 - **Desde Saisie:** se puede elegir el punto directamente en el plano.
 - **Planos:** **nunca en el repositorio, que es público.** Se guardan en una carpeta de Google Drive y se suben desde la app.
 - **Por definir:**

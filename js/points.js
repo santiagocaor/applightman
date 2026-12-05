@@ -1,7 +1,7 @@
 // js/points.js — Pestaña Points: crear y corregir los puntos del plano sin abrir la hoja
 import * as store from './store.js';
 import * as ui from './ui.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, naturalCompare, parseRecordDate } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -145,7 +145,7 @@ function resetForm(keepPlace = true) {
     updateCodeHint();
 }
 
-function editPoint(code) {
+export function editPoint(code) {
     const point = store.findPoint(code);
     if (!point) return;
     setMode(point.point);
@@ -198,7 +198,10 @@ async function onSubmit(event) {
         description: article?.dataset.description || '',
         quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : '',
         actif: editingCode && els.actif ? els.actif.value : 'Oui',
-        note: String(els.note?.value ?? '').trim()
+        note: String(els.note?.value ?? '').trim(),
+        // La posición en el plano no se edita aquí: se conserva
+        x: previous ? previous.x : '',
+        y: previous ? previous.y : ''
     };
     store.savePoint(point);
     ui.showToast(editingCode ? `Point ${code} modifié.` : `Point ${code} enregistré.`, 'success');
@@ -210,17 +213,17 @@ async function onSubmit(event) {
 
 // ---------- Lista ----------
 
-function fact(icon, text) {
+export function fact(icon, text) {
     if (!text) return '';
     return `<li class="hr-fact"><span aria-hidden="true" class="material-symbols-rounded">${icon}</span><span>${escapeHtml(text)}</span></li>`;
 }
 
-function formatDay(value) {
+export function formatDay(value) {
     const date = parseRecordDate(value);
     return date ? date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : String(value ?? '');
 }
 
-function historyHtml(records) {
+export function historyHtml(records) {
     if (records.length === 0) return '<p class="help-text" style="margin: 0.5rem 0 0;">Aucun remplacement enregistré à ce point.</p>';
     return `<ul class="point-history">${records.map(r => {
         const article = r.description || r.id_item;
@@ -229,13 +232,17 @@ function historyHtml(records) {
     }).join('')}</ul>`;
 }
 
+export function historySummary(history) {
+    const last = history[0];
+    return history.length
+        ? `${history.length} remplacement${history.length > 1 ? 's' : ''} · dernier : ${formatDay(last.fecha || last.date)}`
+        : 'Aucun remplacement';
+}
+
 function pointItemHtml(point, records) {
     const history = pointHistory(records, point.point);
     const article = point.description || point.id_item;
-    const last = history[0];
-    const summary = history.length
-        ? `${history.length} remplacement${history.length > 1 ? 's' : ''} · dernier : ${formatDay(last.fecha || last.date)}`
-        : 'Aucun remplacement';
+    const summary = historySummary(history);
     const badges = [
         point.isPending ? '<span class="point-badge pending">En attente d\'envoi</span>' : '',
         isPointActive(point) ? '' : '<span class="point-badge inactive">Inactif</span>'
@@ -252,6 +259,7 @@ function pointItemHtml(point, records) {
                     ${fact('pin_drop', point.emplacement)}
                     ${fact('local_offer', article)}
                     ${fact('history', summary)}
+                    ${isPointPlaced(point) ? fact('map', 'Placé sur le plan') : ''}
                 </ul>
             </summary>
             <div class="point-detail">

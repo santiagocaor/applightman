@@ -904,7 +904,37 @@ export function normalizePointRow(row = {}) {
     point.point = (point.point || pointCode(point.etage, point.zone, point.num_point)).toUpperCase().replace(/\s+/g, '');
     const quantity = Number(row.quantite);
     point.quantite = row.quantite === '' || row.quantite === null || row.quantite === undefined || !Number.isFinite(quantity) ? '' : quantity;
+    point.x = planCoordinate(row.x);
+    point.y = planCoordinate(row.y);
     return point;
+}
+
+// Posición en el plano, en % del ancho o del alto (0 a 100, dos decimales); '' si no está colocado
+export function planCoordinate(value) {
+    if (value === '' || value === null || value === undefined) return '';
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '';
+    return Math.round(Math.min(100, Math.max(0, number)) * 100) / 100;
+}
+
+export function isPointPlaced(point) {
+    return point?.x !== '' && point?.y !== '' && point?.x !== undefined && point?.y !== undefined;
+}
+
+// Toque en el plano -> posición en % de la imagen (rect = getBoundingClientRect de la imagen)
+export function planPosition(clientX, clientY, rect) {
+    if (!rect || !rect.width || !rect.height) return null;
+    return {
+        x: planCoordinate(((clientX - rect.left) / rect.width) * 100),
+        y: planCoordinate(((clientY - rect.top) / rect.height) * 100)
+    };
+}
+
+// Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
+export function planForEtage(plans, etage) {
+    const key = pointFloor(etage);
+    if (!key) return null;
+    return (plans || []).find(plan => pointFloor(plan.etage) === key) || null;
 }
 
 export function isPointActive(point) {

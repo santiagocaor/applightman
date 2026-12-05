@@ -4,6 +4,7 @@ import * as ui from './ui.js';
 import * as charts from './charts.js';
 import * as api from './api.js';
 import * as points from './points.js';
+import * as plan from './plan.js';
 import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode, pointAfterReferenceChange } from './utils.js';
 
 const ThemeManager = {
@@ -78,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     store.onNotesChanged(debounce(() => api.syncNotes(), 400));
     store.onPointsChanged(debounce(() => api.syncPoints(), 400));
     points.initPoints();
+    plan.initPlan();
     window.addEventListener('online', () => {
         ui.updateSyncBadge();
         api.syncOfflineQueue();
@@ -183,6 +185,7 @@ function setupEventListeners() {
                     ui.renderNotes();
                 } else if (targetId === 'view-points') {
                     points.renderPointsList();
+                    plan.openPlanView();
                 }
             }
         }
