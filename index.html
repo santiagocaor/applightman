@@ -553,7 +553,18 @@
                                 <option value="all">Toutes les catégories</option>
                             </select>
                         </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="filter-history-point"
+                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">location_on</span> Emplacement</label>
+                            <select id="filter-history-point" aria-describedby="filter-history-point-hint"
+                                style="font-size: 0.85rem; padding: 0.4rem; height: 36px;">
+                                <option value="all">Tous</option>
+                                <option value="missing">Sans emplacement</option>
+                                <option value="located">Avec emplacement</option>
+                            </select>
+                        </div>
                     </div>
+                    <p id="filter-history-point-hint" class="help-text hidden-field" style="margin: 0 0 0.75rem; font-size: 0.8rem;"></p>
                     <button id="clear-history-filters-btn" class="btn-secondary"
                         style="width: 100%; font-size: 0.85rem; padding: 0.4rem 0.75rem;">
                         <span aria-hidden="true" class="material-symbols-rounded">restart_alt</span> Réinitialiser les filtres

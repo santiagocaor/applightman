@@ -47,6 +47,9 @@ import {
     normalizeZone,
     normalizePointNumber,
     pointCode,
+    pointFloor,
+    locationTrackingStart,
+    filterByLocation,
     zonesForEtage,
     pointNumbersForZone,
     pointHint,
@@ -812,4 +815,29 @@ test('el mismo artículo en dos puntos distintos del mismo bon no es un duplicad
     // Sin punto en una de las dos líneas se sigue avisando
     assert.equal(findPossibleDuplicates({ ...first, uuid: 'b', point: '' }, [first]).length, 1);
     assert.match(describeRecordLine(first), /Étage 10 · Point 10-Z24-05/);
+});
+
+test('pointFloor quita espacios y signos del piso, y el código de un ascensor queda limpio', () => {
+    assert.equal(pointFloor('ASC. # 22'), 'ASC22');
+    assert.equal(pointFloor('16A'), '16A');
+    assert.equal(pointFloor('ss1'), 'SS1');
+    assert.equal(pointCode('ASC. # 22', 'cab', '1'), 'ASC22-CAB-01');
+    assert.equal(pointCode('RDC', 'Z1', '4'), 'RDC-Z1-04');
+});
+
+test('"Sans emplacement" muestra las líneas sin código desde el primer cambio ubicado', () => {
+    const records = [
+        { uuid: 'a', fecha: '2026-11-20', tache: 'Tournée' },
+        { uuid: 'b', fecha: '2026-12-01', tache: 'Tournée', zone: 'Z109E', point: '9-Z109E-01' },
+        { uuid: 'c', fecha: '2026-12-01', tache: 'Bon de travail' },
+        { uuid: 'd', fecha: '2026-12-02', tache: 'Tournée', zone: 'MONTROYAL' },
+        { uuid: 'e', fecha: '2026-12-03', tache: 'Réception de matériel' },
+        { uuid: 'f', fecha: '2026-12-04', tache: 'Tournée' }
+    ];
+    assert.equal(locationTrackingStart(records), '2026-12-01');
+    assert.deepEqual(filterByLocation(records, 'missing').map(r => r.uuid), ['c', 'd', 'f']);
+    assert.deepEqual(filterByLocation(records, 'located').map(r => r.uuid), ['b']);
+    assert.equal(filterByLocation(records, 'all').length, 6);
+    assert.deepEqual(filterByLocation([{ fecha: '2026-12-01' }], 'missing'), []);
+    assert.equal(locationTrackingStart([]), '');
 });

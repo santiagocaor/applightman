@@ -77,7 +77,7 @@ Deben pedirse con el mínimo de esfuerzo: un toque, con un valor por defecto cua
 - **Formato:** sin espacios ni acentos, en mayúsculas, con números de 2 cifras (`SS1-Z10-02`, `16A-Z03-01`, `RDC-Z01-04`).
 - **Un código no se cambia ni se reutiliza:** si un punto desaparece, se marca `Actif = Non`.
 - **Lugares sin zona:** abreviación fija (`12-ESC-01`).
-- **Ascensores:** cada cabina es un punto (`ASC22`).
+- **Ascensores:** el étage es la cabina y en el código va sin espacios ni signos: `ASC. # 22` da `ASC22-CAB-01`.
 
 ### Encontrar un punto en el plano
 
