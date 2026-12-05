@@ -661,7 +661,7 @@ test('el reporte mensual cuenta los ascensores juntos', () => {
     assert.deepEqual(report.etages, [{ name: 'Ascenseurs', total: 7 }, { name: '2', total: 5 }]);
 });
 
-const line = (over = {}) => ({ uuid: 'a', fecha: '2026-10-22', tache: 'Bon de travail', num_bon: '119275977', etage: '18', locataire: 'Vox Data', id_item: 'FC-24', description: 'F32T8/TL935/ALTO', quantite: 36, ...over });
+const line = (over = {}) => ({ uuid: 'a', fecha: '2026-10-22', tache: 'Bon de travail', num_bon: '119275977', etage: '18', locataire: 'Client Alpha', id_item: 'FC-24', description: 'F32T8/TL935/ALTO', quantite: 36, ...over });
 
 test('findPossibleDuplicates encuentra el mismo reemplazo aunque cambie la cantidad', () => {
     const existing = [line()];
@@ -683,9 +683,9 @@ test('findPossibleDuplicates no compara un registro en edición consigo mismo', 
 });
 
 test('findPossibleDuplicates sin número compara el tipo de tarea y el locataire', () => {
-    const noNumber = { uuid: 'x', fecha: '2026-10-22', tache: 'Remplacement', etage: '2', locataire: 'BGO', id_item: 'PL-02', quantite: 2 };
+    const noNumber = { uuid: 'x', fecha: '2026-10-22', tache: 'Remplacement', etage: '2', locataire: 'Client Beta', id_item: 'PL-02', quantite: 2 };
     assert.equal(findPossibleDuplicates({ ...noNumber, uuid: 'y' }, [noNumber]).length, 1);
-    assert.deepEqual(findPossibleDuplicates({ ...noNumber, uuid: 'y', locataire: 'Sun Life' }, [noNumber]), []);
+    assert.deepEqual(findPossibleDuplicates({ ...noNumber, uuid: 'y', locataire: 'Client Gamma' }, [noNumber]), []);
 });
 
 test('describeRecordLine resume la línea para el aviso', () => {
