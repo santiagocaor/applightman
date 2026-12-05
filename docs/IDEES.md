@@ -157,7 +157,7 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
 ### Etapa 2: plano interactivo
 
 **Primera versión (ya hecha, probada con un plano de prueba):**
-- **Planos en Drive:** carpeta **Lightman › Plans**, un archivo por piso nombrado con el piso (`Étage 9.pdf`, `Étage SS1.png`). PDF (primera página), PNG o JPG. Apps Script solo los lee (acciones `getPlans` y `getPlan`, con el token completo). Otra carpeta: propiedad del script `PLANS_FOLDER_ID`.
+- **Planos en Drive:** carpeta **Lightman › Plans**, un archivo por piso nombrado con el piso (`Étage 9.pdf`, `Étage SS1.png`). PDF (primera página), PNG o JPG. Apps Script solo los lee (acciones `getPlans` y `getPlan`, con el token completo). Otra carpeta: propiedad del script `PLANS_FOLDER_ID`. **La primera vez hay que autorizar Drive:** en el editor de Apps Script se ejecuta `listPlans` y se aceptan los permisos (sin eso, la app muestra « Autorisez l'accès à Google Drive »).
 - **En la pestaña Points, tarjeta "Plan de l'étage":** se elige el piso; un PDF se convierte en la app a imagen de 2400 px (pdf.js) y se guarda en el teléfono (caché `lightman-plans`) para verlo sin conexión. Si el archivo cambia en Drive, se descarga de nuevo.
 - **Zoom** con botones (hasta ×4) y desplazamiento con los dedos.
 - **Placer un point:** se toca el plano y se indica la zona y el número; un punto ya existente se coloca ahí, uno nuevo se crea (Emplacement opcional). X e Y se guardan en Points en % del ancho y del alto.
