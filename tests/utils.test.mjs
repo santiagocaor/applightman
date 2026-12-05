@@ -9,6 +9,9 @@ import {
     isPointPlaced,
     planPosition,
     planForEtage,
+    pointReplacementCounts,
+    heatSince,
+    heatLevel,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -920,4 +923,32 @@ test('planForEtage encuentra el plano del piso aunque el nombre tenga signos', (
     assert.equal(planForEtage(plans, 'ASC. #22').id, 'b');
     assert.equal(planForEtage(plans, '10'), null);
     assert.equal(planForEtage(plans, ''), null);
+});
+
+test('pointReplacementCounts cuenta los registros de cada punto desde una fecha', () => {
+    const records = [
+        { point: '9-Z15-02', fecha: '2026-11-20', quantite: 3 },
+        { point: '9-z15-02', fecha: '2026-06-01', quantite: 1 },
+        { point: '9-Z36-21', fecha: '2025-01-10' },
+        { point: '', fecha: '2026-11-01' }
+    ];
+    const all = pointReplacementCounts(records);
+    assert.equal(all.get('9-Z15-02'), 2);
+    assert.equal(all.get('9-Z36-21'), 1);
+    assert.equal(all.size, 2);
+    const recent = pointReplacementCounts(records, '2026-09-05');
+    assert.equal(recent.get('9-Z15-02'), 1);
+    assert.equal(recent.has('9-Z36-21'), false);
+});
+
+test('heatSince da el primer día del periodo, o vacío para todo', () => {
+    const today = new Date(2026, 11, 5);
+    assert.equal(heatSince('3', today), '2026-09-05');
+    assert.equal(heatSince('12', today), '2025-12-05');
+    assert.equal(heatSince('all', today), '');
+    assert.equal(heatSince('categorie', today), '');
+});
+
+test('heatLevel agrupa los cambios en cuatro niveles', () => {
+    assert.deepEqual([0, 1, 2, 3, 4, 9].map(heatLevel), [0, 1, 2, 2, 3, 3]);
 });

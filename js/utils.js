@@ -950,6 +950,36 @@ export function pointHistory(records, code) {
         .sort((a, b) => String(toDateOnly(b.fecha || b.date)).localeCompare(String(toDateOnly(a.fecha || a.date))));
 }
 
+// Plano "por remplazos": cuántas veces se cambió cada punto desde una fecha ('' = desde siempre).
+// Cada registro cuenta como un cambio, sea cual sea la cantidad.
+export function pointReplacementCounts(records, since = '') {
+    const counts = new Map();
+    (records || []).forEach(record => {
+        const code = String(record.point ?? '').trim().toUpperCase();
+        if (!code) return;
+        if (since && toDateOnly(record.fecha || record.date) < since) return;
+        counts.set(code, (counts.get(code) || 0) + 1);
+    });
+    return counts;
+}
+
+// Primer día del periodo: hace N meses ('3', '6', '12'), o '' para todo el historial
+export function heatSince(period, today = new Date()) {
+    const months = Number(period);
+    if (!Number.isInteger(months) || months <= 0) return '';
+    const start = new Date(today.getFullYear(), today.getMonth() - months, today.getDate());
+    return localDateString(start);
+}
+
+// 0 = ningún cambio, 1 = uno, 2 = dos o tres, 3 = cuatro o más
+export function heatLevel(count) {
+    const n = Number(count) || 0;
+    if (n <= 0) return 0;
+    if (n === 1) return 1;
+    if (n <= 3) return 2;
+    return 3;
+}
+
 // Lista de la pestaña Points: por piso, zona y texto libre (código, emplacement, artículo o nota)
 export function filterPoints(points, { etage = 'all', zone = 'all', search = '' } = {}) {
     const term = String(search ?? '').trim().toLowerCase();
