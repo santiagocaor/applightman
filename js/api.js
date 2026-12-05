@@ -3,6 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as charts from './charts.js';
 import * as points from './points.js';
+import * as plan from './plan.js';
 
 // Apps Script puede tardar en arrancar, pero con mala señal la pantalla no debe quedar bloqueada
 const REQUEST_TIMEOUT_MS = 30000;
@@ -54,7 +55,8 @@ export function refreshViews() {
         charts.populateFilters,
         charts.updateDashboard,
         ui.renderHistory,
-        points.refreshPointViews
+        points.refreshPointViews,
+        plan.renderPlanMarkers
     ].forEach(render => {
         try {
             render();
@@ -221,6 +223,17 @@ export async function syncNotes() {
     if (store.notesQueue.length > 0) syncNotes();
 }
 
+// Planos (carpeta Lightman › Plans de Drive): la lista y el archivo de un piso
+export async function fetchPlans() {
+    const result = await postToApi({ action: 'getPlans' });
+    return Array.isArray(result.plans) ? result.plans : [];
+}
+
+export async function fetchPlanFile(fileId) {
+    const result = await postToApi({ action: 'getPlan', fileId });
+    return result.plan;
+}
+
 let pointsSupported = false;
 let isSyncingPoints = false;
 
@@ -244,6 +257,7 @@ export async function syncPoints() {
         store.markPointsSynced(lastSeq);
         if (Array.isArray(result.points)) store.applyServerPoints(result.points);
         points.refreshPointViews();
+        plan.renderPlanMarkers();
     } catch (error) {
         console.error("Points Sync Error:", error);
         ui.showToast(`Points : envoi impossible pour le moment (${error.message}). Ils restent sur l'appareil.`, "warning");

@@ -1,6 +1,6 @@
 // Cambiar la versión solo sirve para limpiar la caché: los archivos de la app se piden primero a la red,
 // de modo que cada despliegue llega a los dispositivos instalados sin tocar este archivo.
-const CACHE_NAME = 'lightman-cache-v122';
+const CACHE_NAME = 'lightman-cache-v123';
 
 // Con mala señal no se espera a la red más de este tiempo si hay una copia guardada
 const NETWORK_TIMEOUT_MS = 3000;
@@ -16,6 +16,7 @@ const CORE_URLS = [
   './js/charts.js',
   './js/api.js',
   './js/points.js',
+  './js/plan.js',
   './manifest.json',
   './assets/img/lightman_car.png',
   './assets/img/icon-192.png',
@@ -48,7 +49,8 @@ self.addEventListener('activate', event => {
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cache => {
-          if (cache !== CACHE_NAME) {
+          // Los planos guardados para usar sin conexión se conservan entre versiones
+          if (cache !== CACHE_NAME && cache !== 'lightman-plans') {
             console.log('ServiceWorker: Borrando caché antigua:', cache);
             return caches.delete(cache);
           }

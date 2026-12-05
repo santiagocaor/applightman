@@ -5,6 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     escapeHtml,
+    planCoordinate,
+    isPointPlaced,
+    planPosition,
+    planForEtage,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -896,4 +900,24 @@ test('pointAfterReferenceChange pasa el punto al artículo nuevo, o null si ya l
     assert.equal(pointAfterReferenceChange(point, { id_item: 'HL-16', description: 'MR16', quantite: 1 }), null);
     assert.equal(pointAfterReferenceChange(null, { id_item: 'LD-15' }), null);
     assert.equal(pointAfterReferenceChange(point, { quantite: 2 }), null);
+});
+
+test('coordenadas del plano: porcentaje entre 0 y 100 con dos decimales', () => {
+    assert.equal(planCoordinate('12.3456'), 12.35);
+    assert.equal(planCoordinate(-4), 0);
+    assert.equal(planCoordinate(140), 100);
+    assert.equal(planCoordinate(''), '');
+    assert.equal(planCoordinate('abc'), '');
+    assert.deepEqual(planPosition(150, 75, { left: 100, top: 50, width: 200, height: 100 }), { x: 25, y: 25 });
+    assert.equal(planPosition(1, 1, { left: 0, top: 0, width: 0, height: 0 }), null);
+    assert.equal(isPointPlaced(normalizePointRow({ point: 'A', x: 0, y: 5 })), true);
+    assert.equal(isPointPlaced(normalizePointRow({ point: 'A', x: '', y: 5 })), false);
+});
+
+test('planForEtage encuentra el plano del piso aunque el nombre tenga signos', () => {
+    const plans = [{ etage: '9', id: 'a' }, { etage: 'ASC. # 22', id: 'b' }];
+    assert.equal(planForEtage(plans, '9').id, 'a');
+    assert.equal(planForEtage(plans, 'ASC. #22').id, 'b');
+    assert.equal(planForEtage(plans, '10'), null);
+    assert.equal(planForEtage(plans, ''), null);
 });

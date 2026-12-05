@@ -89,7 +89,21 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
     };
     let generated = 0;
     const props = {};
+    // Drive simulado: carpeta Lightman › Plans con los archivos de drive.files
+    const drive = { files: [] };
+    const fileOf = (f) => ({
+        getName: () => f.name, getId: () => f.id, getMimeType: () => f.mimeType, isTrashed: () => false,
+        getLastUpdated: () => new Date('2026-12-05T12:00:00Z'), getBlob: () => ({ getBytes: () => [...Buffer.from(f.content || '')] })
+    });
+    const iterator = (items) => { let i = 0; return { hasNext: () => i < items.length, next: () => items[i++] }; };
+    const plansFolder = { getFiles: () => iterator(drive.files.map(fileOf)) };
+    const DriveApp = {
+        getFoldersByName: (name) => iterator(name === 'Lightman' ? [{ getFoldersByName: (n) => iterator(n === 'Plans' ? [plansFolder] : []) }] : []),
+        getFolderById: () => plansFolder,
+        getFileById: (id) => fileOf(drive.files.find(f => f.id === id))
+    };
     const context = vm.createContext({
+        DriveApp,
         SpreadsheetApp: {
             CopyPasteType: { PASTE_FORMULA: 'PASTE_FORMULA' },
             flush() {},
@@ -111,6 +125,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
         Utilities: {
             getUuid: () => `gen-${++generated}`,
             // Igual que Apps Script para el formato 'yyyy-MM-dd': el día en la zona indicada
+            base64Encode: (bytes) => Buffer.from(bytes).toString('base64'),
             formatDate: (date, zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
         },
         ContentService: {
@@ -123,6 +138,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
     return {
         sheets,
         lock,
+        drive,
         post: (body) => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(body) } }).text),
         get: (action = 'getData') => JSON.parse(context.doGet({ parameter: { action } }).text)
     };
@@ -664,7 +680,7 @@ test('un punto creado sin Actif queda Oui y un texto con = no se vuelve fórmula
 test('leer datos envía los puntos con el token completo, pero no con el de lectura', () => {
     const s = setupPoints([POINTS_SHEET_HEADERS, ['21-Z105-37', 21, 'Z105', 7, 'Pasillo', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', 1, 2, '']], { API_TOKEN: 'full', READ_TOKEN: 'read' });
     const full = s.post({ action: 'getData', token: 'full' });
-    assert.deepEqual(full.points, [{ point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '7', emplacement: 'Pasillo', categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, actif: 'Oui', note: '' }]);
+    assert.deepEqual(full.points, [{ point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '7', emplacement: 'Pasillo', categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, actif: 'Oui', note: '', x: 1, y: 2 }]);
     const read = s.post({ action: 'getData', token: 'read' });
     assert.equal(read.points, undefined);
     assert.equal(s.post({ action: 'syncPoints', token: 'read', operations: [{ op: 'save', point: appPoint() }] }).status, 'error');
@@ -680,4 +696,32 @@ test('un punto creado desde la pestaña Points, aunque sin Emplacement, no se bo
     s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p2', zone: 'Z25', num_point: '11', point: '10-Z25-11' })] });
     s.post({ action: 'deleteRecord', uuid: 'p2' });
     assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-10']);
+});
+
+test('la app guarda X e Y de un punto y una corrección sin X/Y no los borra', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint({ x: 12.345, y: 67.8 }) }] });
+    assert.deepEqual(s.sheets.Points.rows[1].slice(10, 12), [12.345, 67.8]);
+    const withoutXY = appPoint({ note: 'n' });
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: withoutXY }] });
+    assert.deepEqual(s.sheets.Points.rows[1].slice(10, 13), [12.345, 67.8, 'n']);
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint({ x: '', y: '' }) }] });
+    assert.deepEqual(s.sheets.Points.rows[1].slice(10, 12), ['', '']);
+});
+
+test('planos: lista de la carpeta Lightman › Plans por piso y lectura solo de esos archivos', () => {
+    const s = setup([], { API_TOKEN: 'full', READ_TOKEN: 'read' });
+    s.drive.files = [
+        { id: 'p9', name: 'Étage 9.pdf', mimeType: 'application/pdf', content: '%PDF-1.4' },
+        { id: 'pss', name: 'Étage SS1.png', mimeType: 'image/png', content: 'png' },
+        { id: 'txt', name: 'notes.txt', mimeType: 'text/plain', content: 'x' }
+    ];
+    const list = s.post({ action: 'getPlans', token: 'full' });
+    assert.equal(list.status, 'success');
+    assert.deepEqual(list.plans.map(p => [p.etage, p.id, p.mimeType]), [['9', 'p9', 'application/pdf'], ['SS1', 'pss', 'image/png']]);
+    const plan = s.post({ action: 'getPlan', token: 'full', fileId: 'p9' });
+    assert.equal(Buffer.from(plan.plan.data, 'base64').toString(), '%PDF-1.4');
+    assert.equal(s.post({ action: 'getPlan', token: 'full', fileId: 'txt' }).status, 'error');
+    assert.equal(s.post({ action: 'getPlans', token: 'read' }).status, 'error');
+    assert.equal(s.lock.taken, 0);
 });
