@@ -250,9 +250,14 @@ export function normalizePointNumber(value) {
     return /^\d+$/.test(text) ? text.padStart(2, '0') : text;
 }
 
+// Piso tal como va en el código: sin espacios ni signos ("ASC. # 22" -> "ASC22", "16A" igual)
+export function pointFloor(etage) {
+    return String(etage ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 // Código completo del punto; vacío si falta el piso, la zona o el número
 export function pointCode(etage, zone, number) {
-    const floor = String(etage ?? '').trim();
+    const floor = pointFloor(etage);
     const z = normalizeZone(zone);
     const n = normalizePointNumber(number);
     return floor && z && n ? `${floor}-${z}-${n}` : '';
@@ -283,6 +288,33 @@ export function pointNumbersForZone(records, etage, zone) {
         if (n) numbers.add(n);
     });
     return [...numbers].sort(naturalCompare);
+}
+
+// Fecha (AAAA-MM-DD) del primer registro con zona o punto: desde ahí se empezó a ubicar los cambios.
+// Vacío si todavía no hay ninguno.
+export function locationTrackingStart(records) {
+    let first = '';
+    records.forEach(record => {
+        if (!String(record.zone ?? '').trim() && !String(record.point ?? '').trim()) return;
+        const day = toDateOnly(record.fecha || record.date);
+        if (day && (!first || day < first)) first = day;
+    });
+    return first;
+}
+
+// Filtro de ubicación del Historique: 'missing' = sin código de punto (aunque tenga zona) desde que se
+// empezó a ubicar los cambios; 'located' = con código de punto; 'all' = sin filtro
+export function filterByLocation(records, mode = 'all') {
+    if (mode === 'located') return records.filter(record => String(record.point ?? '').trim());
+    if (mode !== 'missing') return records;
+    const start = locationTrackingStart(records);
+    if (!start) return [];
+    return records.filter(record => {
+        // Una recepción de material no es un cambio de luces: no tiene ubicación
+        if (String(record.point ?? '').trim() || isReceptionTask(record.tache)) return false;
+        const day = toDateOnly(record.fecha || record.date);
+        return Boolean(day) && day >= start;
+    });
 }
 
 // Texto bajo los campos: el código que se guardará, o lo que falta para formarlo

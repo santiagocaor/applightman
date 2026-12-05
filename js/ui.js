@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint } from './utils.js';
+import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -62,6 +62,7 @@ export const elements = {
     filterHistoryLocataire: document.getElementById('filter-history-locataire'),
     filterHistoryTache: document.getElementById('filter-history-tache'),
     filterHistoryCategorie: document.getElementById('filter-history-categorie'),
+    filterHistoryPoint: document.getElementById('filter-history-point'),
     clearHistoryFiltersBtn: document.getElementById('clear-history-filters-btn'),
     
     noteTextInput: document.getElementById('note-text'),
@@ -934,7 +935,8 @@ function updateHistoryActiveFilters(searchText) {
         [elements.filterHistoryEtage, 'Étage'],
         [elements.filterHistoryLocataire, 'Locataire'],
         [elements.filterHistoryTache, 'Tâche'],
-        [elements.filterHistoryCategorie, 'Catégorie']
+        [elements.filterHistoryCategorie, 'Catégorie'],
+        [elements.filterHistoryPoint, 'Emplacement']
     ];
     const selects = defs
         .filter(([control]) => control && control.value !== 'all')
@@ -1003,6 +1005,17 @@ export function exportHistoryCsv() {
     showToast(`${pluralize(lastFilteredHistory.length, 'ligne exportée', 'lignes exportées')}.`, "success");
 }
 
+// Bajo los filtros: desde qué día cuenta "Sans emplacement"
+function updatePointFilterHint(mode) {
+    const hint = document.getElementById('filter-history-point-hint');
+    if (!hint) return;
+    const start = mode === 'missing' ? locationTrackingStart(store.getAllRecords()) : '';
+    hint.textContent = mode !== 'missing' ? ''
+        : start ? `Lignes sans code de point depuis le ${formatHistoryDate(start)}, premier remplacement localisé.`
+        : "Aucun remplacement n'a encore de zone : rien à compléter.";
+    hint.classList.toggle('hidden-field', !hint.textContent);
+}
+
 export function renderHistory() {
     if (!elements.historyContainer) return;
 
@@ -1019,6 +1032,9 @@ export function renderHistory() {
             categorie: elements.filterHistoryCategorie ? elements.filterHistoryCategorie.value : 'all'
         });
     }
+    const pointMode = elements.filterHistoryPoint ? elements.filterHistoryPoint.value : 'all';
+    history = filterByLocation(history, pointMode);
+    updatePointFilterHint(pointMode);
 
     const searchText = elements.searchHistory ? elements.searchHistory.value.trim() : "";
     const searchVal = searchText.toLowerCase();
@@ -1088,7 +1104,8 @@ export function renderHistory() {
         elements.filterHistoryEtage?.value,
         elements.filterHistoryLocataire?.value,
         elements.filterHistoryTache?.value,
-        elements.filterHistoryCategorie?.value
+        elements.filterHistoryCategorie?.value,
+        elements.filterHistoryPoint?.value
     ]);
     if (filterKey !== historyFilterKey) {
         historyFilterKey = filterKey;

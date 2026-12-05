@@ -206,7 +206,8 @@ function setupEventListeners() {
             ui.elements.filterHistoryEtage,
             ui.elements.filterHistoryLocataire,
             ui.elements.filterHistoryTache,
-            ui.elements.filterHistoryCategorie
+            ui.elements.filterHistoryCategorie,
+            ui.elements.filterHistoryPoint
         ].forEach(control => {
             if (control) control.addEventListener('change', charts.onHistoryFiltersChange);
         });
