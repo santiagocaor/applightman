@@ -2321,7 +2321,7 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-.point-edit-btn {
+.point-item .plan-actions {
     margin-top: 0.75rem;
 }
 
@@ -2522,4 +2522,38 @@ input.input-warning {
         max-height: 70vh;
         overflow-y: auto;
     }
+}
+
+/* Puntos del piso que faltan por colocar en el plano */
+.plan-unplaced {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.6rem;
+}
+
+.plan-unplaced-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-right: 0.15rem;
+}
+
+.plan-chip {
+    border: 1px dashed var(--primary);
+    background: var(--bg-card);
+    color: var(--primary);
+    border-radius: 999px;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.plan-chip.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-style: solid;
 }

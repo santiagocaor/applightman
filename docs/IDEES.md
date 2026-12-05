@@ -161,6 +161,7 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
 - **En la pestaña Points, tarjeta "Plan de l'étage":** se elige el piso; un PDF se convierte en la app a imagen de 4000 px (pdf.js) y se guarda en el teléfono (caché `lightman-plans`) para verlo sin conexión. Si el archivo cambia en Drive, se descarga de nuevo.
 - **Zoom** hasta ×12 con dos dedos (o Ctrl + rueda en computadora) y con los botones + / − / plan completo, que flotan en la esquina del plano.
 - **Placer un point:** se toca el plano y se indica la zona y el número; un punto ya existente se coloca ahí, uno nuevo se crea con Emplacement, categoría, artículo, cantidad y nota (todos opcionales). X e Y se guardan en Points en % del ancho y del alto.
+- **Crear primero, ubicar después:** al guardar un punto nuevo, el aviso ofrece "Placer sur le plan"; cada tarjeta de la lista dice "Placé sur le plan" o "Pas encore sur le plan" y tiene el botón "Placer / Déplacer sur le plan". Sobre el plano, "À placer" lista los puntos del piso que faltan: un toque y luego el lugar.
 - **Tocar un punto:** su ficha (Emplacement, artículo, nota e historial) con Modifier, Déplacer, Retirer du plan. En pantalla ancha, la ficha va a la derecha del plano.
 
 **Falta:**
