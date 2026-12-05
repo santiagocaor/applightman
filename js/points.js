@@ -230,7 +230,7 @@ function formatDay(value) {
 function historyHtml(records) {
     if (records.length === 0) return '<p class="help-text" style="margin: 0.5rem 0 0;">Aucun remplacement enregistré à ce point.</p>';
     return `<ul class="point-history">${records.map(r => {
-        const article = [r.description || r.id_item, r.id_item && r.description ? r.id_item : ''].filter(Boolean).join(' — ');
+        const article = r.description || r.id_item;
         const extra = [r.motif, r.produit_retire ? `avant : ${r.produit_retire}` : ''].filter(Boolean).join(' · ');
         return `<li><strong>${escapeHtml(formatDay(r.fecha || r.date))}</strong> · ${escapeHtml(r.quantite)} × ${escapeHtml(article)}${extra ? ` <span class="point-history-extra">(${escapeHtml(extra)})</span>` : ''}</li>`;
     }).join('')}</ul>`;
@@ -238,7 +238,7 @@ function historyHtml(records) {
 
 function pointItemHtml(point, records) {
     const history = pointHistory(records, point.point);
-    const article = [point.description, point.id_item].filter(Boolean).join(' — ');
+    const article = point.description || point.id_item;
     const last = history[0];
     const summary = history.length
         ? `${history.length} remplacement${history.length > 1 ? 's' : ''} · dernier : ${formatDay(last.fecha || last.date)}`
