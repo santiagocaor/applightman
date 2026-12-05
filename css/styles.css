@@ -2343,36 +2343,53 @@ input.input-warning {
     border: 0;
 }
 
-.plan-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+.plan-etage-field {
     margin-bottom: 0.5rem;
 }
 
-.plan-etage-field {
-    flex: 1 1 auto;
-    margin-bottom: 0;
-    min-width: 0;
+/* El plano y, encima, en la esquina inferior derecha, los controles de zoom */
+.plan-stage {
+    position: relative;
 }
 
 .plan-zoom {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    z-index: 4;
     display: flex;
-    gap: 0.25rem;
-    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+}
+
+.plan-zoom-level {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 0.1rem 0;
+    font-variant-numeric: tabular-nums;
 }
 
 .plan-tool {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-card);
+    border: 0;
+    background: transparent;
     color: var(--text-primary);
     cursor: pointer;
+}
+
+.plan-tool + .plan-tool,
+.plan-zoom-level + .plan-tool {
+    border-top: 1px solid var(--border-color);
 }
 
 .plan-tool:disabled {
@@ -2393,6 +2410,8 @@ input.input-warning {
 .plan-viewport {
     position: relative;
     overflow: auto;
+    /* Un dedo desplaza el plano; dos dedos los maneja la app (zoom del plano, no de la página) */
+    touch-action: pan-x pan-y;
     max-height: 70vh;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);

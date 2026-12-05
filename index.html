@@ -604,27 +604,30 @@
         <section id="view-points" class="view">
             <div class="card" id="plan-card">
                 <h2><span aria-hidden="true" class="material-symbols-rounded">map</span> Plan de l'étage</h2>
-                <div class="plan-toolbar">
-                    <div class="form-group plan-etage-field">
-                        <label for="plan-etage" class="visually-hidden">Étage du plan</label>
-                        <select id="plan-etage">
-                            <option value="">Choisissez un plan</option>
-                        </select>
-                    </div>
-                    <div class="plan-zoom" role="group" aria-label="Zoom">
-                        <button type="button" id="plan-zoom-out" class="icon-btn plan-tool" aria-label="Dézoomer"><span aria-hidden="true" class="material-symbols-rounded">zoom_out</span></button>
-                        <button type="button" id="plan-zoom-in" class="icon-btn plan-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">zoom_in</span></button>
-                    </div>
+                <div class="form-group plan-etage-field">
+                    <label for="plan-etage" class="visually-hidden">Étage du plan</label>
+                    <select id="plan-etage">
+                        <option value="">Choisissez un plan</option>
+                    </select>
                 </div>
                 <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
                     <span aria-hidden="true" class="material-symbols-rounded">add_location</span> <span id="plan-place-text">Placer un point</span>
                 </button>
                 <p id="plan-status" class="chart-note" aria-live="polite"></p>
                 <div class="plan-layout">
-                    <div id="plan-viewport" class="plan-viewport hidden-field">
-                        <div id="plan-canvas" class="plan-canvas">
-                            <img id="plan-image" alt="Plan de l'étage" draggable="false">
-                            <div id="plan-markers" class="plan-markers"></div>
+                    <div id="plan-stage" class="plan-stage hidden-field">
+                        <div id="plan-viewport" class="plan-viewport">
+                            <div id="plan-canvas" class="plan-canvas">
+                                <img id="plan-image" alt="Plan de l'étage" draggable="false">
+                                <div id="plan-markers" class="plan-markers"></div>
+                            </div>
+                        </div>
+                        <!-- Zoom sobre el plano, como en un mapa; también con dos dedos -->
+                        <div class="plan-zoom" role="group" aria-label="Zoom du plan">
+                            <button type="button" id="plan-zoom-in" class="plan-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">add</span></button>
+                            <span id="plan-zoom-level" class="plan-zoom-level" aria-live="polite">100 %</span>
+                            <button type="button" id="plan-zoom-out" class="plan-tool" aria-label="Dézoomer"><span aria-hidden="true" class="material-symbols-rounded">remove</span></button>
+                            <button type="button" id="plan-zoom-fit" class="plan-tool" aria-label="Voir tout le plan"><span aria-hidden="true" class="material-symbols-rounded">fit_screen</span></button>
                         </div>
                     </div>
                     <div id="plan-panel" class="plan-panel hidden-field" aria-live="polite"></div>
