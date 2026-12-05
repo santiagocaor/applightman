@@ -520,8 +520,8 @@ const POINTS_SHEET_HEADERS = ['Point', 'Étage', 'Zone', 'N° point', 'Emplaceme
 const RET_HEADERS = [...HEADERS, 'Motif', 'Produit retiré', 'Zone', 'N° point', 'Point'];
 const pointRecord = (over = {}) => ({ uuid: `u${Math.random()}`, fecha: '2026-12-03', etage: '10', categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, zone: 'Z25', num_point: '10', point: '10-Z25-10', ...over });
 
-function setupPoints(pointsRows = [POINTS_SHEET_HEADERS, Array(13).fill('')]) {
-    const s = setup();
+function setupPoints(pointsRows = [POINTS_SHEET_HEADERS, Array(13).fill('')], token = null) {
+    const s = setup([], token);
     s.sheets.Registros.rows = [RET_HEADERS];
     s.sheets.Points = new FakeSheet('Points', pointsRows);
     return s;
@@ -623,4 +623,43 @@ test('al cambiar el punto de un registro, el punto anterior sin registros sale d
     // Una app que no envía el punto no lo cambia ni borra nada
     s.post({ action: 'editRecord', uuid: 'p1', record: { quantite: 2 } });
     assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-11']);
+});
+
+const appPoint = (over = {}) => ({
+    point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '37', emplacement: 'Couloir devant le 2107',
+    categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, actif: 'Oui', note: '', ...over
+});
+
+test('la app crea un punto en Points después de la última fila con código', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS, ['10-Z25-10', '10', 'Z25', '10', '', '', '', '', '', 'Oui', '', '', ''], ['', '', '', '', '', '', '', '', '', '', '', '', '']]);
+    const result = s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint() }] });
+    assert.equal(result.status, 'success');
+    assert.deepEqual(s.sheets.Points.rows[2], ['21-Z105-37', '21', 'Z105', '37', 'Couloir devant le 2107', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', '', '', '']);
+    assert.deepEqual(result.points.map(p => p.point), ['10-Z25-10', '21-Z105-37']);
+    assert.equal(result.points[1].num_point, '37');
+});
+
+test('la app corrige un punto existente sin tocar X ni Y', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS, ['21-Z105-37', '21', 'Z105', '37', '', 'Flux Compact', 'FC-24', 'F32T8', 2, 'Oui', 42.5, 63.1, 'vieja']]);
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint({ quantite: 4, note: '', actif: 'Non' }) }] });
+    assert.equal(s.sheets.Points.rows.length, 2);
+    assert.deepEqual(s.sheets.Points.rows[1], ['21-Z105-37', '21', 'Z105', '37', 'Couloir devant le 2107', 'Flux Compact', 'FC-24', 'F32T8', 4, 'Non', 42.5, 63.1, '']);
+});
+
+test('un punto creado sin Actif queda Oui y un texto con = no se vuelve fórmula', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    const point = appPoint({ emplacement: '=A1' });
+    delete point.actif;
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point }] });
+    assert.equal(s.sheets.Points.rows[1][9], 'Oui');
+    assert.equal(s.sheets.Points.rows[1][4], "'=A1");
+});
+
+test('leer datos envía los puntos con el token completo, pero no con el de lectura', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS, ['21-Z105-37', 21, 'Z105', 7, 'Pasillo', 'Flux Compact', 'FC-24', 'F32T8', 3, 'Oui', 1, 2, '']], { API_TOKEN: 'full', READ_TOKEN: 'read' });
+    const full = s.post({ action: 'getData', token: 'full' });
+    assert.deepEqual(full.points, [{ point: '21-Z105-37', etage: '21', zone: 'Z105', num_point: '7', emplacement: 'Pasillo', categorie: 'Flux Compact', id_item: 'FC-24', description: 'F32T8', quantite: 3, actif: 'Oui', note: '' }]);
+    const read = s.post({ action: 'getData', token: 'read' });
+    assert.equal(read.points, undefined);
+    assert.equal(s.post({ action: 'syncPoints', token: 'read', operations: [{ op: 'save', point: appPoint() }] }).status, 'error');
 });

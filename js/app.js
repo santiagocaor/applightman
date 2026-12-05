@@ -3,6 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as charts from './charts.js';
 import * as api from './api.js';
+import * as points from './points.js';
 import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode } from './utils.js';
 
 const ThemeManager = {
@@ -75,10 +76,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
     // Cada cambio de nota se envía a la hoja; varios cambios seguidos salen en un solo envío
     store.onNotesChanged(debounce(() => api.syncNotes(), 400));
+    store.onPointsChanged(debounce(() => api.syncPoints(), 400));
+    points.initPoints();
     window.addEventListener('online', () => {
         ui.updateSyncBadge();
         api.syncOfflineQueue();
         api.syncNotes();
+        api.syncPoints();
     });
     window.addEventListener('offline', () => ui.updateSyncBadge());
 
@@ -177,6 +181,8 @@ function setupEventListeners() {
                     ui.renderHistory();
                 } else if (targetId === 'view-notes') {
                     ui.renderNotes();
+                } else if (targetId === 'view-points') {
+                    points.renderPointsList();
                 }
             }
         }

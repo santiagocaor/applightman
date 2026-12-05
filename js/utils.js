@@ -887,3 +887,52 @@ export function debounce(fn, delay = 250) {
         timer = setTimeout(() => fn.apply(this, args), delay);
     };
 }
+
+// --- Hoja Points: los puntos del plano ---------------------------------------------------------
+
+const POINT_TEXT_FIELDS = ['point', 'etage', 'zone', 'num_point', 'emplacement', 'categorie', 'id_item', 'description', 'actif', 'note'];
+
+// Punto con todos sus campos como texto; zona y número con el formato del código.
+// Si falta el código se arma con piso, zona y número.
+export function normalizePointRow(row = {}) {
+    const point = {};
+    POINT_TEXT_FIELDS.forEach(field => {
+        point[field] = String(row[field] ?? '').trim();
+    });
+    point.zone = normalizeZone(point.zone);
+    point.num_point = normalizePointNumber(point.num_point);
+    point.point = (point.point || pointCode(point.etage, point.zone, point.num_point)).toUpperCase().replace(/\s+/g, '');
+    const quantity = Number(row.quantite);
+    point.quantite = row.quantite === '' || row.quantite === null || row.quantite === undefined || !Number.isFinite(quantity) ? '' : quantity;
+    return point;
+}
+
+export function isPointActive(point) {
+    return !/^(non|no|false|0)$/i.test(String(point?.actif ?? '').trim());
+}
+
+// Reemplazos registrados en un punto, del más reciente al más antiguo
+export function pointHistory(records, code) {
+    const target = String(code ?? '').trim().toUpperCase();
+    if (!target) return [];
+    return records
+        .filter(record => String(record.point ?? '').trim().toUpperCase() === target)
+        .sort((a, b) => String(toDateOnly(b.fecha || b.date)).localeCompare(String(toDateOnly(a.fecha || a.date))));
+}
+
+// Lista de la pestaña Points: por piso, zona y texto libre (código, emplacement, artículo o nota)
+export function filterPoints(points, { etage = 'all', zone = 'all', search = '' } = {}) {
+    const term = String(search ?? '').trim().toLowerCase();
+    return points.filter(point => {
+        if (etage !== 'all' && String(point.etage).trim() !== etage) return false;
+        if (zone !== 'all' && normalizeZone(point.zone) !== zone) return false;
+        if (!term) return true;
+        return [point.point, point.emplacement, point.description, point.id_item, point.categorie, point.note]
+            .some(value => String(value ?? '').toLowerCase().includes(term));
+    });
+}
+
+// Orden natural del código: 9-Z2-01 antes que 10-Z1-01, y 10-Z2-05 antes que 10-Z10-01
+export function sortPoints(points) {
+    return [...points].sort((a, b) => naturalCompare(a.point, b.point));
+}

@@ -600,6 +600,98 @@
                 <p class="help-text">Aucun enregistrement récent.</p>
             </div>
         </section>
+        <!-- VIEW: POINTS (hoja Points: los puntos del plano) -->
+        <section id="view-points" class="view">
+            <div class="card" style="border-top: 4px solid var(--primary);">
+                <h2 id="point-form-title"><span aria-hidden="true" class="material-symbols-rounded">add_location_alt</span> <span id="point-form-title-text">Nouveau point</span></h2>
+                <p class="help-text">Ajoutez ici les points marqués sur le plan, sans attendre un remplacement. Ils sont enregistrés dans l'onglet « Points » de la feuille.</p>
+                <p id="points-support-note" class="field-warning hidden-field" role="status">Le script Google Sheets doit être mis à jour pour recevoir les points. En attendant, ils restent sur l'appareil.</p>
+                <form id="point-form" novalidate>
+                    <div class="form-group">
+                        <label for="pt-etage"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">domain</span> Étage</label>
+                        <select id="pt-etage" required>
+                            <option value="" disabled selected>Sélectionnez l'étage</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <div class="point-fields">
+                            <div class="point-field">
+                                <label for="pt-zone">Zone</label>
+                                <input type="text" id="pt-zone" list="pt-zones-list" placeholder="Z24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pt-code-hint" required>
+                                <datalist id="pt-zones-list"></datalist>
+                            </div>
+                            <div class="point-field">
+                                <label for="pt-num">N° point</label>
+                                <input type="text" id="pt-num" list="pt-nums-list" placeholder="05" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="pt-code-hint" required>
+                                <datalist id="pt-nums-list"></datalist>
+                            </div>
+                        </div>
+                        <p id="pt-code-hint" class="point-hint" aria-live="polite"></p>
+                        <button type="button" id="pt-open-existing" class="etage-show-all hidden-field">Ouvrir ce point pour le modifier</button>
+                    </div>
+                    <div class="form-group">
+                        <label for="pt-emplacement"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">pin_drop</span> Emplacement</label>
+                        <input type="text" id="pt-emplacement" placeholder="Ex. : couloir devant le 2107" autocomplete="off" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="pt-categorie"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">category</span> Catégorie</label>
+                        <select id="pt-categorie">
+                            <option value="">Sélectionnez la catégorie</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pt-description"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">lightbulb</span> Article installé</label>
+                        <select id="pt-description">
+                            <option value="">Sélectionnez l'article</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pt-quantite"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">tag</span> Quantité (luminaires du point)</label>
+                        <input type="number" id="pt-quantite" min="1" inputmode="numeric" placeholder="3">
+                    </div>
+                    <div class="form-group hidden-field" id="pt-actif-group">
+                        <label for="pt-actif"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">toggle_on</span> Actif</label>
+                        <select id="pt-actif">
+                            <option value="Oui">Oui</option>
+                            <option value="Non">Non (point retiré)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pt-note"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">notes</span> Note (optionnel)</label>
+                        <input type="text" id="pt-note" autocomplete="off">
+                    </div>
+                    <button type="submit" id="pt-save-btn" class="btn-primary">
+                        <span aria-hidden="true" class="material-symbols-rounded">save</span> <span id="pt-save-text">Enregistrer le point</span>
+                    </button>
+                    <button type="button" id="pt-cancel-btn" class="btn-secondary hidden-field" style="margin-top: 0.5rem;">
+                        <span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler la modification
+                    </button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2><span aria-hidden="true" class="material-symbols-rounded">location_on</span> Points enregistrés</h2>
+                <div class="form-group" style="margin-bottom: 0.75rem;">
+                    <div class="search-input-container">
+                        <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
+                        <input type="text" id="pt-search" aria-label="Rechercher un point" placeholder="Code, emplacement, article...">
+                    </div>
+                </div>
+                <div class="form-group point-fields" style="margin-bottom: 0.75rem;">
+                    <div class="point-field">
+                        <label for="pt-filter-etage">Étage</label>
+                        <select id="pt-filter-etage"><option value="all">Tous</option></select>
+                    </div>
+                    <div class="point-field">
+                        <label for="pt-filter-zone">Zone</label>
+                        <select id="pt-filter-zone"><option value="all">Toutes</option></select>
+                    </div>
+                </div>
+                <p id="points-count" class="chart-note" aria-live="polite"></p>
+                <div id="points-list-container"></div>
+            </div>
+        </section>
+
         <!-- VIEW: NOTES -->
         <section id="view-notes" class="view">
             <div class="card" style="border-top: 4px solid var(--primary);">
@@ -725,6 +817,10 @@
         <a href="#" class="nav-item" data-target="view-stats">
             <span aria-hidden="true" class="material-symbols-rounded">pie_chart</span>
             <span>Stats</span>
+        </a>
+        <a href="#" class="nav-item" data-target="view-points">
+            <span aria-hidden="true" class="material-symbols-rounded">location_on</span>
+            <span>Points</span>
         </a>
         <a href="#" class="nav-item" data-target="view-notes">
             <span aria-hidden="true" class="material-symbols-rounded">sticky_note_2</span>

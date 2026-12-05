@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint } from './utils.js';
+import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -633,9 +633,9 @@ function fillDatalist(id, values) {
     }));
 }
 
-// Sugerencias: las zonas ya usadas en el piso elegido y los números ya usados en esa zona
+// Sugerencias: las zonas y los números ya usados en el piso elegido, en Registros o en la hoja Points
 function refreshPointLists() {
-    const records = store.getAllRecords();
+    const records = [...store.getAllRecords(), ...store.getPoints()];
     const etage = elements.etageSelect ? elements.etageSelect.value : '';
     const zone = elements.zoneInput ? elements.zoneInput.value : '';
     fillDatalist('zones-list', zonesForEtage(records, etage));
@@ -648,7 +648,8 @@ export function updatePointHint() {
     if (!hint) return;
     const etage = elements.etageSelect ? elements.etageSelect.value : '';
     const { text, warning } = pointHint(etage, elements.zoneInput?.value, elements.numPointInput?.value);
-    hint.textContent = text;
+    const known = store.findPoint(pointCode(etage, elements.zoneInput?.value, elements.numPointInput?.value));
+    hint.textContent = known && known.emplacement ? `${text} · ${known.emplacement}` : text;
     hint.classList.toggle('field-warning', warning);
     hint.classList.toggle('is-code', Boolean(text) && !warning && text.startsWith('Point'));
 }
@@ -658,6 +659,26 @@ function setPoint(zone, number) {
     if (elements.numPointInput) elements.numPointInput.value = normalizePointNumber(number);
     refreshPointLists();
     updatePointHint();
+}
+
+// Punto ya conocido en la hoja Points: si aún no se eligió artículo, se proponen el suyo y su cantidad.
+// Nunca se reemplaza lo que ya se eligió, ni al modificar un registro.
+function applyPointDefaults() {
+    if (store.editingRecordUuid || !elements.catSelect || !elements.descSelect) return;
+    const etage = elements.etageSelect ? elements.etageSelect.value : '';
+    const point = store.findPoint(pointCode(etage, elements.zoneInput?.value, elements.numPointInput?.value));
+    if (!point || (!point.id_item && !point.description) || elements.descSelect.value) return;
+    if (point.categorie && elements.catSelect.value !== point.categorie) {
+        elements.catSelect.value = point.categorie;
+        elements.catSelect.dispatchEvent(new Event('change'));
+    }
+    const option = [...elements.descSelect.options].find(opt => (point.id_item ? opt.dataset.id === point.id_item : opt.value === point.description));
+    if (!option) return;
+    option.selected = true;
+    elements.descSelect.dispatchEvent(new Event('change'));
+    if (point.quantite !== '' && elements.quantiteInput) elements.quantiteInput.value = point.quantite;
+    showToast(`Article et quantité du point ${point.point} proposés. Vérifiez-les avant d'enregistrer.`, 'success');
+    scheduleDraftSave();
 }
 
 function initPointFields() {
@@ -671,6 +692,7 @@ function initPointFields() {
             elements.zoneInput.value = normalizeZone(elements.zoneInput.value);
             refreshPointLists();
             updatePointHint();
+            applyPointDefaults();
         });
     }
     if (elements.numPointInput) {
@@ -678,6 +700,7 @@ function initPointFields() {
         elements.numPointInput.addEventListener('change', () => {
             elements.numPointInput.value = normalizePointNumber(elements.numPointInput.value);
             updatePointHint();
+            applyPointDefaults();
         });
     }
     if (elements.etageSelect) {
