@@ -88,6 +88,7 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
         releaseLock() { this.released += 1; this.held = false; }
     };
     let generated = 0;
+    const props = {};
     const context = vm.createContext({
         SpreadsheetApp: {
             CopyPasteType: { PASTE_FORMULA: 'PASTE_FORMULA' },
@@ -100,7 +101,12 @@ function setup(records = [], token = null, timeZone = 'America/Toronto') {
             })
         },
         // token: texto (solo API_TOKEN) u objeto con varias propiedades ({ API_TOKEN, READ_TOKEN })
-        PropertiesService: { getScriptProperties: () => ({ getProperty: (key) => (token && typeof token === 'object' ? token[key] ?? null : (key === 'API_TOKEN' ? token : null)) }) },
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (key) => (key in props ? props[key] : (token && typeof token === 'object' ? token[key] ?? null : (key === 'API_TOKEN' ? token : null))),
+                setProperty: (key, value) => { props[key] = String(value); }
+            })
+        },
         LockService: { getScriptLock: () => lock },
         Utilities: {
             getUuid: () => `gen-${++generated}`,
@@ -662,4 +668,16 @@ test('leer datos envía los puntos con el token completo, pero no con el de lect
     const read = s.post({ action: 'getData', token: 'read' });
     assert.equal(read.points, undefined);
     assert.equal(s.post({ action: 'syncPoints', token: 'read', operations: [{ op: 'save', point: appPoint() }] }).status, 'error');
+});
+
+test('un punto creado desde la pestaña Points, aunque sin Emplacement, no se borra al borrar su único registro', () => {
+    const s = setupPoints([POINTS_SHEET_HEADERS]);
+    s.post({ action: 'syncPoints', operations: [{ op: 'save', point: appPoint({ point: '10-Z25-10', etage: '10', zone: 'Z25', num_point: '10', emplacement: '' }) }] });
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p1' })] });
+    s.post({ action: 'deleteRecord', uuid: 'p1' });
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-10']);
+    // Un punto que solo vino de Registros sí se limpia
+    s.post({ action: 'addRecordsBatch', records: [pointRecord({ uuid: 'p2', zone: 'Z25', num_point: '11', point: '10-Z25-11' })] });
+    s.post({ action: 'deleteRecord', uuid: 'p2' });
+    assert.deepEqual(s.sheets.Points.rows.slice(1).map(r => r[0]), ['10-Z25-10']);
 });

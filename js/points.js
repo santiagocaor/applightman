@@ -184,13 +184,6 @@ async function onSubmit(event) {
         ui.showToast(`Le point ${code} existe déjà : ouvrez-le pour le modifier.`, 'warning');
         return;
     }
-    // Sin emplacement, la fila se podría borrar sola si se borra su último reemplazo
-    if (!emplacement) {
-        ui.showToast("Décrivez l'emplacement (ex. : couloir devant le 2107).", 'warning');
-        els.emplacement?.focus();
-        return;
-    }
-
     const article = els.description?.selectedOptions[0];
     const quantity = Number(els.quantite?.value);
     const previous = editingCode ? store.findPoint(editingCode) : null;
