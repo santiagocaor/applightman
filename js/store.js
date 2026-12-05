@@ -518,6 +518,10 @@ export function onPointsChanged(listener) {
 function mergePointOperations(points, operations) {
     const byCode = new Map(points.map(point => [point.point, point]));
     operations.forEach(item => {
+        if (item.op === 'delete') {
+            byCode.delete(item.code);
+            return;
+        }
         if (item.op !== 'save' || !item.point) return;
         const code = item.code;
         byCode.set(code, { ...(byCode.get(code) || {}), ...normalizePointRow(item.point), point: code, isPending: true });
@@ -542,13 +546,24 @@ export function savePoint(point) {
     if (!normalized.point) return null;
     const code = normalized.point;
     const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
-    const previous = pointsQueue.find(item => item.code === code);
+    const previous = pointsQueue.find(item => item.code === code && item.op === 'save');
     // Dos cambios seguidos del mismo punto salen como uno solo, con todos los campos
     const merged = previous ? { ...previous.point, ...normalized } : normalized;
     pointsQueue = [...pointsQueue.filter(item => item.code !== code), { op: 'save', code, point: merged, seq }];
     writeJson(POINTS_QUEUE_KEY, pointsQueue);
     if (pointsListener) pointsListener();
     return code;
+}
+
+// Borra un punto (la app solo lo permite si no tiene reemplazos); se envía como los demás cambios
+export function deletePoint(code) {
+    const target = toText(code).toUpperCase();
+    if (!target) return false;
+    const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
+    pointsQueue = [...pointsQueue.filter(item => item.code !== target), { op: 'delete', code: target, seq }];
+    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+    if (pointsListener) pointsListener();
+    return true;
 }
 
 export function markPointsSynced(lastSeq) {

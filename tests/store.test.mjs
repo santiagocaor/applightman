@@ -355,3 +355,16 @@ test('dos cambios seguidos del mismo punto salen como uno solo y la cola sobrevi
     assert.equal(store.findPoint('21-Z105-37').emplacement, 'B');
     assert.equal(store.savePoint({ emplacement: 'sin código' }), null);
 });
+
+test('borrar un punto lo quita de la lista y deja una sola operación en la cola', async () => {
+    const store = await openStore(CLOUD);
+    store.applyServerPoints([{ point: '10-Z24-05', etage: '10', zone: 'Z24', num_point: '05' }]);
+    store.savePoint({ point: '10-Z24-05', emplacement: 'Hall', actif: 'Oui' });
+    store.deletePoint('10-z24-05');
+    assert.equal(store.findPoint('10-Z24-05'), null);
+    assert.deepEqual(store.pointsQueue.map(item => [item.op, item.code]), [['delete', '10-Z24-05']]);
+    // Volver a crearlo antes de enviar: gana el último cambio
+    store.savePoint({ point: '10-Z24-05', emplacement: 'Nuevo', actif: 'Oui' });
+    assert.equal(store.findPoint('10-Z24-05').emplacement, 'Nuevo');
+    assert.deepEqual(store.pointsQueue.map(item => item.op), ['save']);
+});

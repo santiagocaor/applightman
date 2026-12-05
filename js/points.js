@@ -239,6 +239,27 @@ export function historyHtml(records) {
     }).join('')}</ul>`;
 }
 
+// Borrar un punto: solo sin reemplazos registrados (su historial quedaría sin punto).
+// Devuelve true si se borró.
+export async function confirmDeletePoint(code) {
+    const point = store.findPoint(code);
+    if (!point) return false;
+    const history = pointHistory(store.getAllRecords(), point.point);
+    if (history.length > 0) {
+        ui.showToast(`${point.point} a ${history.length} remplacement${history.length > 1 ? 's' : ''} : il ne peut pas être supprimé. S'il n'existe plus, modifiez-le et mettez Actif sur Non.`, 'warning', { duration: 7000 });
+        return false;
+    }
+    const ok = await ui.showConfirm(`Supprimer le point ${point.point}${point.emplacement ? ` (${point.emplacement})` : ''} ? Il sera retiré de la feuille Points et du plan.`);
+    if (!ok) return false;
+    store.deletePoint(point.point);
+    if (editingCode === point.point) resetForm(false);
+    if (openCode === point.point) openCode = '';
+    ui.showToast(`Point ${point.point} supprimé.`, 'success');
+    refreshPointViews();
+    plan.renderPlanMarkers();
+    return true;
+}
+
 export function historySummary(history) {
     const last = history[0];
     return history.length
@@ -279,6 +300,9 @@ function pointItemHtml(point, records) {
                     </button>
                     <button type="button" class="btn-secondary point-place-btn" data-code="${escapeHtml(point.point)}">
                         <span aria-hidden="true" class="material-symbols-rounded">${isPointPlaced(point) ? 'open_with' : 'add_location'}</span> ${isPointPlaced(point) ? 'Déplacer sur le plan' : 'Placer sur le plan'}
+                    </button>
+                    <button type="button" class="btn-secondary btn-danger point-delete-btn" data-code="${escapeHtml(point.point)}">
+                        <span aria-hidden="true" class="material-symbols-rounded">delete</span> Supprimer
                     </button>
                 </div>
             </div>
@@ -361,6 +385,8 @@ export function initPoints() {
         if (button) editPoint(button.dataset.code);
         const place = event.target.closest('.point-place-btn');
         if (place) plan.placePointOnPlan(place.dataset.code);
+        const remove = event.target.closest('.point-delete-btn');
+        if (remove) confirmDeletePoint(remove.dataset.code);
     });
     els.list?.addEventListener('toggle', (event) => {
         const item = event.target.closest?.('.point-item');
