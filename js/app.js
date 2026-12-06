@@ -175,6 +175,7 @@ function setupEventListeners() {
             const targetId = navItem.getAttribute('data-target');
             if (targetId) {
                 e.preventDefault();
+                if (targetId !== 'view-points') plan.collapsePlan();
                 ui.setActiveView(targetId);
 
                 if (targetId === 'view-stats') {
