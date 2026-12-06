@@ -502,7 +502,7 @@
                     <div class="search-input-container">
                         <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
                         <input type="text" id="search-history" aria-label="Rechercher dans l'historique"
-                            placeholder="Rechercher par description, étage, tâche, note...">
+                            placeholder="Rechercher par description, étage, point, emplacement, note...">
                     </div>
                 </div>
 
@@ -615,6 +615,14 @@
                         <option value="">Choisissez un plan</option>
                     </select>
                 </div>
+                <form id="plan-search-form" class="plan-search hidden-field" role="search">
+                    <div class="search-input-container">
+                        <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
+                        <input type="search" id="plan-search" list="plan-search-list" aria-label="Chercher un point sur le plan"
+                            placeholder="Chercher un point : 9-Z15-02, couloir…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                        <datalist id="plan-search-list"></datalist>
+                    </div>
+                </form>
                 <div id="plan-legend" class="plan-legend hidden-field" aria-live="polite"></div>
                 <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
                     <span aria-hidden="true" class="material-symbols-rounded">add_location</span> <span id="plan-place-text">Placer un point</span>

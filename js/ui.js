@@ -925,6 +925,19 @@ function historyFact(icon, text, extraClass = '') {
 
 // Tarjeta de una línea del historial: referencia y cantidad arriba, cada dato en su casilla y,
 // abajo, la nota y los botones. Dentro de una visita agrupada se omite lo que ya dice la cabecera.
+// Emplacement de cada punto (hoja Points), para mostrarlo y buscarlo en el historial
+let emplacementByPoint = new Map();
+
+function refreshEmplacements() {
+    emplacementByPoint = new Map(store.getPoints()
+        .filter(point => point.emplacement)
+        .map(point => [String(point.point).toUpperCase(), point.emplacement]));
+}
+
+function recordEmplacement(record) {
+    return emplacementByPoint.get(String(record.point ?? '').trim().toUpperCase()) || '';
+}
+
 function historyRowHtml(r, inGroup) {
     const doc = docReference(r);
     const docText = doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(r.tache ?? '').trim();
@@ -934,7 +947,7 @@ function historyRowHtml(r, inGroup) {
     const qty = Number(r.quantite || 0);
     const retire = String(r.produit_retire ?? '').trim();
     const motifText = [String(r.motif ?? '').trim(), retire ? `avant : ${retire}` : ''].filter(Boolean).join(' · ');
-    const pointText = String(r.point ?? '').trim() || (r.zone ? `Zone ${r.zone}` : '');
+    const pointText = [String(r.point ?? '').trim() || (r.zone ? `Zone ${r.zone}` : ''), recordEmplacement(r)].filter(Boolean).join(' · ');
     const facts = inGroup
         ? [historyFact('layers', etageText), historyFact('location_on', pointText), historyFact('local_offer', category), historyFact('flag', motifText)]
         : [
@@ -1079,6 +1092,7 @@ export function renderHistory() {
 
     const sortMode = elements.historySort ? elements.historySort.value : 'date-desc';
     let history = sortRecords(store.getAllRecords(), sortMode);
+    refreshEmplacements();
 
     // [FIX M-7] Usar la función centralizada de filtrado en lugar de duplicar la lógica
     if (elements.filterHistoryMonth) {
@@ -1110,7 +1124,7 @@ export function renderHistory() {
             const categorie = String(r.categorie || "").toLowerCase();
             const tache = String(r.tache || "").toLowerCase();
             const note = String(r.note || "").toLowerCase();
-            const point = [r.point, r.zone].map(v => String(v || "").toLowerCase()).join(' ');
+            const point = [r.point, r.zone, recordEmplacement(r)].map(v => String(v || "").toLowerCase()).join(' ');
 
             return searchTerms.every(term => {
                 const isNumeric = !isNaN(term) && term.trim() !== "";

@@ -2555,6 +2555,29 @@ input.input-warning {
     transform: translateY(-1px);
 }
 
+.plan-search {
+    margin-bottom: 0.5rem;
+}
+
+/* Punto encontrado con el buscador: unos destellos para verlo */
+.plan-marker.found {
+    animation: plan-found 0.65s ease-in-out 4;
+    z-index: 4;
+}
+
+@keyframes plan-found {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plan-marker.found {
+        animation: none;
+        outline: 3px solid #db2777;
+        outline-offset: 3px;
+    }
+}
+
 /* Poignée para arrastrar el punto en espera: abajo a la derecha del punto, así el dedo no lo tapa */
 .plan-handle {
     position: absolute;
@@ -2733,9 +2756,10 @@ body.plan-expanded #view-points.active {
 #plan-card.expanded {
     display: grid;
     grid-template-columns: minmax(7.5rem, 1fr) auto auto;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
         "etage place close"
+        "search search search"
         "legend legend legend"
         "status status status"
         "unplaced unplaced unplaced"
@@ -2777,6 +2801,17 @@ body.plan-expanded #view-points.active {
     font-size: 0.9rem;
     line-height: 1.1;
     white-space: normal;
+}
+
+#plan-card.expanded .plan-search {
+    grid-area: search;
+    margin-bottom: 0.35rem;
+}
+
+#plan-card.expanded .plan-search input {
+    min-height: 38px;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
 }
 
 #plan-card.expanded .plan-legend {
