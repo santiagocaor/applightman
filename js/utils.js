@@ -45,6 +45,22 @@ export function getCategoryColor(categoryName, dark = false) {
     return index >= 0 && index < palette.length ? palette[index] : CATEGORY_FALLBACK[mode];
 }
 
+// Color de los puntos en el plano y en la pestaña Points: fijo por categoría
+// (PL rojo, Flux Compact verde, LED azul, Halogène naranja). Las gráficas siguen con su paleta,
+// donde el azul y el naranja ya significan Bon de travail y Tournée.
+const POINT_CATEGORY_COLORS = [
+    [/^pl\b/, '#dc2626'],
+    [/flux|compact/, '#16a34a'],
+    [/^led\b/, '#2563eb'],
+    [/halog/, '#ea580c']
+];
+
+export function pointCategoryColor(categoryName) {
+    const key = String(categoryName ?? '').trim().toLowerCase();
+    const match = key && POINT_CATEGORY_COLORS.find(([pattern]) => pattern.test(key));
+    return match ? match[1] : getCategoryColor(categoryName);
+}
+
 // Color de un tipo de tarea: el mismo en todas las gráficas
 export function taskColor(task, dark = false) {
     const colors = TASK_COLORS[dark ? 'dark' : 'light'];

@@ -14,6 +14,7 @@ import {
     nudgePosition,
     alignmentGuides,
     searchPoints,
+    pointCategoryColor,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -978,4 +979,13 @@ test('searchPoints encuentra por código exacto, código parcial o emplacement',
     assert.deepEqual(codes(searchPoints(points, 'couloir 2107')), ['9-Z15-02']);
     assert.deepEqual(codes(searchPoints(points, 'bain')), ['9-Z15-03']);
     assert.deepEqual(searchPoints(points, '  '), []);
+});
+
+test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène naranja', () => {
+    assert.equal(pointCategoryColor('PL'), '#dc2626');
+    assert.equal(pointCategoryColor('Flux Compact'), '#16a34a');
+    assert.equal(pointCategoryColor('LED'), '#2563eb');
+    assert.equal(pointCategoryColor('Halogène'), '#ea580c');
+    assert.equal(pointCategoryColor(' halogene '), '#ea580c');
+    assert.equal(pointCategoryColor('Autre'), getCategoryColor('Autre'));
 });

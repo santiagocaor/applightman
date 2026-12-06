@@ -2350,6 +2350,7 @@ input.input-warning {
 .plan-legend {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.35rem 0.9rem;
     margin-bottom: 0.5rem;
     font-size: 0.85rem;
@@ -2366,8 +2367,48 @@ input.input-warning {
     width: 12px;
     height: 12px;
     border-radius: 999px;
-    background: #dc2626;
+    background: #db2777;
     animation: plan-pulse 1.6s ease-out infinite;
+}
+
+.plan-legend-pulse.off {
+    animation: none;
+    background: var(--border-color);
+}
+
+.plan-legend-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 32px;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.plan-legend-toggle .material-symbols-rounded {
+    font-size: 16px;
+}
+
+.plan-legend-toggle[aria-pressed="false"] {
+    color: var(--text-secondary);
+}
+
+.point-history-doc {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.point-history-doc .material-symbols-rounded {
+    font-size: 15px;
 }
 
 
@@ -2589,8 +2630,8 @@ input.input-warning {
     justify-content: center;
     border-radius: 999px;
     background: var(--bg-card);
-    color: var(--error);
-    border: 2px solid var(--error);
+    color: #db2777;
+    border: 2px solid #db2777;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     pointer-events: auto;
     touch-action: none;
@@ -2603,6 +2644,22 @@ input.input-warning {
 
 .plan-handle:active {
     cursor: grabbing;
+}
+
+/* Punto en espera: una cruz fina, sin número, para ver el lugar exacto */
+.plan-marker.plan-cross,
+.plan-canvas.placing .plan-marker.plan-cross {
+    min-width: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background:
+        linear-gradient(#111827, #111827) center / 2px 100% no-repeat,
+        linear-gradient(#111827, #111827) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff);
 }
 
 /* Flechas para ajustar el punto en espera: en una fila debajo del plano, para no taparlo */
@@ -2678,9 +2735,9 @@ input.input-warning {
 }
 
 @keyframes plan-pulse {
-    0% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(220, 38, 38, 0.75); }
-    70% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(220, 38, 38, 0); }
-    100% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(220, 38, 38, 0); }
+    0% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(219, 39, 119, 0.75); }
+    70% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(219, 39, 119, 0); }
+    100% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(219, 39, 119, 0); }
 }
 
 /* Sin animaciones: un anillo fijo */
@@ -2688,7 +2745,7 @@ input.input-warning {
     .plan-marker.recent,
     .plan-legend-pulse {
         animation: none;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(220, 38, 38, 0.6);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(219, 39, 119, 0.6);
     }
 }
 

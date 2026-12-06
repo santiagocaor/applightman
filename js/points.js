@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -235,7 +235,10 @@ export function historyHtml(records) {
     return `<ul class="point-history">${records.map(r => {
         const article = r.description || r.id_item;
         const extra = [r.motif, r.produit_retire ? `avant : ${r.produit_retire}` : ''].filter(Boolean).join(' · ');
-        return `<li><strong>${escapeHtml(formatDay(r.fecha || r.date))}</strong> · ${escapeHtml(r.quantite)} × ${escapeHtml(article)}${extra ? ` <span class="point-history-extra">(${escapeHtml(extra)})</span>` : ''}</li>`;
+        // Bon de travail o tournée (con su número) al que perteneció el cambio
+        const doc = docReference(r);
+        const docText = doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(r.tache ?? '').trim();
+        return `<li><strong>${escapeHtml(formatDay(r.fecha || r.date))}</strong> · ${escapeHtml(r.quantite)} × ${escapeHtml(article)}${extra ? ` <span class="point-history-extra">(${escapeHtml(extra)})</span>` : ''}${docText ? `<br><span class="point-history-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}</li>`;
     }).join('')}</ul>`;
 }
 
@@ -277,7 +280,7 @@ function pointItemHtml(point, records) {
     ].join('');
     const open = point.point === openCode ? ' open' : '';
     return `
-        <details class="history-row point-item" style="border-left-color: ${getCategoryColor(point.categorie)};"${open} data-code="${escapeHtml(point.point)}">
+        <details class="history-row point-item" style="border-left-color: ${pointCategoryColor(point.categorie)};"${open} data-code="${escapeHtml(point.point)}">
             <summary>
                 <div class="hr-head">
                     <div class="hr-desc"><span class="point-code">${escapeHtml(point.point)}</span>${badges}</div>
