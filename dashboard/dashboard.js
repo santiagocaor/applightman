@@ -2,7 +2,7 @@
 // Tablero de dirección: lee la hoja Registros (por Apps Script, con la misma configuración que la app),
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
-import { getCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel } from '../js/utils.js';
+import { pointCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel } from '../js/utils.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
@@ -576,9 +576,6 @@ function renderMonthly(filtered, months, range) {
         : D.monthLabel(range.to);
 }
 
-// Formas de punto por categoría: con daltonismo, la forma distingue las líneas además del color (como en la app)
-const POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'crossRot', 'star'];
-
 function legendOptions() {
     return {
         display: true,
@@ -603,15 +600,16 @@ function renderEvolution(filtered, months) {
         type: 'line',
         data: {
             labels: months.map(D.shortMonthLabel),
-            datasets: categories.map((name, index) => {
-                const color = getCategoryColor(name, dark);
+            // Mismos colores que los puntos del plano en la app, todos en círculo
+            datasets: categories.map((name) => {
+                const color = pointCategoryColor(name, dark);
                 return {
                     label: name,
                     data: series[name],
                     borderColor: color,
                     backgroundColor: color,
                     borderWidth: 2,
-                    pointStyle: POINT_STYLES[index % POINT_STYLES.length],
+                    pointStyle: 'circle',
                     pointRadius: 4,
                     pointHoverRadius: 6,
                     pointBorderColor: surface,
@@ -707,7 +705,7 @@ function truncate(label, max) {
 
 function renderCategories(current) {
     const dark = isDark();
-    renderRanking('categorie', D.rankBy(current, record => record.categorie), row => getCategoryColor(row.key, dark), 'Ampoules par catégorie', 'Catégorie');
+    renderRanking('categorie', D.rankBy(current, record => record.categorie), row => pointCategoryColor(row.key, dark), 'Ampoules par catégorie', 'Catégorie');
 }
 
 function renderMotifs(current) {

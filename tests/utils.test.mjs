@@ -981,12 +981,12 @@ test('searchPoints encuentra por código exacto, código parcial o emplacement',
     assert.deepEqual(searchPoints(points, '  '), []);
 });
 
-test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène naranja', () => {
+test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène ámbar', () => {
     assert.equal(pointCategoryColor('PL'), '#dc2626');
     assert.equal(pointCategoryColor('Flux Compact'), '#16a34a');
     assert.equal(pointCategoryColor('LED'), '#2563eb');
-    assert.equal(pointCategoryColor('Halogène'), '#ea580c');
-    assert.equal(pointCategoryColor(' halogene '), '#ea580c');
+    assert.equal(pointCategoryColor('Halogène'), '#d97706');
+    assert.equal(pointCategoryColor(' halogene '), '#d97706');
     assert.equal(pointCategoryColor('Autre'), getCategoryColor('Autre'));
 });
 
