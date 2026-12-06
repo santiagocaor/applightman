@@ -357,15 +357,6 @@ export function setKeepVisit(value) {
     writeJson('lightman_keep_visit', Boolean(value));
 }
 
-// Saisie en série: las líneas se guardan en el teléfono y se envían juntas al final
-export function getSeriesMode() {
-    return readJson('lightman_series_mode', false) === true;
-}
-
-export function setSeriesMode(value) {
-    writeJson('lightman_series_mode', Boolean(value));
-}
-
 const compareKey = (name) => `lightman_compare_${name}`;
 
 export function getCompareSelection(name = 'refs') {

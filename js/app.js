@@ -298,7 +298,6 @@ function setupEventListeners() {
     }
 
     let isSubmitting = false;
-    const acceptedSeriesWarnings = new Set();
     if (ui.elements.form) {
         ui.elements.form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -345,14 +344,11 @@ function setupEventListeners() {
                 if (!keepGoing) return;
             }
 
-            // Número de bon o tournée vacío o con una forma rara (p. ej. una cifra de más): se pide confirmación.
-            // En serie, el mismo aviso ya aceptado no se repite en cada línea.
+            // Número de bon o tournée vacío o con una forma rara (p. ej. una cifra de más): se pide confirmación
             const numberWarnings = docNumberWarnings(record, store.getAllRecords());
-            const warningKey = numberWarnings.join(' ');
-            if (numberWarnings.length > 0 && !(ui.isSeriesMode() && acceptedSeriesWarnings.has(warningKey))) {
+            if (numberWarnings.length > 0) {
                 const keepGoing = await ui.showConfirm(`⚠️ ${numberWarnings.join(' ')} Voulez-vous enregistrer quand même ?`);
                 if (!keepGoing) return;
-                acceptedSeriesWarnings.add(warningKey);
             }
 
             // El mismo reemplazo ya registrado (aquí o en otro teléfono), aunque sea con otra cantidad
@@ -385,8 +381,6 @@ function setupEventListeners() {
                     await api.editRecord(store.editingRecordUuid, record);
                     // Modificación rechazada (sin conexión o error): el punto tampoco cambia
                     if (store.editingRecordUuid) pointUpdate = null;
-                } else if (ui.isSeriesMode()) {
-                    api.addToSeries(record);
                 } else if (store.apiUrl) {
                     await api.saveRecordToCloud(record);
                 } else {
@@ -428,37 +422,6 @@ function setupEventListeners() {
             store.setKeepVisit(ui.elements.keepVisitInput.checked);
         });
     }
-
-    if (ui.elements.seriesModeInput) {
-        ui.elements.seriesModeInput.checked = store.getSeriesMode();
-        ui.elements.seriesModeInput.addEventListener('change', async () => {
-            const on = ui.elements.seriesModeInput.checked;
-            store.setSeriesMode(on);
-            if (on && !store.apiUrl) {
-                ui.showToast("Sans Google Sheets, chaque ligne est déjà enregistrée tout de suite sur le téléphone.", "info");
-            }
-            ui.updateSeriesUi();
-            // Al terminar la serie, lo pendiente se propone enviar
-            if (!on && store.syncQueue.length > 0 && navigator.onLine
-                && await ui.showConfirm(`Envoyer maintenant les ${store.syncQueue.length} lignes de la série ?`)) {
-                api.syncOfflineQueue();
-            }
-        });
-    }
-
-    document.getElementById('series-undo-btn')?.addEventListener('click', () => ui.undoLastSeriesLine());
-
-    const seriesSendBtn = document.getElementById('series-send-btn');
-    if (seriesSendBtn) {
-        seriesSendBtn.addEventListener('click', () => {
-            if (!navigator.onLine) {
-                ui.showToast("Pas de connexion pour le moment. Les lignes restent sur le téléphone ; envoyez-les dès que le réseau revient.", "warning");
-                return;
-            }
-            api.syncOfflineQueue();
-        });
-    }
-    ui.updateSeriesUi();
 
     if (ui.elements.syncStatus) {
         ui.elements.syncStatus.addEventListener('click', () => {
