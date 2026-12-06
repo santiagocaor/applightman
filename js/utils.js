@@ -964,6 +964,22 @@ export function alignmentGuides(position, others, toleranceX, toleranceY) {
     return result;
 }
 
+// Buscador del plano: por código ("9-Z15-02", "z15-02", "z1502") o por emplacement ("couloir 2107").
+// Un código exacto va solo; si no, todos los puntos que contienen cada palabra.
+export function searchPoints(points, query) {
+    const text = String(query ?? '').trim().toLowerCase();
+    if (!text) return [];
+    const compact = (value) => String(value ?? '').toLowerCase().replace(/[\s-]+/g, '');
+    const exact = (points || []).filter(point => compact(point.point) === compact(text));
+    if (exact.length) return exact;
+    const terms = text.split(/\s+/);
+    return (points || []).filter(point => {
+        const code = compact(point.point);
+        const words = [point.point, point.emplacement, point.description, point.id_item].map(v => String(v ?? '').toLowerCase()).join(' ');
+        return terms.every(term => words.includes(term) || code.includes(compact(term)));
+    });
+}
+
 // Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
 export function planForEtage(plans, etage) {
     const key = pointFloor(etage);

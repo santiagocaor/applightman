@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, searchPoints, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -41,6 +41,9 @@ const els = {
     unplaced: $('plan-unplaced'),
     nudge: $('plan-nudge'),
     grid: $('plan-grid'),
+    searchForm: $('plan-search-form'),
+    search: $('plan-search'),
+    searchList: $('plan-search-list'),
     guideX: $('plan-guide-x'),
     guideY: $('plan-guide-y'),
     expand: $('plan-expand-btn'),
@@ -208,6 +211,7 @@ async function showPlan(etage) {
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
     els.expand?.classList.toggle('hidden-field', !plan);
+    els.searchForm?.classList.toggle('hidden-field', !plan);
     if (!plan && isExpanded()) setExpanded(false);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
@@ -215,6 +219,7 @@ async function showPlan(etage) {
         return;
     }
     remember(PLAN_ETAGE_KEY, plan.etage);
+    fillSearchList();
     setStatus('Chargement du plan…');
     try {
         const blob = await planBlob(plan);
@@ -832,6 +837,97 @@ export function hasPlanFor(etage) {
     return Boolean(planForEtage(plans, etage));
 }
 
+// ---------- Buscar un punto ----------
+
+// Sugerencias: todos los puntos de los pisos con plano, con su emplacement
+function fillSearchList() {
+    if (!els.searchList) return;
+    const options = store.getPoints()
+        .filter(point => planForEtage(plans, point.etage))
+        .map(point => {
+            const option = new Option(point.emplacement ? `${point.point} · ${point.emplacement}` : point.point, point.point);
+            return option;
+        });
+    els.searchList.replaceChildren(...options);
+}
+
+// Centra el plano en un punto, lo resalta y abre su ficha; cambia de piso si hace falta
+export async function goToPoint(code) {
+    const point = store.findPoint(code);
+    if (!point) return;
+    if (!plansFetched) await loadPlanList();
+    const plan = planForEtage(plans, point.etage);
+    if (!plan) {
+        ui.showToast(`Aucun plan pour l'étage ${point.etage}.`, 'warning');
+        return;
+    }
+    if (!isPointPlaced(point)) {
+        ui.showToast(`${point.point} n'est pas encore sur le plan.`, 'warning', {
+            actionLabel: 'Placer sur le plan',
+            onAction: () => placePointOnPlan(point.point),
+            duration: 8000
+        });
+        return;
+    }
+    if (mode) cancelMode();
+    if (els.etage) els.etage.value = plan.etage;
+    if (!currentPlan || currentPlan.id !== plan.id || els.stage?.classList.contains('hidden-field')) await showPlan(plan.etage);
+    if (!currentPlan || currentPlan.id !== plan.id) return;
+    // Primero la ficha: en pantalla completa encoge el plano, y el centrado debe hacerse después
+    showDetail(point.point, false);
+    renderMarkerSelection();
+    setZoom(Math.max(zoom, 3));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const viewport = els.viewport;
+    if (viewport && els.canvas) {
+        viewport.scrollLeft = (point.x / 100) * els.canvas.offsetWidth - viewport.clientWidth / 2;
+        viewport.scrollTop = (point.y / 100) * els.canvas.offsetHeight - viewport.clientHeight / 2;
+    }
+    if (!isExpanded()) els.stage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const marker = [...(els.markers?.querySelectorAll('.plan-marker[data-code]') || [])].find(m => m.dataset.code === point.point);
+    if (marker) {
+        marker.classList.remove('found');
+        void marker.offsetWidth;
+        marker.classList.add('found');
+        setTimeout(() => marker.classList.remove('found'), 2600);
+    }
+}
+
+function onSearch(event) {
+    event?.preventDefault();
+    const query = els.search ? els.search.value : '';
+    if (!query.trim()) return;
+    const found = searchPoints(store.getPoints(), query);
+    if (found.length === 0) {
+        ui.showToast(`Aucun point ne correspond à « ${query.trim()} ».`, 'warning');
+        return;
+    }
+    if (found.length > 1) {
+        // Varios: se prefiere el del piso que se ve
+        const here = currentPlan ? found.filter(point => planForEtage([currentPlan], point.etage)) : [];
+        if (here.length !== 1) {
+            ui.showToast(`${found.length} points correspondent : ${found.slice(0, 4).map(p => p.point).join(', ')}${found.length > 4 ? '…' : ''}. Précisez.`, 'warning');
+            return;
+        }
+        found.splice(0, found.length, here[0]);
+    }
+    els.search.blur();
+    goToPoint(found[0].point);
+}
+
+function initSearch() {
+    els.searchForm?.addEventListener('submit', onSearch);
+    // Elegir una sugerencia de la lista: se va directo, sin Entrée
+    els.search?.addEventListener('input', (event) => {
+        if (event.inputType === 'insertReplacementText' || event.inputType === undefined) {
+            const value = els.search.value.trim();
+            if (store.findPoint(value)) goToPoint(value);
+        }
+    });
+    els.search?.addEventListener('focus', fillSearchList);
+    fillSearchList();
+}
+
 // ---------- Pantalla completa ----------
 
 function isExpanded() {
@@ -973,6 +1069,7 @@ export function initPlan() {
     initGestures();
     initNudge();
     initExpand();
+    initSearch();
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();
