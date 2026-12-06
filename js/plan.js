@@ -3,12 +3,18 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, searchPoints, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, searchPoints, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
 // Un punto cambiado en estos últimos días late en el plano
 const RECENT_DAYS = 30;
+const PLAN_PULSE_KEY = 'lightman_plan_pulse';
+
+// Parpadeo de los puntos cambiados hace poco: se puede apagar (se recuerda en el aparato)
+function pulseEnabled() {
+    try { return localStorage.getItem(PLAN_PULSE_KEY) !== '0'; } catch { return true; }
+}
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -278,16 +284,17 @@ export function renderPlanMarkers() {
         const recent = counts.get(point.point.toUpperCase()) || 0;
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
-        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : ''].filter(Boolean).join(' ');
+        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
         const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : ''].filter(Boolean).join(' · ');
-        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${getCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
     renderLegend(counts, placed);
     if (pendingPosition) {
+        // En espera, el punto es una cruz fina: su centro es el lugar exacto. Al validar vuelve a ser su número.
         const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
-        const label = moving ? (moving.num_point || '•') : '+';
-        markers.push(`<span class="plan-marker new" id="plan-pending" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour ajuster" aria-hidden="true">${escapeHtml(label)}</span>`);
+        const title = moving ? `${moving.point} — glissez la poignée pour ajuster` : 'Glissez la poignée pour ajuster';
+        markers.push(`<span class="plan-marker new plan-cross" id="plan-pending" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="${escapeHtml(title)}" aria-hidden="true"></span>`);
         // Poignée a un lado del punto: se arrastra sin que el dedo tape el punto
         markers.push(`<span class="plan-handle" id="plan-handle" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour déplacer le point" aria-hidden="true"><span class="material-symbols-rounded">open_with</span></span>`);
     }
@@ -312,8 +319,12 @@ export function renderPlanMarkers() {
 function renderLegend(counts, placed) {
     if (!els.legend) return;
     const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
+    const on = pulseEnabled();
     els.legend.innerHTML = recent
-        ? `<span class="plan-legend-item"><span class="plan-legend-pulse" aria-hidden="true"></span>${recent} point${recent > 1 ? 's' : ''} remplacé${recent > 1 ? 's' : ''} ces ${RECENT_DAYS} derniers jours</span>`
+        ? `<span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${recent > 1 ? 's' : ''} remplacé${recent > 1 ? 's' : ''} ces ${RECENT_DAYS} derniers jours</span>
+           <button type="button" class="plan-legend-toggle" data-pulse-toggle aria-pressed="${on}">
+               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility' : 'visibility_off'}</span> ${on ? 'Clignotement activé' : 'Clignotement désactivé'}
+           </button>`
         : '';
     els.legend.classList.toggle('hidden-field', !recent);
 }
@@ -348,7 +359,7 @@ function showDetail(code, scroll = true) {
     ].join('');
     els.panel.dataset.view = 'detail';
     els.panel.innerHTML = `
-        <div class="history-row plan-detail" style="border-left-color: ${getCategoryColor(point.categorie)};">
+        <div class="history-row plan-detail" style="border-left-color: ${pointCategoryColor(point.categorie)};">
             <div class="hr-head">
                 <div class="hr-desc"><span class="point-code">${escapeHtml(point.point)}</span>${badges}</div>
                 ${point.quantite !== '' ? `<span class="hr-qty" title="Quantité">${escapeHtml(point.quantite)}</span>` : ''}
@@ -1070,6 +1081,11 @@ export function initPlan() {
     initNudge();
     initExpand();
     initSearch();
+    els.legend?.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-pulse-toggle]')) return;
+        remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');
+        renderPlanMarkers();
+    });
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();
