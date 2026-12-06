@@ -727,6 +727,8 @@ function initNudge() {
     });
     document.addEventListener('keydown', (event) => {
         if (!pendingPosition || !mode) return;
+        // En otra pestaña el plano no se ve: las flechas vuelven a desplazar la página
+        if (!els.stage || els.stage.getClientRects().length === 0) return;
         const tag = event.target?.tagName;
         if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
         const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key];
