@@ -2521,35 +2521,73 @@ input.input-warning {
     opacity: 1;
 }
 
-/* Flechas para ajustar el punto en espera, abajo a la izquierda (el zoom está a la derecha) */
-.plan-nudge {
+/* Poignée para arrastrar el punto en espera: abajo a la derecha del punto, así el dedo no lo tapa */
+.plan-handle {
     position: absolute;
-    left: 0.6rem;
-    bottom: 0.6rem;
-    z-index: 4;
-    display: grid;
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(3, 44px);
+    width: 40px;
+    height: 40px;
+    transform: translate(calc(-50% + 34px), calc(-50% + 34px));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
     background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    color: var(--error);
+    border: 2px solid var(--error);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+    z-index: 3;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.plan-handle:active {
+    cursor: grabbing;
+}
+
+/* Flechas para ajustar el punto en espera: en una fila debajo del plano, para no taparlo */
+.plan-nudge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
 }
 
-.plan-nudge .plan-tool {
-    width: 44px;
-    height: 44px;
-    border: 0;
+.plan-nudge-label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin-right: 0.25rem;
 }
 
-.plan-nudge .nudge-up { grid-column: 2; grid-row: 1; }
-.plan-nudge .nudge-left { grid-column: 1; grid-row: 2; }
-.plan-nudge .nudge-right { grid-column: 3; grid-row: 2; }
-.plan-nudge .nudge-down { grid-column: 2; grid-row: 3; }
+.plan-nudge .plan-tool {
+    width: 48px;
+    height: 44px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-card);
+}
+
+.plan-nudge .plan-tool + .plan-tool {
+    border-top: 1px solid var(--border-color);
+}
+
+/* Con la fila de flechas debajo, el zoom sube para quedar sobre el plano */
+.plan-stage:has(.plan-nudge:not(.hidden-field)) .plan-zoom {
+    bottom: calc(0.6rem + 44px + 0.5rem);
+}
+
+/* Punto cerca del borde derecho de lo visible: la poignée pasa a la izquierda */
+.plan-handle.left {
+    transform: translate(calc(-50% - 34px), calc(-50% + 34px));
+}
 
 .plan-panel {
     margin-top: 0.75rem;

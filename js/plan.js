@@ -262,6 +262,8 @@ export function renderPlanMarkers() {
     const placed = planPoints().filter(isPointPlaced);
     const markers = placed.map(point => {
         const recent = counts.get(point.point.toUpperCase()) || 0;
+        // El punto que se está moviendo solo se ve en su posición en espera
+        if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
         const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : ''].filter(Boolean).join(' · ');
@@ -272,9 +274,12 @@ export function renderPlanMarkers() {
         const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
         const label = moving ? (moving.num_point || '•') : '+';
         markers.push(`<span class="plan-marker new" id="plan-pending" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour ajuster" aria-hidden="true">${escapeHtml(label)}</span>`);
+        // Poignée a un lado del punto: se arrastra sin que el dedo tape el punto
+        markers.push(`<span class="plan-handle" id="plan-handle" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour déplacer le point" aria-hidden="true"><span class="material-symbols-rounded">open_with</span></span>`);
     }
     els.markers.innerHTML = markers.join('');
     els.nudge?.classList.toggle('hidden-field', !pendingPosition);
+    placeHandle();
     renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
         showDetail(selectedCode, false);
@@ -534,12 +539,18 @@ function startMode(nextMode) {
     if (mode.type === 'new') {
         hidePanel();
         selectedCode = '';
-        setStatus('Touchez le plan à l\'endroit du point, puis ajustez avec les flèches ou en glissant le point.');
+        setStatus('Touchez le plan à l\'endroit du point, puis ajustez avec la poignée ou les flèches.');
     } else {
         const point = store.findPoint(mode.code);
-        setStatus(point && isPointPlaced(point)
-            ? `Touchez le nouvel emplacement de ${mode.code} sur le plan.`
-            : `Touchez l'emplacement de ${mode.code} sur le plan${point && point.emplacement ? ` (${point.emplacement})` : ''}.`);
+        if (point && isPointPlaced(point)) {
+            // Ya está en el plano: queda en espera en su lugar, listo para arrastrarlo por la poignée
+            pendingPosition = { x: point.x, y: point.y };
+            setStatus(`Glissez la poignée à côté de ${mode.code}, ou utilisez les flèches, puis validez.`);
+            renderPlanMarkers();
+            showMovePanel(mode.code);
+            return;
+        }
+        setStatus(`Touchez l'emplacement de ${mode.code} sur le plan${point && point.emplacement ? ` (${point.emplacement})` : ''}.`);
     }
     renderPlanMarkers();
 }
@@ -552,7 +563,7 @@ function showMovePanel(code) {
     els.panel.innerHTML = `
         <div class="plan-move">
             <h3 class="point-detail-title">Position de ${escapeHtml(point.point)}</h3>
-            <p class="help-text" style="margin-top: 0;">Touchez à nouveau le plan, glissez le point ou utilisez les flèches pour l'ajuster${point.emplacement ? ` (${escapeHtml(point.emplacement)})` : ''}.</p>
+            <p class="help-text" style="margin-top: 0;">Glissez la poignée <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem; vertical-align: -0.2rem;">open_with</span> à côté du point ou utilisez les flèches pour l'ajuster${point.emplacement ? ` (${escapeHtml(point.emplacement)})` : ''}.</p>
             <div class="plan-actions">
                 <button type="button" class="btn-primary" data-plan-action="confirm-move"><span aria-hidden="true" class="material-symbols-rounded">check</span> Valider ici</button>
                 <button type="button" class="btn-secondary" data-plan-action="cancel"><span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler</button>
@@ -580,20 +591,37 @@ let nudgeTimer = null;
 let drag = null;
 let lastDragEnd = 0;
 
+function showPendingAt(position) {
+    pendingPosition = position;
+    ['plan-pending', 'plan-handle'].forEach(id => {
+        const element = $(id);
+        if (!element) return;
+        element.style.left = `${position.x}%`;
+        element.style.top = `${position.y}%`;
+    });
+}
+
+// La poignée va abajo a la derecha del punto, o a la izquierda si el punto está cerca del borde derecho
+// de lo que se ve (allí están los botones de zoom)
+function placeHandle() {
+    const handle = $('plan-handle');
+    const marker = $('plan-pending');
+    if (!handle || !marker || !els.viewport) return;
+    const view = els.viewport.getBoundingClientRect();
+    const box = marker.getBoundingClientRect();
+    handle.classList.toggle('left', box.left + box.width / 2 > view.right - 110);
+}
+
 function nudge(direction, pixels = 1) {
     if (!pendingPosition || !els.image) return;
     const [dx, dy] = NUDGE[direction] || [0, 0];
-    pendingPosition = nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect());
-    const marker = $('plan-pending');
-    if (marker) {
-        marker.style.left = `${pendingPosition.x}%`;
-        marker.style.top = `${pendingPosition.y}%`;
-    }
+    showPendingAt(nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect()));
 }
 
 function stopNudge() {
     clearTimeout(nudgeTimer);
     nudgeTimer = null;
+    placeHandle();
 }
 
 // Un toque: 1 píxel. Mantener apretado: se repite y acelera.
@@ -610,6 +638,7 @@ function startNudge(direction) {
 }
 
 function initNudge() {
+    els.viewport?.addEventListener('scroll', () => { if (!drag) placeHandle(); }, { passive: true });
     els.nudge?.addEventListener('pointerdown', (event) => {
         const button = event.target.closest('[data-nudge]');
         if (!button) return;
@@ -633,7 +662,7 @@ function initNudge() {
     });
     // Arrastrar el punto en espera: sigue al dedo desde donde se tocó, así el dedo no lo tapa
     els.markers?.addEventListener('pointerdown', (event) => {
-        const marker = event.target.closest('#plan-pending');
+        const marker = event.target.closest('#plan-pending, #plan-handle');
         if (!marker || !pendingPosition) return;
         event.preventDefault();
         marker.setPointerCapture?.(event.pointerId);
@@ -644,17 +673,13 @@ function initNudge() {
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-        pendingPosition = nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect());
-        const marker = $('plan-pending');
-        if (marker) {
-            marker.style.left = `${pendingPosition.x}%`;
-            marker.style.top = `${pendingPosition.y}%`;
-        }
+        showPendingAt(nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect()));
     });
     const endDrag = (event) => {
         if (!drag || event.pointerId !== drag.id) return;
         if (drag.moved) lastDragEnd = Date.now();
         drag = null;
+        placeHandle();
     };
     els.markers?.addEventListener('pointerup', endDrag);
     els.markers?.addEventListener('pointercancel', endDrag);
@@ -664,17 +689,19 @@ function onCanvasClick(event) {
     // Al soltar los dos dedos del zoom el navegador puede enviar un toque: no coloca nada
     if (Date.now() - lastPinchEnd < 400) return;
     // Tocar o soltar el punto en espera no lo cambia de lugar
-    if (event.target.closest('#plan-pending') || Date.now() - lastDragEnd < 400) return;
+    if (event.target.closest('#plan-pending, #plan-handle') || Date.now() - lastDragEnd < 400) return;
     const marker = event.target.closest('.plan-marker[data-code]');
     if (!mode) {
         if (marker) showDetail(marker.dataset.code);
         return;
     }
+    // Ya hay un punto en espera: se ajusta con la poignée o las flechas, un toque no lo mueve por accidente
+    if (pendingPosition) return;
     const position = planPosition(event.clientX, event.clientY, els.image.getBoundingClientRect());
     if (!position) return;
     pendingPosition = position;
     renderPlanMarkers();
-    setStatus('Ajustez avec les flèches ou en glissant le point, puis validez.');
+    setStatus('Ajustez en glissant la poignée ou avec les flèches, puis validez.');
     if (mode.type === 'move') {
         if (els.panel?.dataset.view !== 'move') showMovePanel(mode.code);
         return;
