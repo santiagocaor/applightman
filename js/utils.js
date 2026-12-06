@@ -55,10 +55,10 @@ const POINT_CATEGORY_COLORS = [
     [/halog/, '#ea580c']
 ];
 
-export function pointCategoryColor(categoryName) {
+export function pointCategoryColor(categoryName, dark = false) {
     const key = String(categoryName ?? '').trim().toLowerCase();
     const match = key && POINT_CATEGORY_COLORS.find(([pattern]) => pattern.test(key));
-    return match ? match[1] : getCategoryColor(categoryName);
+    return match ? match[1] : getCategoryColor(categoryName, dark);
 }
 
 // Color de un tipo de tarea: el mismo en todas las gráficas

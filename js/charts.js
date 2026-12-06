@@ -1,5 +1,5 @@
 // js/charts.js
-import { getCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingStart, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
+import { pointCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingStart, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
 
@@ -568,11 +568,12 @@ export function updateDashboard() {
 
     // Évolution mensuelle par catégorie: una pequeña gráfica de barras por categoría, con la misma escala,
     // así cada valor lleva su número (en barras apiladas los segmentos pequeños no tenían sitio)
+    // Mismos colores que los puntos del plano (PL rojo, Flux Compact verde, LED azul, Halogène naranja), todos en círculo
     const categoryEvolution = monthlyByCategory(dashboardRecords, { fillGaps: true });
     renderGroupEvolution('categoryEvolutionChart', categoryEvolution.months, categoryEvolution.categories, categoryEvolution.data, {
-        colorFor: (name) => getCategoryColor(name, isDarkMode),
+        colorFor: (name) => pointCategoryColor(name, isDarkMode),
         labelColorFor: (color) => readableLabelColor(color, isDarkMode),
-        pointStyles: true,
+        circles: true,
         textColor,
         onClick: handleChartClick
     });
@@ -753,11 +754,8 @@ function readableLabelColor(color, isDarkMode) {
     return NEUTRAL_COLORS[isDarkMode ? 'dark' : 'light'].ink;
 }
 
-// Formas de punto para distinguir las líneas también sin el color
-const POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'crossRot', 'star'];
-
 // Gráfica de líneas con un trazo por grupo a lo largo de los meses
-function renderGroupEvolution(canvasId, months, groups, data, { colorFor, textColor, onClick, pointStyles = false, labelColorFor = null }) {
+function renderGroupEvolution(canvasId, months, groups, data, { colorFor, textColor, onClick, circles = false, labelColorFor = null }) {
     const labels = months.map(key => shortMonthLabel(key));
 
     const datasets = groups.map((group, index) => {
@@ -766,7 +764,7 @@ function renderGroupEvolution(canvasId, months, groups, data, { colorFor, textCo
             label: group,
             data: data[group],
             ...monthlyLineStyle(color),
-            ...(pointStyles ? { pointStyle: POINT_STYLES[index % POINT_STYLES.length], pointRadius: 5, pointHoverRadius: 7 } : {}),
+            ...(circles ? { pointStyle: 'circle', pointRadius: 5, pointHoverRadius: 7 } : {}),
             ...(labelColorFor ? { labelColor: labelColorFor(color) } : {})
         };
     });
@@ -780,7 +778,7 @@ function renderGroupEvolution(canvasId, months, groups, data, { colorFor, textCo
         scales: valueLabels.scales,
         layout: { padding: { top: 20 } },
         plugins: {
-            legend: { display: true, labels: { usePointStyle: pointStyles } },
+            legend: { display: true, labels: { usePointStyle: circles, ...(circles ? { pointStyle: 'circle', boxWidth: 9, boxHeight: 9 } : {}) } },
             datalabels: valueLabels.datalabels
         }
     });
