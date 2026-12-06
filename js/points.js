@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
+import { openSection } from './accordion.js';
 import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -168,7 +169,7 @@ export function editPoint(code) {
     if (els.actif) els.actif.value = isPointActive(point) ? 'Oui' : 'Non';
     if (els.note) els.note.value = point.note;
     updateCodeHint();
-    els.form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    openSection('point-form-card', { scroll: true });
 }
 
 async function onSubmit(event) {
@@ -423,6 +424,7 @@ function openProblem(code) {
     if (els.filterEtage) els.filterEtage.value = 'all';
     if (els.filterZone) els.filterZone.value = 'all';
     openCode = point ? point.point : '';
+    openSection('points-list-card');
     renderPointsList();
     const item = point ? [...(els.list?.querySelectorAll('.point-item') || [])].find(el => el.dataset.code === point.point) : els.list;
     item?.scrollIntoView({ behavior: 'smooth', block: 'start' });

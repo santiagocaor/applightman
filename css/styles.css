@@ -3220,3 +3220,81 @@ body.plan-expanded #view-points.active {
     background: var(--border-color);
     color: var(--text-secondary);
 }
+
+/* Secciones plegables de la pestaña Points (acordeón): el título es el botón */
+.acc-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.acc-toggle .acc-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.acc-chevron {
+    flex: none;
+    color: var(--text-secondary);
+    transition: transform 0.2s ease;
+}
+
+.acc-card:not(.collapsed) .acc-chevron {
+    transform: rotate(180deg);
+}
+
+.acc-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+/* Cerrada: solo queda el título (sin margen debajo) */
+.acc-card.collapsed > :not(.acc-header),
+.acc-card.collapsed div.acc-header > :not(h2) {
+    display: none !important;
+}
+
+.acc-card.collapsed h2,
+.acc-card.collapsed .acc-header {
+    margin-bottom: 0;
+}
+
+.acc-card.collapsed {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.plan-head h2,
+.problems-head h2 {
+    flex: 1;
+    min-width: 0;
+}
+
+#plan-card.collapsed > .plan-head {
+    margin-bottom: 0;
+}
+
+#plan-card.expanded .acc-chevron {
+    display: none;
+}
+
+#plan-card.expanded .acc-toggle {
+    cursor: default;
+}
+
+/* Botón de la leyenda solo con el icono: la leyenda cabe en una línea, también en pantalla completa */
+.plan-legend-toggle.icon-only {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+}

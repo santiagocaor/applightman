@@ -3,6 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
+import { openSection } from './accordion.js';
 import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, searchPoints, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
@@ -333,19 +334,19 @@ function renderLegend(counts, placed, problems) {
     const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
     const repeated = placed.filter(point => problems.has(point.point.toUpperCase())).length;
     const plural = (n) => (n > 1 ? 's' : '');
-    const toggle = (attr, on, label) => `<button type="button" class="plan-legend-toggle" ${attr} aria-pressed="${on}">
-               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility' : 'visibility_off'}</span> ${label}
+    const toggle = (attr, on, label) => `<button type="button" class="plan-legend-toggle icon-only" ${attr} aria-pressed="${on}" title="${label}" aria-label="${label}">
+               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility' : 'visibility_off'}</span>
            </button>`;
     const parts = [];
     if (recent) {
         const on = pulseEnabled();
-        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)} ces ${RECENT_DAYS} derniers jours</span>
-           ${toggle('data-pulse-toggle', on, on ? 'Clignotement activé' : 'Clignotement désactivé')}</span>`);
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} remplacé${plural(recent)} ces ${RECENT_DAYS} jours</span>
+           ${toggle('data-pulse-toggle', on, on ? 'Désactiver le clignotement' : 'Activer le clignotement')}</span>`);
     }
     if (repeated) {
         const on = problemsEnabled();
-        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-badge${on ? '' : ' off'}" aria-hidden="true">3</span>${repeated} point${plural(repeated)} à surveiller (pannes répétées)</span>
-           ${toggle('data-problems-toggle', on, on ? 'Pannes affichées' : 'Pannes masquées')}</span>`);
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-badge${on ? '' : ' off'}" aria-hidden="true">3</span>${repeated} à surveiller (pannes)</span>
+           ${toggle('data-problems-toggle', on, on ? 'Masquer les pannes' : 'Afficher les pannes')}</span>`);
     }
     els.legend.innerHTML = parts.join('');
     els.legend.classList.toggle('hidden-field', parts.length === 0);
@@ -858,6 +859,7 @@ export async function placePointOnPlan(code) {
         ui.showToast(`Aucun plan pour l'étage ${point.etage} : ajoutez-le dans le dossier Lightman › Plans de Google Drive.`, 'warning');
         return;
     }
+    openSection('plan-card');
     if (els.etage) els.etage.value = plan.etage;
     if (!currentPlan || currentPlan.id !== plan.id || els.stage?.classList.contains('hidden-field')) await showPlan(plan.etage);
     if (currentPlan !== plan && currentPlan?.id !== plan.id) return;
@@ -905,6 +907,7 @@ export async function goToPoint(code) {
         return;
     }
     if (mode) cancelMode();
+    openSection('plan-card');
     if (els.etage) els.etage.value = plan.etage;
     if (!currentPlan || currentPlan.id !== plan.id || els.stage?.classList.contains('hidden-field')) await showPlan(plan.etage);
     if (!currentPlan || currentPlan.id !== plan.id) return;
@@ -1097,6 +1100,8 @@ export async function openPlanView() {
 export function initPlan() {
     if (!els.card) return;
     fillPlanSelect();
+    // Al abrir la sección el plano recién se ve: la poignée se recoloca según lo visible
+    els.card.addEventListener('section-open', () => requestAnimationFrame(placeHandle));
     els.etage?.addEventListener('change', () => showPlan(els.etage.value));
     els.zoomIn?.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
     els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
