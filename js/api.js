@@ -147,6 +147,22 @@ export async function saveRecordToCloud(record) {
     }
 }
 
+// Saisie en série: la línea queda en el teléfono al instante (sin esperar al servidor) y se envía
+// con las demás al tocar "Envoyer" (o al abrir la app). Se conservan la visita, el artículo y la cantidad.
+export function addToSeries(record) {
+    const snapshot = ui.seriesSnapshot();
+    store.addToSyncQueue(record);
+    store.addToHistory(record);
+    ui.resetFormAndRefresh(true);
+    ui.restoreSeriesSnapshot(snapshot);
+    ui.updateSyncBadge();
+    refreshViews();
+    if (navigator.vibrate) navigator.vibrate([60]);
+    // Sin aviso: taparía el botón "Ajouter". La barra muestra la línea y permite anularla.
+    ui.setLastSeriesLine(record);
+    ui.focusNextPoint();
+}
+
 function addToOfflineQueue(record) {
     store.addToSyncQueue(record);
     ui.updateSyncBadge();

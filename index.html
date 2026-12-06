@@ -190,8 +190,25 @@
                         <button type="button" id="clear-form-btn" class="quick-date-btn" aria-label="Vider le formulaire" title="Vider le formulaire">Vider</button>
                     </div>
                     <p id="keep-visit-hint" class="keep-visit-hint">Après l'enregistrement, la date, la tâche, le numéro, le locataire, l'étage et la zone restent remplis.</p>
+                    <div class="keep-visit-row">
+                        <label for="series-mode" class="keep-visit-switch">
+                            <input type="checkbox" id="series-mode" role="switch" aria-describedby="series-mode-hint">
+                            <span class="switch-track" aria-hidden="true"></span>
+                            <span>Saisie en série</span>
+                        </label>
+                    </div>
+                    <p id="series-mode-hint" class="keep-visit-hint">Pour beaucoup de lignes : chaque ligne est gardée sur le téléphone sans attendre le serveur, l'article, la quantité et le motif restent choisis, et vous envoyez tout à la fin.</p>
 
                     <div class="form-actions">
+                        <div id="series-bar" class="series-bar hidden-field" role="status" aria-live="polite">
+                            <span id="series-count"></span>
+                            <button type="button" id="series-undo-btn" class="series-undo-btn hidden-field" aria-label="Annuler la dernière ligne" title="Annuler la dernière ligne">
+                                <span aria-hidden="true" class="material-symbols-rounded">undo</span>
+                            </button>
+                            <button type="button" id="series-send-btn" class="series-send-btn">
+                                <span aria-hidden="true" class="material-symbols-rounded">cloud_upload</span> Envoyer
+                            </button>
+                        </div>
                         <button type="submit" class="btn-primary">
                             <span aria-hidden="true" class="material-symbols-rounded">check</span> Enregistrer
                         </button>

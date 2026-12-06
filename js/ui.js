@@ -34,6 +34,9 @@ export const elements = {
     syncBadge: document.getElementById('sync-badge'),
     syncStatus: document.getElementById('sync-status'),
     keepVisitInput: document.getElementById('keep-visit'),
+    seriesModeInput: document.getElementById('series-mode'),
+    seriesBar: document.getElementById('series-bar'),
+    seriesCount: document.getElementById('series-count'),
     historySort: document.getElementById('history-sort'),
     recentRefs: document.getElementById('recent-refs'),
     visitSummary: document.getElementById('visit-summary'),
@@ -351,10 +354,105 @@ export function updateSyncBadge() {
         }
     }
     updateSyncStatus();
+    updateSeriesUi();
 }
 
 export function shouldKeepVisit() {
-    return Boolean(elements.keepVisitInput && elements.keepVisitInput.checked);
+    return Boolean(elements.keepVisitInput && elements.keepVisitInput.checked) || isSeriesMode();
+}
+
+// ---------- Saisie en série ----------
+// Solo con Google Sheets configurado: sin él, cada línea ya se guarda al instante en el teléfono
+export function isSeriesMode() {
+    return Boolean(elements.seriesModeInput && elements.seriesModeInput.checked && store.apiUrl && !store.editingRecordUuid);
+}
+
+// Última línea añadida a la serie: la barra permite anularla (en vez de un aviso que tapa el botón)
+let lastSeriesLine = null;
+export function setLastSeriesLine(record) {
+    lastSeriesLine = record ? { uuid: record.uuid, label: record.point || record.description || record.id_item || '' } : null;
+    updateSeriesUi();
+    if (record && elements.seriesBar) {
+        elements.seriesBar.classList.remove('flash');
+        void elements.seriesBar.offsetWidth;
+        elements.seriesBar.classList.add('flash');
+    }
+}
+
+export function undoLastSeriesLine() {
+    if (!lastSeriesLine || !store.isPendingRecord(lastSeriesLine.uuid)) return;
+    const { uuid } = lastSeriesLine;
+    lastSeriesLine = null;
+    deleteRecord(uuid);
+}
+
+// Botón de guardar y barra "N lignes à envoyer · Envoyer"
+export function updateSeriesUi() {
+    const on = isSeriesMode();
+    placeMotifForSeries(on);
+    const pending = store.syncQueue.length;
+    if (elements.seriesBar) {
+        elements.seriesBar.classList.toggle('hidden-field', !(on || pending > 0) || pending === 0);
+        const last = lastSeriesLine && store.isPendingRecord(lastSeriesLine.uuid) ? lastSeriesLine : null;
+        if (elements.seriesCount) {
+            elements.seriesCount.textContent = `${pending} ligne${pending > 1 ? 's' : ''} à envoyer${last && last.label ? ` · dernière : ${last.label}` : ''}`;
+        }
+        document.getElementById('series-undo-btn')?.classList.toggle('hidden-field', !last);
+    }
+    const submitBtn = elements.form ? elements.form.querySelector('button[type="submit"]') : null;
+    if (submitBtn && !store.editingRecordUuid) {
+        submitBtn.innerHTML = on
+            ? '<span aria-hidden="true" class="material-symbols-rounded">playlist_add</span> Ajouter à la série'
+            : '<span aria-hidden="true" class="material-symbols-rounded">save</span> Enregistrer';
+    }
+}
+
+// Artículo y cantidad que se conservan de una línea a la siguiente en la serie
+export function seriesSnapshot() {
+    const option = elements.descSelect ? elements.descSelect.selectedOptions[0] : null;
+    return {
+        categorie: elements.catSelect ? elements.catSelect.value : '',
+        id: option && option.value ? (option.dataset.id || '') : '',
+        description: option && option.value ? option.value : '',
+        quantite: elements.quantiteInput ? elements.quantiteInput.value : ''
+    };
+}
+
+export function restoreSeriesSnapshot(snapshot) {
+    if (!snapshot) return;
+    if (snapshot.description || snapshot.id) applyRecentReference(snapshot);
+    if (elements.quantiteInput && snapshot.quantite) elements.quantiteInput.value = snapshot.quantite;
+    scheduleDraftSave();
+}
+
+// Tras añadir una línea: el cursor va al N° point y la página deja arriba el punto, con el motivo debajo
+export function focusNextPoint() {
+    const input = elements.numPointInput;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const group = document.getElementById('group-point') || input;
+    const header = document.querySelector('header');
+    const offset = (header ? header.getBoundingClientRect().height : 0) + 12;
+    window.scrollTo({ top: Math.max(0, group.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
+}
+
+// En serie, lo que cambia en cada línea va junto: el motivo (y el producto retirado) justo debajo del punto
+let motifHome = null;
+function placeMotifForSeries(on) {
+    const motif = document.getElementById('group-motif');
+    const retire = document.getElementById('group-produit-retire');
+    const point = document.getElementById('group-point');
+    if (!motif || !point) return;
+    if (!motifHome) motifHome = { parent: motif.parentNode, next: retire ? retire.nextSibling : motif.nextSibling };
+    if (on) {
+        if (point.nextElementSibling !== motif) {
+            point.after(motif);
+            if (retire) motif.after(retire);
+        }
+    } else if (motif.parentNode !== motifHome.parent || (retire ? retire.nextSibling : motif.nextSibling) !== motifHome.next) {
+        motifHome.parent.insertBefore(motif, motifHome.next);
+        if (retire) motif.after(retire);
+    }
 }
 
 // ---------- Saisie: borrador, artículos recientes y resumen de la visita ----------
@@ -702,7 +800,14 @@ function applyPointDefaults() {
     if (store.editingRecordUuid || !elements.catSelect || !elements.descSelect) return;
     const etage = elements.etageSelect ? elements.etageSelect.value : '';
     const point = store.findPoint(pointCode(etage, elements.zoneInput?.value, elements.numPointInput?.value));
-    if (!point || (!point.id_item && !point.description) || elements.descSelect.value) return;
+    // En serie el artículo de la línea anterior sigue elegido: el del punto conocido lo sustituye
+    const series = isSeriesMode();
+    if (!point || (!point.id_item && !point.description) || (elements.descSelect.value && !series)) return;
+    const current = elements.descSelect.selectedOptions[0];
+    if (series && current && current.value && (point.id_item ? current.dataset.id === point.id_item : current.value === point.description)) {
+        if (point.quantite !== '' && elements.quantiteInput) elements.quantiteInput.value = point.quantite;
+        return;
+    }
     if (point.categorie && elements.catSelect.value !== point.categorie) {
         elements.catSelect.value = point.categorie;
         elements.catSelect.dispatchEvent(new Event('change'));
@@ -712,7 +817,7 @@ function applyPointDefaults() {
     option.selected = true;
     elements.descSelect.dispatchEvent(new Event('change'));
     if (point.quantite !== '' && elements.quantiteInput) elements.quantiteInput.value = point.quantite;
-    showToast(`Article et quantité du point ${point.point} proposés. Vérifiez-les avant d'enregistrer.`, 'success');
+    showToast(series ? `Point ${point.point} : ${point.description || point.id_item}${point.quantite !== '' ? ` × ${point.quantite}` : ''}.` : `Article et quantité du point ${point.point} proposés. Vérifiez-les avant d'enregistrer.`, 'success');
     scheduleDraftSave();
 }
 
@@ -804,7 +909,8 @@ export function resetFormAndRefresh(keepVisit = false) {
     store.clearDraft();
 
     // form.reset() también desmarca la casilla: su estado se conserva
-    const keepChecked = shouldKeepVisit();
+    const keepChecked = Boolean(elements.keepVisitInput && elements.keepVisitInput.checked);
+    const seriesChecked = Boolean(elements.seriesModeInput && elements.seriesModeInput.checked);
     const visit = keepVisit ? {
         date: elements.dateInput ? elements.dateInput.value : '',
         tache: elements.tacheSelect ? elements.tacheSelect.value : '',
@@ -822,6 +928,7 @@ export function resetFormAndRefresh(keepVisit = false) {
     if (elements.form) elements.form.reset();
     setMotif(defaultMotif());
     if (elements.keepVisitInput) elements.keepVisitInput.checked = keepChecked;
+    if (elements.seriesModeInput) elements.seriesModeInput.checked = seriesChecked;
     if (elements.dateInput) {
         elements.dateInput.value = localDateString();
         updateDateDisplay();
@@ -857,6 +964,7 @@ export function resetFormAndRefresh(keepVisit = false) {
     if (visit) saveDraftNow();
     updateVisitSummary();
     refreshNumberHints();
+    updateSeriesUi();
 }
 
 // Devuelve al formulario los datos de la visita para anotar otra línea del mismo bon o tournée
