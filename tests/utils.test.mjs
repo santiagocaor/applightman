@@ -10,8 +10,7 @@ import {
     planPosition,
     planForEtage,
     pointReplacementCounts,
-    heatSince,
-    heatLevel,
+    recentSince,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -941,14 +940,8 @@ test('pointReplacementCounts cuenta los registros de cada punto desde una fecha'
     assert.equal(recent.has('9-Z36-21'), false);
 });
 
-test('heatSince da el primer día del periodo, o vacío para todo', () => {
-    const today = new Date(2026, 11, 5);
-    assert.equal(heatSince('3', today), '2026-09-05');
-    assert.equal(heatSince('12', today), '2025-12-05');
-    assert.equal(heatSince('all', today), '');
-    assert.equal(heatSince('categorie', today), '');
-});
-
-test('heatLevel agrupa los cambios en cuatro niveles', () => {
-    assert.deepEqual([0, 1, 2, 3, 4, 9].map(heatLevel), [0, 1, 2, 2, 3, 3]);
+test('recentSince da el primer día de los últimos N días', () => {
+    assert.equal(recentSince(30, new Date(2026, 11, 6)), '2026-11-07');
+    assert.equal(recentSince(1, new Date(2026, 11, 6)), '2026-12-06');
+    assert.equal(recentSince(30, new Date(2026, 2, 15)), '2026-02-14');
 });

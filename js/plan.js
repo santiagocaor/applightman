@@ -3,14 +3,12 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, pointReplacementCounts, heatSince, heatLevel } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
-const PLAN_COLOR_KEY = 'lightman_plan_color';
-// Colores del plano por remplazos: ninguno, 1, 2-3, 4 o más
-const HEAT_COLORS = ['#9ca3af', '#eab308', '#f97316', '#dc2626'];
-const HEAT_LABELS = ['Aucun', '1', '2–3', '4 et +'];
+// Un punto cambiado en estos últimos días late en el plano
+const RECENT_DAYS = 30;
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -26,7 +24,6 @@ const $ = (id) => document.getElementById(id);
 const els = {
     card: $('plan-card'),
     etage: $('plan-etage'),
-    color: $('plan-color'),
     legend: $('plan-legend'),
     zoomIn: $('plan-zoom-in'),
     zoomOut: $('plan-zoom-out'),
@@ -202,7 +199,6 @@ async function showPlan(etage) {
     hidePanel();
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
-    els.color?.closest('.form-group')?.classList.toggle('hidden-field', !plan);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
         if (plans.length) setStatus('');
@@ -261,17 +257,14 @@ function renderUnplaced() {
 
 export function renderPlanMarkers() {
     if (!els.markers || !currentPlan) return;
-    const period = colorMode();
-    const counts = period === 'categorie' ? null : pointReplacementCounts(store.getAllRecords(), heatSince(period));
+    const counts = pointReplacementCounts(store.getAllRecords(), recentSince(RECENT_DAYS));
     const placed = planPoints().filter(isPointPlaced);
     const markers = placed.map(point => {
-        const count = counts ? (counts.get(point.point.toUpperCase()) || 0) : 0;
-        const level = heatLevel(count);
-        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', counts ? `heat-${level}` : ''].filter(Boolean).join(' ');
-        const color = counts ? HEAT_COLORS[level] : getCategoryColor(point.categorie);
+        const recent = counts.get(point.point.toUpperCase()) || 0;
+        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
-        const title = [point.point, point.emplacement, counts ? `${count} remplacement${count > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${color};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : ''].filter(Boolean).join(' · ');
+        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${getCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
     renderLegend(counts, placed);
     if (pendingPosition) {
@@ -285,23 +278,14 @@ export function renderPlanMarkers() {
     if (!mode) updateIdleStatus();
 }
 
-function colorMode() {
-    return els.color ? els.color.value : 'categorie';
-}
-
-// Leyenda del modo "remplacements": cuántos puntos del plano hay en cada nivel
+// Leyenda: cuántos puntos del plano se cambiaron hace poco (los que laten)
 function renderLegend(counts, placed) {
     if (!els.legend) return;
-    if (!counts) {
-        els.legend.classList.add('hidden-field');
-        els.legend.innerHTML = '';
-        return;
-    }
-    const perLevel = [0, 0, 0, 0];
-    placed.forEach(point => { perLevel[heatLevel(counts.get(point.point.toUpperCase()) || 0)] += 1; });
-    els.legend.innerHTML = HEAT_LABELS.map((label, level) => `
-        <span class="plan-legend-item"><span class="plan-legend-dot" style="background: ${HEAT_COLORS[level]};"></span>${label} <span class="plan-legend-count">(${perLevel[level]})</span></span>`).join('');
-    els.legend.classList.remove('hidden-field');
+    const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
+    els.legend.innerHTML = recent
+        ? `<span class="plan-legend-item"><span class="plan-legend-pulse" aria-hidden="true"></span>${recent} point${recent > 1 ? 's' : ''} remplacé${recent > 1 ? 's' : ''} ces ${RECENT_DAYS} derniers jours</span>`
+        : '';
+    els.legend.classList.toggle('hidden-field', !recent);
 }
 
 // ---------- Panel: ficha del punto ----------
@@ -714,17 +698,6 @@ export function initPlan() {
     if (!els.card) return;
     fillPlanSelect();
     els.etage?.addEventListener('change', () => showPlan(els.etage.value));
-    if (els.color) {
-        try {
-            const saved = localStorage.getItem(PLAN_COLOR_KEY);
-            if (saved && [...els.color.options].some(opt => opt.value === saved)) els.color.value = saved;
-        } catch { /* sin almacenamiento: por categoría */ }
-        els.color.closest('.form-group')?.classList.add('hidden-field');
-        els.color.addEventListener('change', () => {
-            remember(PLAN_COLOR_KEY, els.color.value);
-            renderPlanMarkers();
-        });
-    }
     els.zoomIn?.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
     els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
     els.zoomFit?.addEventListener('click', () => setZoom(1));

@@ -2347,12 +2347,6 @@ input.input-warning {
     margin-bottom: 0.5rem;
 }
 
-.plan-selects {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0 0.75rem;
-}
-
 .plan-legend {
     display: flex;
     flex-wrap: wrap;
@@ -2368,16 +2362,14 @@ input.input-warning {
     gap: 0.35rem;
 }
 
-.plan-legend-dot {
+.plan-legend-pulse {
     width: 12px;
     height: 12px;
     border-radius: 999px;
-    border: 1px solid rgba(0, 0, 0, 0.2);
+    background: #dc2626;
+    animation: plan-pulse 1.6s ease-out infinite;
 }
 
-.plan-legend-count {
-    font-variant-numeric: tabular-nums;
-}
 
 /* El plano y, encima, en la esquina inferior derecha, los controles de zoom */
 .plan-stage {
@@ -2548,8 +2540,24 @@ input.input-warning {
     font-size: 18px;
 }
 
-.plan-marker.heat-1 {
-    color: #1f2937;
+/* Cambiado hace poco: un halo late alrededor del punto */
+.plan-marker.recent {
+    animation: plan-pulse 1.6s ease-out infinite;
+}
+
+@keyframes plan-pulse {
+    0% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(220, 38, 38, 0.75); }
+    70% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 12px rgba(220, 38, 38, 0); }
+    100% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(220, 38, 38, 0); }
+}
+
+/* Sin animaciones: un anillo fijo */
+@media (prefers-reduced-motion: reduce) {
+    .plan-marker.recent,
+    .plan-legend-pulse {
+        animation: none;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(220, 38, 38, 0.6);
+    }
 }
 
 /* Pantalla ancha: la ficha del punto a la derecha del plano */

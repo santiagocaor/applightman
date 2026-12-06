@@ -963,21 +963,10 @@ export function pointReplacementCounts(records, since = '') {
     return counts;
 }
 
-// Primer día del periodo: hace N meses ('3', '6', '12'), o '' para todo el historial
-export function heatSince(period, today = new Date()) {
-    const months = Number(period);
-    if (!Number.isInteger(months) || months <= 0) return '';
-    const start = new Date(today.getFullYear(), today.getMonth() - months, today.getDate());
+// Primer día de los últimos N días (hoy incluido), para marcar los puntos cambiados hace poco
+export function recentSince(days, today = new Date()) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (Number(days) - 1));
     return localDateString(start);
-}
-
-// 0 = ningún cambio, 1 = uno, 2 = dos o tres, 3 = cuatro o más
-export function heatLevel(count) {
-    const n = Number(count) || 0;
-    if (n <= 0) return 0;
-    if (n === 1) return 1;
-    if (n <= 3) return 2;
-    return 3;
 }
 
 // Lista de la pestaña Points: por piso, zona y texto libre (código, emplacement, artículo o nota)
