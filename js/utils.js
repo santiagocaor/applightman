@@ -945,6 +945,25 @@ export function nudgePosition(position, dxPx, dyPx, rect) {
     };
 }
 
+// Guías de alineación: el punto más cercano en cada eje, si está a menos de la tolerancia (en %).
+// Devuelve la x y la y a las que alinearse, o null en ese eje.
+export function alignmentGuides(position, others, toleranceX, toleranceY) {
+    const result = { x: null, y: null };
+    if (!position) return result;
+    let bestX = Infinity;
+    let bestY = Infinity;
+    (others || []).forEach(other => {
+        const ox = Number(other.x);
+        const oy = Number(other.y);
+        if (other.x === '' || other.y === '' || !Number.isFinite(ox) || !Number.isFinite(oy)) return;
+        const dx = Math.abs(ox - position.x);
+        const dy = Math.abs(oy - position.y);
+        if (dx <= toleranceX && dx < bestX) { bestX = dx; result.x = ox; }
+        if (dy <= toleranceY && dy < bestY) { bestY = dy; result.y = oy; }
+    });
+    return result;
+}
+
 // Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
 export function planForEtage(plans, etage) {
     const key = pointFloor(etage);
