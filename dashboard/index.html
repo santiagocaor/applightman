@@ -68,14 +68,14 @@
             <div class="source" id="source">
                 <p class="source-status" id="source-status" role="status">Chargement…</p>
                 <div class="source-actions">
-                    <button type="button" class="btn btn-sidebar" id="refresh-btn" title="Recharger les données de la feuille">
-                        <span class="material-symbols-rounded" aria-hidden="true">sync</span> Actualiser
+                    <button type="button" class="btn btn-sidebar" id="refresh-btn" title="Actualiser : recharger les données de la feuille">
+                        <span class="material-symbols-rounded" aria-hidden="true">sync</span> <span class="btn-label">Actualiser</span>
                     </button>
-                    <button type="button" class="btn btn-sidebar" id="connect-btn" title="Nom du bâtiment, adresse Apps Script et jeton">
-                        <span class="material-symbols-rounded" aria-hidden="true">settings</span> Paramètres
+                    <button type="button" class="btn btn-sidebar" id="connect-btn" title="Paramètres : nom du bâtiment, adresse Apps Script et jeton">
+                        <span class="material-symbols-rounded" aria-hidden="true">settings</span> <span class="btn-label">Paramètres</span>
                     </button>
-                    <label class="btn btn-sidebar" title="Fichier CSV de la feuille Registros">
-                        <span class="material-symbols-rounded" aria-hidden="true">upload_file</span> Importer un CSV
+                    <label class="btn btn-sidebar" title="Importer un CSV de la feuille Registros">
+                        <span class="material-symbols-rounded" aria-hidden="true">upload_file</span> <span class="btn-label">Importer un CSV</span>
                         <input type="file" id="csv-input" accept=".csv,text/csv" hidden>
                     </label>
                 </div>
@@ -284,22 +284,6 @@
                         <div class="table-box" hidden></div>
                     </article>
 
-                    <article class="card card-wide">
-                        <header class="card-header">
-                            <div>
-                                <h2>Dernières interventions</h2>
-                                <p class="card-sub" id="recent-sub"></p>
-                            </div>
-                        </header>
-                        <div class="table-scroll">
-                            <table class="data-table" id="recent-table">
-                                <thead>
-                                    <tr><th>Date</th><th>Bon / tournée</th><th>Étage</th><th>Locataire</th><th>Article</th><th class="num">Qté</th><th>Motif</th></tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
-                        </div>
-                    </article>
                 </section>
 
                 <footer class="page-footer" id="page-footer"></footer>
