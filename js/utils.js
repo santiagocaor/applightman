@@ -52,7 +52,8 @@ const POINT_CATEGORY_COLORS = [
     [/^pl\b/, '#dc2626'],
     [/flux|compact/, '#16a34a'],
     [/^led\b/, '#2563eb'],
-    [/halog/, '#ea580c']
+    // Ámbar, más amarillo que el naranja de antes: no se confunde con el rojo de PL
+    [/halog/, '#d97706']
 ];
 
 export function pointCategoryColor(categoryName, dark = false) {
