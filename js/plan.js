@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -40,6 +40,9 @@ const els = {
     panel: $('plan-panel'),
     unplaced: $('plan-unplaced'),
     nudge: $('plan-nudge'),
+    grid: $('plan-grid'),
+    guideX: $('plan-guide-x'),
+    guideY: $('plan-guide-y'),
     expand: $('plan-expand-btn'),
     expandIcon: $('plan-expand-icon'),
     expandText: $('plan-expand-text'),
@@ -285,6 +288,13 @@ export function renderPlanMarkers() {
     }
     els.markers.innerHTML = markers.join('');
     els.nudge?.classList.toggle('hidden-field', !pendingPosition);
+    els.grid?.classList.toggle('hidden-field', !pendingPosition);
+    if (pendingPosition) {
+        const rect = els.image?.getBoundingClientRect();
+        renderGuides(rect && rect.width ? alignmentGuides(pendingPosition, alignmentTargets(), 0.005, 0.005) : undefined);
+    } else {
+        renderGuides();
+    }
     placeHandle();
     renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
@@ -606,8 +616,30 @@ let nudgeTimer = null;
 let drag = null;
 let lastDragEnd = 0;
 
-function showPendingAt(position) {
-    pendingPosition = position;
+// Distancia de pantalla a la que un punto arrastrado se pega a la línea de otro
+const SNAP_PX = 6;
+
+// Los otros puntos del plano: con ellos se alinea el punto en espera
+function alignmentTargets() {
+    const moving = mode && mode.type === 'move' ? mode.code : '';
+    return planPoints().filter(point => isPointPlaced(point) && point.point !== moving);
+}
+
+// snap = true al arrastrar: cerca de la línea de otro punto, se pega a ella.
+// Con las flechas no se pega (el ajuste de 1 píxel debe poder alejarse); la guía sale solo si coincide.
+function showPendingAt(position, { snap = false } = {}) {
+    const rect = els.image?.getBoundingClientRect();
+    let next = position;
+    let guides = { x: null, y: null };
+    if (rect && rect.width && rect.height) {
+        const tolX = snap ? (SNAP_PX / rect.width) * 100 : 0.005;
+        const tolY = snap ? (SNAP_PX / rect.height) * 100 : 0.005;
+        guides = alignmentGuides(position, alignmentTargets(), tolX, tolY);
+        if (snap) next = { x: guides.x ?? position.x, y: guides.y ?? position.y };
+    }
+    renderGuides(guides);
+    pendingPosition = next;
+    position = next;
     ['plan-pending', 'plan-handle'].forEach(id => {
         const element = $(id);
         if (!element) return;
@@ -625,6 +657,17 @@ function placeHandle() {
     const view = els.viewport.getBoundingClientRect();
     const box = marker.getBoundingClientRect();
     handle.classList.toggle('left', box.left + box.width / 2 > view.right - 110);
+}
+
+function renderGuides(guides = { x: null, y: null }) {
+    if (els.guideX) {
+        els.guideX.classList.toggle('hidden-field', guides.x === null);
+        if (guides.x !== null) els.guideX.style.left = `${guides.x}%`;
+    }
+    if (els.guideY) {
+        els.guideY.classList.toggle('hidden-field', guides.y === null);
+        if (guides.y !== null) els.guideY.style.top = `${guides.y}%`;
+    }
 }
 
 function nudge(direction, pixels = 1) {
@@ -688,7 +731,7 @@ function initNudge() {
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-        showPendingAt(nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect()));
+        showPendingAt(nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect()), { snap: true });
     });
     const endDrag = (event) => {
         if (!drag || event.pointerId !== drag.id) return;

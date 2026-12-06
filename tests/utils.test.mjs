@@ -12,6 +12,7 @@ import {
     pointReplacementCounts,
     recentSince,
     nudgePosition,
+    alignmentGuides,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -953,4 +954,12 @@ test('nudgePosition mueve unos píxeles de pantalla, con un paso mínimo y sin s
     assert.deepEqual(nudgePosition({ x: 50, y: 50 }, 1, 0, { width: 40000, height: 200 }), { x: 50.01, y: 50 });
     assert.deepEqual(nudgePosition({ x: 99.9, y: 0.1 }, 10, -10, rect), { x: 100, y: 0 });
     assert.equal(nudgePosition(null, 1, 1, rect), null);
+});
+
+test('alignmentGuides propone el punto más cercano en cada eje dentro de la tolerancia', () => {
+    const others = [{ x: 40, y: 10 }, { x: 40.8, y: 52 }, { x: 70, y: 50.3 }, { x: '', y: '' }];
+    assert.deepEqual(alignmentGuides({ x: 41, y: 50 }, others, 1, 1), { x: 40.8, y: 50.3 });
+    assert.deepEqual(alignmentGuides({ x: 45, y: 30 }, others, 1, 1), { x: null, y: null });
+    assert.deepEqual(alignmentGuides({ x: 40, y: 60 }, others, 0, 0), { x: 40, y: null });
+    assert.deepEqual(alignmentGuides(null, others, 1, 1), { x: null, y: null });
 });
