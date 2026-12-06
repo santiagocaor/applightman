@@ -739,3 +739,12 @@ test('la app borra un punto sin reemplazos, pero nunca uno con reemplazos', () =
     assert.equal(s.props['APP_POINT_21-Z105-37'], undefined);
     assert.deepEqual(result.points.map(p => p.point), ['10-Z25-10']);
 });
+
+test('un texto que empieza por - o = se guarda como texto, no como fórmula', () => {
+    const s = setup([row('u1')]);
+    s.post({ action: 'addRecordsBatch', records: [{ uuid: 'u2', quantite: 1, note: '- ballast changé', description: '=A1' }] });
+    assert.equal(s.sheets.Registros.rows[2][col('Note')], "'- ballast changé");
+    assert.equal(s.sheets.Registros.rows[2][col('Description')], "'=A1");
+    s.post({ action: 'editRecord', uuid: 'u1', record: { quantite: 1, note: '+2 tubes' } });
+    assert.equal(s.sheets.Registros.rows[1][col('Note')], "'+2 tubes");
+});
