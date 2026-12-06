@@ -930,6 +930,21 @@ export function planPosition(clientX, clientY, rect) {
     };
 }
 
+// Ajuste fino: mueve una posición del plano unos píxeles de pantalla (rect = la imagen tal como se ve).
+// Un paso nunca es menor que 0,01 %, para que cada toque de flecha se note.
+export function nudgePosition(position, dxPx, dyPx, rect) {
+    if (!position || !rect || !rect.width || !rect.height) return position;
+    const step = (px, size) => {
+        if (!px) return 0;
+        const value = (px / size) * 100;
+        return Math.sign(value) * Math.max(0.01, Math.abs(value));
+    };
+    return {
+        x: planCoordinate(Number(position.x) + step(dxPx, rect.width)),
+        y: planCoordinate(Number(position.y) + step(dyPx, rect.height))
+    };
+}
+
 // Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
 export function planForEtage(plans, etage) {
     const key = pointFloor(etage);
@@ -963,21 +978,10 @@ export function pointReplacementCounts(records, since = '') {
     return counts;
 }
 
-// Primer día del periodo: hace N meses ('3', '6', '12'), o '' para todo el historial
-export function heatSince(period, today = new Date()) {
-    const months = Number(period);
-    if (!Number.isInteger(months) || months <= 0) return '';
-    const start = new Date(today.getFullYear(), today.getMonth() - months, today.getDate());
+// Primer día de los últimos N días (hoy incluido), para marcar los puntos cambiados hace poco
+export function recentSince(days, today = new Date()) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (Number(days) - 1));
     return localDateString(start);
-}
-
-// 0 = ningún cambio, 1 = uno, 2 = dos o tres, 3 = cuatro o más
-export function heatLevel(count) {
-    const n = Number(count) || 0;
-    if (n <= 0) return 0;
-    if (n === 1) return 1;
-    if (n <= 3) return 2;
-    return 3;
 }
 
 // Lista de la pestaña Points: por piso, zona y texto libre (código, emplacement, artículo o nota)

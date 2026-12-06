@@ -3,14 +3,12 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, pointReplacementCounts, heatSince, heatLevel } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
-const PLAN_COLOR_KEY = 'lightman_plan_color';
-// Colores del plano por remplazos: ninguno, 1, 2-3, 4 o más
-const HEAT_COLORS = ['#9ca3af', '#eab308', '#f97316', '#dc2626'];
-const HEAT_LABELS = ['Aucun', '1', '2–3', '4 et +'];
+// Un punto cambiado en estos últimos días late en el plano
+const RECENT_DAYS = 30;
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -26,7 +24,6 @@ const $ = (id) => document.getElementById(id);
 const els = {
     card: $('plan-card'),
     etage: $('plan-etage'),
-    color: $('plan-color'),
     legend: $('plan-legend'),
     zoomIn: $('plan-zoom-in'),
     zoomOut: $('plan-zoom-out'),
@@ -41,7 +38,8 @@ const els = {
     image: $('plan-image'),
     markers: $('plan-markers'),
     panel: $('plan-panel'),
-    unplaced: $('plan-unplaced')
+    unplaced: $('plan-unplaced'),
+    nudge: $('plan-nudge')
 };
 
 let plans = readPlans();
@@ -202,7 +200,6 @@ async function showPlan(etage) {
     hidePanel();
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
-    els.color?.closest('.form-group')?.classList.toggle('hidden-field', !plan);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
         if (plans.length) setStatus('');
@@ -261,23 +258,23 @@ function renderUnplaced() {
 
 export function renderPlanMarkers() {
     if (!els.markers || !currentPlan) return;
-    const period = colorMode();
-    const counts = period === 'categorie' ? null : pointReplacementCounts(store.getAllRecords(), heatSince(period));
+    const counts = pointReplacementCounts(store.getAllRecords(), recentSince(RECENT_DAYS));
     const placed = planPoints().filter(isPointPlaced);
     const markers = placed.map(point => {
-        const count = counts ? (counts.get(point.point.toUpperCase()) || 0) : 0;
-        const level = heatLevel(count);
-        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', counts ? `heat-${level}` : ''].filter(Boolean).join(' ');
-        const color = counts ? HEAT_COLORS[level] : getCategoryColor(point.categorie);
+        const recent = counts.get(point.point.toUpperCase()) || 0;
+        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
-        const title = [point.point, point.emplacement, counts ? `${count} remplacement${count > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
-        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${color};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : ''].filter(Boolean).join(' · ');
+        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${getCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
     renderLegend(counts, placed);
     if (pendingPosition) {
-        markers.push(`<span class="plan-marker new" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" aria-hidden="true">+</span>`);
+        const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
+        const label = moving ? (moving.num_point || '•') : '+';
+        markers.push(`<span class="plan-marker new" id="plan-pending" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour ajuster" aria-hidden="true">${escapeHtml(label)}</span>`);
     }
     els.markers.innerHTML = markers.join('');
+    els.nudge?.classList.toggle('hidden-field', !pendingPosition);
     renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
         showDetail(selectedCode, false);
@@ -285,23 +282,14 @@ export function renderPlanMarkers() {
     if (!mode) updateIdleStatus();
 }
 
-function colorMode() {
-    return els.color ? els.color.value : 'categorie';
-}
-
-// Leyenda del modo "remplacements": cuántos puntos del plano hay en cada nivel
+// Leyenda: cuántos puntos del plano se cambiaron hace poco (los que laten)
 function renderLegend(counts, placed) {
     if (!els.legend) return;
-    if (!counts) {
-        els.legend.classList.add('hidden-field');
-        els.legend.innerHTML = '';
-        return;
-    }
-    const perLevel = [0, 0, 0, 0];
-    placed.forEach(point => { perLevel[heatLevel(counts.get(point.point.toUpperCase()) || 0)] += 1; });
-    els.legend.innerHTML = HEAT_LABELS.map((label, level) => `
-        <span class="plan-legend-item"><span class="plan-legend-dot" style="background: ${HEAT_COLORS[level]};"></span>${label} <span class="plan-legend-count">(${perLevel[level]})</span></span>`).join('');
-    els.legend.classList.remove('hidden-field');
+    const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
+    els.legend.innerHTML = recent
+        ? `<span class="plan-legend-item"><span class="plan-legend-pulse" aria-hidden="true"></span>${recent} point${recent > 1 ? 's' : ''} remplacé${recent > 1 ? 's' : ''} ces ${RECENT_DAYS} derniers jours</span>`
+        : '';
+    els.legend.classList.toggle('hidden-field', !recent);
 }
 
 // ---------- Panel: ficha del punto ----------
@@ -508,6 +496,7 @@ function placeNewPoint(etage, zoneValue, numValue, details) {
 }
 
 function finishPlacement(code) {
+    stopNudge();
     mode = null;
     pendingPosition = null;
     updatePlaceButton();
@@ -532,7 +521,8 @@ function cancelMode() {
     pendingPosition = null;
     els.canvas?.classList.remove('placing');
     updatePlaceButton();
-    if (els.panel?.dataset.view === 'new') hidePanel();
+    stopNudge();
+    if (els.panel?.dataset.view === 'new' || els.panel?.dataset.view === 'move') hidePanel();
     renderPlanMarkers();
 }
 
@@ -544,7 +534,7 @@ function startMode(nextMode) {
     if (mode.type === 'new') {
         hidePanel();
         selectedCode = '';
-        setStatus('Touchez le plan à l\'endroit du point. Utilisez le zoom pour plus de précision.');
+        setStatus('Touchez le plan à l\'endroit du point, puis ajustez avec les flèches ou en glissant le point.');
     } else {
         const point = store.findPoint(mode.code);
         setStatus(point && isPointPlaced(point)
@@ -554,9 +544,127 @@ function startMode(nextMode) {
     renderPlanMarkers();
 }
 
+// Mover: el punto queda en espera hasta "Valider ici"
+function showMovePanel(code) {
+    const point = store.findPoint(code);
+    if (!point || !els.panel) return;
+    els.panel.dataset.view = 'move';
+    els.panel.innerHTML = `
+        <div class="plan-move">
+            <h3 class="point-detail-title">Position de ${escapeHtml(point.point)}</h3>
+            <p class="help-text" style="margin-top: 0;">Touchez à nouveau le plan, glissez le point ou utilisez les flèches pour l'ajuster${point.emplacement ? ` (${escapeHtml(point.emplacement)})` : ''}.</p>
+            <div class="plan-actions">
+                <button type="button" class="btn-primary" data-plan-action="confirm-move"><span aria-hidden="true" class="material-symbols-rounded">check</span> Valider ici</button>
+                <button type="button" class="btn-secondary" data-plan-action="cancel"><span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler</button>
+            </div>
+        </div>`;
+    els.panel.classList.remove('hidden-field');
+    els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function confirmMove() {
+    if (!mode || mode.type !== 'move' || !pendingPosition) return;
+    const point = store.findPoint(mode.code);
+    if (!point) return;
+    const wasPlaced = isPointPlaced(point);
+    store.savePoint({ ...point, ...pendingPosition });
+    ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
+    if (navigator.vibrate) navigator.vibrate([120]);
+    finishPlacement(point.point);
+}
+
+// ---------- Ajuste fino del punto en espera ----------
+
+const NUDGE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+let nudgeTimer = null;
+let drag = null;
+let lastDragEnd = 0;
+
+function nudge(direction, pixels = 1) {
+    if (!pendingPosition || !els.image) return;
+    const [dx, dy] = NUDGE[direction] || [0, 0];
+    pendingPosition = nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect());
+    const marker = $('plan-pending');
+    if (marker) {
+        marker.style.left = `${pendingPosition.x}%`;
+        marker.style.top = `${pendingPosition.y}%`;
+    }
+}
+
+function stopNudge() {
+    clearTimeout(nudgeTimer);
+    nudgeTimer = null;
+}
+
+// Un toque: 1 píxel. Mantener apretado: se repite y acelera.
+function startNudge(direction) {
+    stopNudge();
+    nudge(direction);
+    let ticks = 0;
+    const repeat = () => {
+        ticks += 1;
+        nudge(direction, ticks > 25 ? 4 : 1);
+        nudgeTimer = setTimeout(repeat, 45);
+    };
+    nudgeTimer = setTimeout(repeat, 350);
+}
+
+function initNudge() {
+    els.nudge?.addEventListener('pointerdown', (event) => {
+        const button = event.target.closest('[data-nudge]');
+        if (!button) return;
+        event.preventDefault();
+        startNudge(button.dataset.nudge);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => els.nudge?.addEventListener(type, stopNudge));
+    // Teclado (PC): sin el ratón, con Entrée para el botón con foco
+    els.nudge?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-nudge]');
+        if (button && event.detail === 0) nudge(button.dataset.nudge);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (!pendingPosition || !mode) return;
+        const tag = event.target?.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        nudge(direction, event.shiftKey ? 10 : 1);
+    });
+    // Arrastrar el punto en espera: sigue al dedo desde donde se tocó, así el dedo no lo tapa
+    els.markers?.addEventListener('pointerdown', (event) => {
+        const marker = event.target.closest('#plan-pending');
+        if (!marker || !pendingPosition) return;
+        event.preventDefault();
+        marker.setPointerCapture?.(event.pointerId);
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...pendingPosition }, moved: false };
+    });
+    els.markers?.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+        pendingPosition = nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect());
+        const marker = $('plan-pending');
+        if (marker) {
+            marker.style.left = `${pendingPosition.x}%`;
+            marker.style.top = `${pendingPosition.y}%`;
+        }
+    });
+    const endDrag = (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        if (drag.moved) lastDragEnd = Date.now();
+        drag = null;
+    };
+    els.markers?.addEventListener('pointerup', endDrag);
+    els.markers?.addEventListener('pointercancel', endDrag);
+}
+
 function onCanvasClick(event) {
     // Al soltar los dos dedos del zoom el navegador puede enviar un toque: no coloca nada
     if (Date.now() - lastPinchEnd < 400) return;
+    // Tocar o soltar el punto en espera no lo cambia de lugar
+    if (event.target.closest('#plan-pending') || Date.now() - lastDragEnd < 400) return;
     const marker = event.target.closest('.plan-marker[data-code]');
     if (!mode) {
         if (marker) showDetail(marker.dataset.code);
@@ -564,18 +672,13 @@ function onCanvasClick(event) {
     }
     const position = planPosition(event.clientX, event.clientY, els.image.getBoundingClientRect());
     if (!position) return;
-    if (mode.type === 'move') {
-        const point = store.findPoint(mode.code);
-        if (point) {
-            const wasPlaced = isPointPlaced(point);
-            store.savePoint({ ...point, ...position });
-            ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
-            finishPlacement(point.point);
-        }
-        return;
-    }
     pendingPosition = position;
     renderPlanMarkers();
+    setStatus('Ajustez avec les flèches ou en glissant le point, puis validez.');
+    if (mode.type === 'move') {
+        if (els.panel?.dataset.view !== 'move') showMovePanel(mode.code);
+        return;
+    }
     if (els.panel?.dataset.view !== 'new') showNewPointForm();
 }
 
@@ -590,6 +693,8 @@ async function onPanelClick(event) {
     } else if (action === 'cancel') {
         cancelMode();
         updateIdleStatus();
+    } else if (action === 'confirm-move') {
+        confirmMove();
     } else if (action === 'record') {
         ui.prefillFromPoint(store.findPoint(selectedCode));
     } else if (action === 'edit') {
@@ -714,21 +819,11 @@ export function initPlan() {
     if (!els.card) return;
     fillPlanSelect();
     els.etage?.addEventListener('change', () => showPlan(els.etage.value));
-    if (els.color) {
-        try {
-            const saved = localStorage.getItem(PLAN_COLOR_KEY);
-            if (saved && [...els.color.options].some(opt => opt.value === saved)) els.color.value = saved;
-        } catch { /* sin almacenamiento: por categoría */ }
-        els.color.closest('.form-group')?.classList.add('hidden-field');
-        els.color.addEventListener('change', () => {
-            remember(PLAN_COLOR_KEY, els.color.value);
-            renderPlanMarkers();
-        });
-    }
     els.zoomIn?.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
     els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
     els.zoomFit?.addEventListener('click', () => setZoom(1));
     initGestures();
+    initNudge();
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();

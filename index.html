@@ -604,23 +604,11 @@
         <section id="view-points" class="view">
             <div class="card" id="plan-card">
                 <h2><span aria-hidden="true" class="material-symbols-rounded">map</span> Plan de l'étage</h2>
-                <div class="plan-selects">
-                    <div class="form-group plan-etage-field">
-                        <label for="plan-etage" class="visually-hidden">Étage du plan</label>
-                        <select id="plan-etage">
-                            <option value="">Choisissez un plan</option>
-                        </select>
-                    </div>
-                    <div class="form-group plan-etage-field">
-                        <label for="plan-color" class="visually-hidden">Couleur des points</label>
-                        <select id="plan-color">
-                            <option value="categorie">Couleur : catégorie</option>
-                            <option value="3">Remplacements : 3 mois</option>
-                            <option value="6">Remplacements : 6 mois</option>
-                            <option value="12">Remplacements : 12 mois</option>
-                            <option value="all">Remplacements : tout</option>
-                        </select>
-                    </div>
+                <div class="form-group plan-etage-field">
+                    <label for="plan-etage" class="visually-hidden">Étage du plan</label>
+                    <select id="plan-etage">
+                        <option value="">Choisissez un plan</option>
+                    </select>
                 </div>
                 <div id="plan-legend" class="plan-legend hidden-field" aria-live="polite"></div>
                 <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
@@ -637,6 +625,12 @@
                             </div>
                         </div>
                         <!-- Zoom sobre el plano, como en un mapa; también con dos dedos -->
+                        <div id="plan-nudge" class="plan-nudge hidden-field" role="group" aria-label="Ajuster la position du point">
+                            <button type="button" class="plan-tool nudge-up" data-nudge="up" aria-label="Monter le point"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_up</span></button>
+                            <button type="button" class="plan-tool nudge-left" data-nudge="left" aria-label="Déplacer le point à gauche"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_left</span></button>
+                            <button type="button" class="plan-tool nudge-right" data-nudge="right" aria-label="Déplacer le point à droite"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_right</span></button>
+                            <button type="button" class="plan-tool nudge-down" data-nudge="down" aria-label="Descendre le point"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_down</span></button>
+                        </div>
                         <div class="plan-zoom" role="group" aria-label="Zoom du plan">
                             <button type="button" id="plan-zoom-in" class="plan-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">add</span></button>
                             <span id="plan-zoom-level" class="plan-zoom-level" aria-live="polite">100 %</span>
