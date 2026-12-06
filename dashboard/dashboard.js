@@ -18,7 +18,6 @@ const KEYS = {
     building: 'lightman_dashboard_building'
 };
 const REQUEST_TIMEOUT_MS = 30000;
-const RECENT_ROWS = 12;
 // Ancho útil de una gráfica impresa en A4 vertical con márgenes de 12 mm (186 mm ≈ 703 px):
 // tarjeta a lo ancho o media columna, menos el relleno de la tarjeta
 const PRINT_WIDTH = { wide: 676, half: 320 };
@@ -263,7 +262,6 @@ function render() {
     renderArticles(current);
     renderLocataires(current);
     renderEtages(current);
-    renderRecent(current);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
     const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
@@ -558,8 +556,8 @@ function barDataset(values, colors) {
 function renderMonthly(filtered, months, range) {
     const series = D.monthlySeries(filtered, months);
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    // Los meses del período elegido en tinta oscura, los demás en gris (contexto)
-    const colors = series.map(item => (item.month >= range.from && item.month <= range.to ? neutral.ink : neutral.muted));
+    // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
+    const colors = peakColors(series.map(item => item.bulbs), neutral);
     const options = baseOptions();
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
     drawChart('monthly', {
@@ -571,8 +569,19 @@ function renderMonthly(filtered, months, range) {
         rows: series.map(item => [D.monthLabel(item.month), item.bulbs])
     });
     $('monthly-sub').textContent = months.length > 1
-        ? `${months.length} mois jusqu'à ${D.monthLabel(range.to)} · la période choisie en foncé`
+        ? `${months.length} mois jusqu'à ${D.monthLabel(range.to)} · le mois le plus chargé en foncé`
         : D.monthLabel(range.to);
+}
+
+// Resalta solo las barras con el valor más alto (empates incluidos); "Autres" y "Sans motif" no cuentan
+function peakColors(values, neutral, ignore = () => false) {
+    const max = Math.max(0, ...values.filter((value, i) => !ignore(i)));
+    return values.map((value, i) => (max > 0 && value === max && !ignore(i) ? neutral.ink : neutral.muted));
+}
+
+function rankingColors(rows, neutral, ignore = () => false) {
+    const colors = peakColors(rows.map(row => row.value), neutral, i => ignore(rows[i]));
+    return (row) => colors[rows.indexOf(row)];
 }
 
 function legendOptions() {
@@ -712,61 +721,26 @@ function renderMotifs(current) {
     const rows = D.rankBy(current, record => record.motif || D.NO_MOTIF, D.motifLabel);
     // "Sans motif" no es un motivo: va al final y en gris
     rows.sort((a, b) => (a.key === D.NO_MOTIF) - (b.key === D.NO_MOTIF));
-    renderRanking('motif', rows, row => (row.key === D.NO_MOTIF ? neutral.muted : neutral.ink), 'Ampoules par motif', 'Motif');
+    renderRanking('motif', rows, rankingColors(rows, neutral, row => row.key === D.NO_MOTIF), 'Ampoules par motif', 'Motif');
 }
 
 function renderArticles(current) {
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
     const names = articleNames(current);
     const rows = D.topWithOthers(D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key), 8, 'Autres articles');
-    renderRanking('articles', rows, row => (row.isOther ? neutral.muted : neutral.ink), 'Articles les plus remplacés', 'Article');
+    renderRanking('articles', rows, rankingColors(rows, neutral, row => row.isOther), 'Articles les plus remplacés', 'Article');
 }
 
 function renderLocataires(current) {
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    renderRanking('locataire', D.rankBy(current, record => record.locataire || 'Non assigné'), () => neutral.ink, 'Ampoules par locataire', 'Locataire');
+    const rows = D.rankBy(current, record => record.locataire || 'Non assigné');
+    renderRanking('locataire', rows, rankingColors(rows, neutral, row => row.label === 'Non assigné'), 'Ampoules par locataire', 'Locataire');
 }
 
 function renderEtages(current) {
     const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
     const rows = D.topWithOthers(D.rankBy(current, etageGroupKey, etageLabel), 10, 'Autres étages');
-    renderRanking('etage', rows, row => (row.isOther ? neutral.muted : neutral.ink), 'Étages les plus actifs', 'Étage');
-}
-
-const SHORT_DATE = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' });
-
-function formatDay(value) {
-    const [year, month, day] = String(value).split('-').map(Number);
-    if (!year || !month || !day) return String(value || '');
-    return SHORT_DATE.format(new Date(year, month - 1, day));
-}
-
-function renderRecent(current) {
-    const rows = [...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT_ROWS);
-    const body = $('recent-table').querySelector('tbody');
-    body.replaceChildren(...rows.map(record => {
-        const tr = document.createElement('tr');
-        const doc = record.num_bon ? `Bon ${record.num_bon}` : record.num_tache ? `Tournée ${record.num_tache}` : record.tache;
-        const cells = [
-            [formatDay(record.date)],
-            [doc],
-            [record.etage || '—'],
-            [record.locataire || '—'],
-            [record.description || record.id_item, 'wrap'],
-            [fmt(record.quantite), 'num'],
-            [record.motif || '—']
-        ];
-        cells.forEach(([value, className]) => {
-            const td = document.createElement('td');
-            td.textContent = value;
-            if (className) td.className = className;
-            tr.append(td);
-        });
-        return tr;
-    }));
-    $('recent-sub').textContent = current.length
-        ? `Les plus récentes de la période, sur ${fmt(current.length)} lignes`
-        : 'Aucune intervention pour ces filtres';
+    renderRanking('etage', rows, rankingColors(rows, neutral, row => row.isOther), 'Étages les plus actifs', 'Étage');
 }
 
 // --- Vista de tabla de cada gráfica (la misma información, sin depender del color ni del tooltip) ---

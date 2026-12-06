@@ -1007,6 +1007,3 @@ button:focus-visible,
 
     .data-table td.wrap { min-width: 0; }
 
-    /* En papel bastan las 8 intervenciones más recientes (la pantalla muestra 12) */
-    #recent-table tbody tr:nth-child(n + 9) { display: none; }
-}
