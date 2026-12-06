@@ -165,13 +165,12 @@ function showEmpty() {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-const FILTER_FIELDS = ['locataire', 'etage', 'zone', 'point', 'categorie', 'article', 'tache', 'motif'];
-const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', zone: 'Zone', point: 'Point', categorie: 'Catégorie', article: 'Article', tache: 'Tâche', motif: 'Motif' };
+const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article', 'tache'];
+const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article', tache: 'Tâche' };
 
 // Nombre visible del valor de un filtro
 function filterValueLabel(field, value) {
     if (field === 'etage') return etageLabel(value);
-    if (field === 'motif') return D.motifLabel(value);
     if (field === 'article') return state.articleLabels.get(value) || value;
     return value;
 }
