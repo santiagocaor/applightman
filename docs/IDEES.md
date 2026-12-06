@@ -195,3 +195,4 @@ En "Registros" hay tres columnas al final: **Zone** (`Z24`), **N° point** (`05`
   - Empezar por el **Rapport mensuel en PDF** de un mes reciente.
   - Explicar qué problema resuelve: consumo, dónde fallan las luces y cuánto cuesta.
   - Proponer los siguientes pasos como opción y preguntar dónde deben vivir los datos.
+- **Points à surveiller:** en la pestaña Points, la lista de los puntos con 2 pannes o más en el período elegido (6 meses, 12 meses o todo), del que más falla al que menos, con cada cuánto falla y la última panne. Cuenta como panne todo reemplazo salvo Préventif, Conversion o Changement (sin motivo también cuenta), y varias líneas del mismo día en un punto cuentan una vez. Tocar un punto lo abre en el plano (o su ficha si no está colocado). En el plano, esos puntos llevan su número de pannes en una pastilla oscura, con un botón en la leyenda para ocultarlas.

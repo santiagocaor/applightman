@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
-import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,7 +28,9 @@ const els = {
     filterEtage: $('pt-filter-etage'),
     filterZone: $('pt-filter-zone'),
     count: $('points-count'),
-    list: $('points-list-container')
+    list: $('points-list-container'),
+    problemsPeriod: $('problems-period'),
+    problems: $('problems-list')
 };
 
 // Código del punto que se está corrigiendo; vacío al crear uno nuevo
@@ -349,6 +351,101 @@ export function renderPointsList() {
     els.list.innerHTML = shown.map(point => pointItemHtml(point, histories)).join('');
 }
 
+// ---------- Points à surveiller: los que más fallan ----------
+
+const PROBLEM_PERIOD_KEY = 'lightman_problem_period';
+const PROBLEMS_SHOWN = 10;
+let showAllProblems = false;
+
+function problemPeriod() {
+    let value = '';
+    try { value = localStorage.getItem(PROBLEM_PERIOD_KEY) || ''; } catch { /* sin almacenamiento */ }
+    return ['6', '12', 'all'].includes(value) ? value : '12';
+}
+
+// Inicio del período elegido ('' = todo el historial); el plano usa el mismo
+export function problemSince() {
+    const period = problemPeriod();
+    return period === 'all' ? '' : monthsSince(Number(period));
+}
+
+export function currentProblemPoints() {
+    return problemPoints(store.getAllRecords(), { since: problemSince() });
+}
+
+function frequencyText(avgDays) {
+    if (!avgDays) return 'le même jour';
+    if (avgDays < 60) return `environ tous les ${avgDays} jours`;
+    const months = Math.round(avgDays / 30.4);
+    return `environ tous les ${months} mois`;
+}
+
+export function renderProblems() {
+    if (!els.problems) return;
+    if (els.problemsPeriod) els.problemsPeriod.value = problemPeriod();
+    const list = currentProblemPoints();
+    if (list.length === 0) {
+        els.problems.innerHTML = '<p class="help-text" style="margin: 0;">Aucun point n\'a eu plusieurs pannes sur cette période.</p>';
+        return;
+    }
+    const shown = showAllProblems ? list : list.slice(0, PROBLEMS_SHOWN);
+    const items = shown.map((item, index) => {
+        const point = store.findPoint(item.code);
+        const onPlan = point && isPointPlaced(point) && plan.hasPlanFor(point.etage);
+        const facts = [
+            `${item.failures} pannes`,
+            frequencyText(item.avgDays),
+            `dernière : ${formatDay(item.last)}`
+        ].join(' · ');
+        return `<li><button type="button" class="problem-item" data-problem="${escapeHtml(item.code)}" style="border-left-color: ${pointCategoryColor(point?.categorie)};">
+            <span class="problem-rank" aria-hidden="true">${index + 1}</span>
+            <span class="problem-main">
+                <span class="problem-title"><span class="point-code">${escapeHtml(item.code)}</span>${point?.emplacement ? ` <span class="problem-place">${escapeHtml(point.emplacement)}</span>` : ''}</span>
+                <span class="problem-facts">${escapeHtml(facts)}</span>
+            </span>
+            <span class="problem-go" title="${onPlan ? 'Voir sur le plan' : 'Ouvrir la fiche'}"><span aria-hidden="true" class="material-symbols-rounded">${onPlan ? 'map' : 'chevron_right'}</span><span class="visually-hidden">${onPlan ? 'Voir sur le plan' : 'Ouvrir la fiche'}</span></span>
+        </button></li>`;
+    }).join('');
+    const more = list.length > PROBLEMS_SHOWN
+        ? `<button type="button" class="etage-show-all" data-problems-more>${showAllProblems ? 'Afficher moins' : `Afficher les ${list.length - PROBLEMS_SHOWN} autres`}</button>`
+        : '';
+    els.problems.innerHTML = `<ol class="problem-list">${items}</ol>${more}`;
+}
+
+// Un punto de la lista: al plano si está colocado; si no, su ficha en "Points enregistrés"
+function openProblem(code) {
+    const point = store.findPoint(code);
+    if (point && isPointPlaced(point) && plan.hasPlanFor(point.etage)) {
+        plan.goToPoint(point.point);
+        return;
+    }
+    if (els.search) els.search.value = point ? '' : code;
+    if (els.filterEtage) els.filterEtage.value = 'all';
+    if (els.filterZone) els.filterZone.value = 'all';
+    openCode = point ? point.point : '';
+    renderPointsList();
+    const item = point ? [...(els.list?.querySelectorAll('.point-item') || [])].find(el => el.dataset.code === point.point) : els.list;
+    item?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function initProblems() {
+    els.problemsPeriod?.addEventListener('change', () => {
+        try { localStorage.setItem(PROBLEM_PERIOD_KEY, els.problemsPeriod.value); } catch { /* sin almacenamiento */ }
+        showAllProblems = false;
+        renderProblems();
+        plan.renderPlanMarkers();
+    });
+    els.problems?.addEventListener('click', (event) => {
+        if (event.target.closest('[data-problems-more]')) {
+            showAllProblems = !showAllProblems;
+            renderProblems();
+            return;
+        }
+        const item = event.target.closest('[data-problem]');
+        if (item) openProblem(item.dataset.problem);
+    });
+}
+
 // Llamada al recibir datos o al enviar la cola: listas del formulario y lista de puntos
 export function refreshPointViews() {
     fillEtageOptions();
@@ -357,6 +454,7 @@ export function refreshPointViews() {
     refreshFormLists();
     updateCodeHint();
     renderPointsList();
+    renderProblems();
 }
 
 export function setPointsSupport(supported) {
@@ -400,5 +498,6 @@ export function initPoints() {
         const item = event.target.closest?.('.point-item');
         if (item && item.open) openCode = item.dataset.code;
     }, true);
+    initProblems();
     refreshPointViews();
 }

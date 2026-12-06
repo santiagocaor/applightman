@@ -1049,6 +1049,51 @@ export function recentSince(days, today = new Date()) {
     return localDateString(start);
 }
 
+// Fecha (AAAA-MM-DD) de hace `months` meses: el inicio de "los 12 últimos meses"
+export function monthsSince(months, today = new Date()) {
+    return localDateString(new Date(today.getFullYear(), today.getMonth() - Number(months), today.getDate() + 1));
+}
+
+// ¿El reemplazo fue por una falla? Los cambios preventivos, las conversiones y los cambios de
+// référence o de couleur no lo son. Sin motivo se cuenta como falla (es lo más frecuente).
+export function isFailureRecord(record) {
+    return !/pr[ée]venti|conversion|changement/i.test(String(record?.motif ?? ''));
+}
+
+// Puntos que más fallan desde una fecha ('' = desde siempre). Varias líneas del mismo día en un punto
+// (un bon con varios artículos) cuentan como una sola falla. Solo salen los puntos con minFailures o más.
+// Devuelve [{ code, failures, bulbs, first, last, avgDays }], del que más falla al que menos.
+export function problemPoints(records, { since = '', minFailures = 2 } = {}) {
+    const byPoint = new Map();
+    (records || []).forEach(record => {
+        const code = String(record.point ?? '').trim().toUpperCase();
+        if (!code || isReceptionTask(record.tache) || !isFailureRecord(record)) return;
+        const day = toDateOnly(record.fecha || record.date);
+        if (!day || (since && day < since)) return;
+        const entry = byPoint.get(code) || { code, days: new Set(), bulbs: 0 };
+        entry.days.add(day);
+        entry.bulbs += Number(record.quantite) || 0;
+        byPoint.set(code, entry);
+    });
+    const dayNumber = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return Date.UTC(y, m - 1, d) / 86400000;
+    };
+    return [...byPoint.values()]
+        .filter(entry => entry.days.size >= minFailures)
+        .map(entry => {
+            const days = [...entry.days].sort();
+            const first = days[0];
+            const last = days[days.length - 1];
+            const avgDays = days.length > 1 ? Math.round((dayNumber(last) - dayNumber(first)) / (days.length - 1)) : null;
+            return { code: entry.code, failures: days.length, bulbs: entry.bulbs, first, last, avgDays };
+        })
+        .sort((a, b) => b.failures - a.failures
+            || (a.avgDays ?? Infinity) - (b.avgDays ?? Infinity)
+            || b.last.localeCompare(a.last)
+            || a.code.localeCompare(b.code));
+}
+
 // Lista de la pestaña Points: por piso, zona y texto libre (código, emplacement, artículo o nota)
 export function filterPoints(points, { etage = 'all', zone = 'all', search = '' } = {}) {
     const term = String(search ?? '').trim().toLowerCase();
