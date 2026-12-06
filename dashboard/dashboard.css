@@ -826,7 +826,37 @@ button:focus-visible,
 
     .source { margin-top: auto; }
 
-    .source-actions { flex-direction: column; }
+    /* Barra lateral compacta: todos los filtros visibles sin desplazarse */
+    .sidebar { gap: 0.9rem; padding: 1rem 1.1rem; }
+
+    .filters { gap: 0.5rem; padding-top: 0; }
+
+    .sidebar .field { gap: 0.2rem; }
+
+    .sidebar select { min-height: 36px; padding: 0.3rem 0.6rem; font-size: 0.88rem; }
+
+    .sidebar .btn { min-height: 34px; }
+
+    .source { gap: 0.35rem; padding-top: 0.6rem; }
+
+    /* Acciones de la fuente en una fila de iconos (el texto queda en el título) */
+    .source-actions { flex-wrap: nowrap; justify-content: space-between; }
+
+    .source-actions .btn {
+        flex: 1;
+        justify-content: center;
+        padding: 0.35rem;
+        border: 1px solid var(--brand-line);
+    }
+
+    .source-actions .btn-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
 
     .main { padding: 1.6rem 1.9rem 2.2rem; }
 
