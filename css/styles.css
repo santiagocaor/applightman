@@ -2635,6 +2635,246 @@ input.input-warning {
     }
 }
 
+.plan-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.plan-head h2 {
+    margin-bottom: 0;
+}
+
+.plan-expand-btn {
+    width: auto;
+    min-height: 36px;
+    padding: 0.3rem 0.85rem;
+    font-size: 0.85rem;
+    gap: 0.3rem;
+    flex: none;
+}
+
+.plan-expand-btn .material-symbols-rounded {
+    font-size: 18px;
+}
+
+#plan-card > .plan-head {
+    margin-bottom: 1rem;
+}
+
+/* La poignée de la ficha solo existe en pantalla completa */
+.plan-sheet-toggle {
+    display: none;
+}
+
+/* ---------- Plano en pantalla completa ---------- */
+body.plan-expanded {
+    overflow: hidden;
+}
+
+body.plan-expanded .bottom-nav {
+    display: none;
+}
+
+/* La animación de entrada deja un transform que impediría el position: fixed */
+body.plan-expanded #view-points.active {
+    animation: none;
+    transform: none;
+    opacity: 1;
+}
+
+#plan-card.expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    overflow: hidden;
+}
+
+/* Arriba, una sola fila: piso, "Placer un point" y "Fermer"; debajo, el estado y el plano */
+#plan-card.expanded {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, 1fr) auto auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+        "etage place close"
+        "legend legend legend"
+        "status status status"
+        "unplaced unplaced unplaced"
+        "layout layout layout";
+    column-gap: 0.5rem;
+}
+
+#plan-card.expanded > .plan-head {
+    display: contents;
+}
+
+#plan-card.expanded > .plan-head h2 {
+    display: none;
+}
+
+#plan-card.expanded .plan-expand-btn {
+    grid-area: close;
+    min-height: 40px;
+    align-self: center;
+}
+
+#plan-card.expanded .plan-etage-field {
+    grid-area: etage;
+    margin-bottom: 0.35rem;
+}
+
+#plan-card.expanded .plan-etage-field select {
+    min-height: 40px;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+}
+
+#plan-card.expanded .plan-place-btn {
+    grid-area: place;
+    width: auto;
+    min-height: 40px;
+    margin-bottom: 0.35rem;
+    padding: 0.3rem 0.85rem;
+    font-size: 0.9rem;
+    line-height: 1.1;
+    white-space: normal;
+}
+
+#plan-card.expanded .plan-legend {
+    grid-area: legend;
+    margin-bottom: 0.25rem;
+}
+
+#plan-card.expanded #plan-status {
+    grid-area: status;
+    margin: 0 0 0.35rem;
+    font-size: 0.8rem;
+}
+
+#plan-card.expanded .plan-unplaced {
+    grid-area: unplaced;
+    margin-bottom: 0.35rem;
+}
+
+/* Teléfono: "Fermer" solo con el icono, para que quepa la fila */
+@media (max-width: 599px) {
+    #plan-card.expanded #plan-expand-text {
+        display: none;
+    }
+}
+
+#plan-card.expanded .plan-layout {
+    grid-area: layout;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+#plan-card.expanded .plan-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#plan-card.expanded .plan-viewport {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+}
+
+#plan-card.expanded .plan-nudge {
+    flex: none;
+}
+
+/* La ficha, abajo como una hoja: no tapa el plano, lo encoge; se puede plegar */
+#plan-card.expanded .plan-sheet {
+    flex: none;
+    max-height: 42%;
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--border-color);
+}
+
+#plan-card.expanded .plan-sheet:has(> .plan-panel.hidden-field) {
+    display: none;
+}
+
+#plan-card.expanded .plan-sheet-toggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: none;
+    width: 100%;
+    height: 22px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.plan-sheet-grip {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--border-color);
+}
+
+#plan-card.expanded .plan-panel {
+    margin-top: 0;
+    overflow-y: auto;
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+#plan-card.expanded.sheet-collapsed .plan-panel {
+    max-height: 3.2rem;
+    overflow: hidden;
+}
+
+/* Teléfono en horizontal: la ficha a la derecha del plano, no debajo */
+@media (orientation: landscape) and (max-height: 520px) {
+    #plan-card.expanded .plan-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-rows: minmax(0, 1fr);
+        gap: 0.5rem;
+    }
+
+    #plan-card.expanded .plan-layout:not(:has(.plan-panel:not(.hidden-field))) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #plan-card.expanded .plan-sheet {
+        max-height: none;
+        min-height: 0;
+        border-top: 0;
+    }
+
+    #plan-card.expanded .plan-sheet-toggle {
+        display: none;
+    }
+
+    #plan-card.expanded .plan-panel,
+    #plan-card.expanded.sheet-collapsed .plan-panel {
+        max-height: none;
+        overflow-y: auto;
+    }
+
+    #plan-card.expanded .plan-nudge {
+        margin-top: 0.3rem;
+    }
+
+    #plan-card.expanded .plan-nudge .plan-tool {
+        height: 36px;
+    }
+}
+
 /* Pantalla ancha: la ficha del punto a la derecha del plano */
 @media (min-width: 1000px) {
     .plan-layout {
@@ -2647,6 +2887,34 @@ input.input-warning {
     .plan-panel {
         margin-top: 0;
         max-height: 70vh;
+        overflow-y: auto;
+    }
+
+    /* Pantalla completa en el PC: la ficha a la derecha, a toda altura */
+    #plan-card.expanded .plan-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 380px;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+    }
+
+    #plan-card.expanded .plan-layout:not(:has(.plan-panel:not(.hidden-field))) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #plan-card.expanded .plan-sheet {
+        max-height: none;
+        min-height: 0;
+        border-top: 0;
+    }
+
+    #plan-card.expanded .plan-sheet-toggle {
+        display: none;
+    }
+
+    #plan-card.expanded .plan-panel,
+    #plan-card.expanded.sheet-collapsed .plan-panel {
+        max-height: none;
         overflow-y: auto;
     }
 }

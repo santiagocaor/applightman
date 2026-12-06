@@ -603,7 +603,12 @@
         <!-- VIEW: POINTS (hoja Points: los puntos del plano) -->
         <section id="view-points" class="view">
             <div class="card" id="plan-card">
-                <h2><span aria-hidden="true" class="material-symbols-rounded">map</span> Plan de l'étage</h2>
+                <div class="plan-head">
+                    <h2><span aria-hidden="true" class="material-symbols-rounded">map</span> Plan de l'étage</h2>
+                    <button type="button" id="plan-expand-btn" class="btn-secondary plan-expand-btn hidden-field" aria-pressed="false">
+                        <span aria-hidden="true" class="material-symbols-rounded" id="plan-expand-icon">open_in_full</span> <span id="plan-expand-text">Agrandir</span>
+                    </button>
+                </div>
                 <div class="form-group plan-etage-field">
                     <label for="plan-etage" class="visually-hidden">Étage du plan</label>
                     <select id="plan-etage">
@@ -639,7 +644,11 @@
                             <button type="button" class="plan-tool" data-nudge="right" aria-label="Déplacer le point à droite"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_right</span></button>
                         </div>
                     </div>
-                    <div id="plan-panel" class="plan-panel hidden-field" aria-live="polite"></div>
+                    <div class="plan-sheet">
+                        <!-- Pantalla completa: plegar la ficha para ver más plano -->
+                        <button type="button" id="plan-sheet-toggle" class="plan-sheet-toggle" aria-expanded="true" aria-label="Réduire la fiche"><span aria-hidden="true" class="plan-sheet-grip"></span></button>
+                        <div id="plan-panel" class="plan-panel hidden-field" aria-live="polite"></div>
+                    </div>
                 </div>
             </div>
 

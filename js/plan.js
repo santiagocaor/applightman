@@ -39,7 +39,11 @@ const els = {
     markers: $('plan-markers'),
     panel: $('plan-panel'),
     unplaced: $('plan-unplaced'),
-    nudge: $('plan-nudge')
+    nudge: $('plan-nudge'),
+    expand: $('plan-expand-btn'),
+    expandIcon: $('plan-expand-icon'),
+    expandText: $('plan-expand-text'),
+    sheetToggle: $('plan-sheet-toggle')
 };
 
 let plans = readPlans();
@@ -200,6 +204,8 @@ async function showPlan(etage) {
     hidePanel();
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
+    els.expand?.classList.toggle('hidden-field', !plan);
+    if (!plan && isExpanded()) setExpanded(false);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
         if (plans.length) setStatus('');
@@ -299,6 +305,15 @@ function renderLegend(counts, placed) {
 
 // ---------- Panel: ficha del punto ----------
 
+// Muestra la ficha: en pantalla completa se despliega; si no, se desplaza la página hasta ella
+function revealPanel() {
+    if (isExpanded()) {
+        setSheetOpen(true);
+        return;
+    }
+    els.panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function hidePanel() {
     if (!els.panel) return;
     els.panel.classList.add('hidden-field');
@@ -342,7 +357,7 @@ function showDetail(code, scroll = true) {
         </div>`;
     els.panel.classList.remove('hidden-field');
     renderMarkerSelection();
-    if (scroll) els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (scroll) revealPanel();
 }
 
 function renderMarkerSelection() {
@@ -479,7 +494,7 @@ function showNewPointForm() {
     });
     refresh();
     zone.focus({ preventScroll: true });
-    els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    revealPanel();
 }
 
 function placeNewPoint(etage, zoneValue, numValue, details) {
@@ -570,7 +585,7 @@ function showMovePanel(code) {
             </div>
         </div>`;
     els.panel.classList.remove('hidden-field');
-    els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    revealPanel();
 }
 
 function confirmMove() {
@@ -723,8 +738,11 @@ async function onPanelClick(event) {
     } else if (action === 'confirm-move') {
         confirmMove();
     } else if (action === 'record') {
+        setExpanded(false);
         ui.prefillFromPoint(store.findPoint(selectedCode));
     } else if (action === 'edit') {
+        // El formulario está debajo del plano: se sale de la pantalla completa
+        setExpanded(false);
         points.editPoint(selectedCode);
     } else if (action === 'move') {
         startMode({ type: 'move', code: selectedCode });
@@ -763,12 +781,72 @@ export async function placePointOnPlan(code) {
     selectedCode = '';
     hidePanel();
     startMode({ type: 'move', code: point.point });
-    els.card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!isExpanded()) els.card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ¿Hay plano para el piso de este punto? (según la última lista recibida)
 export function hasPlanFor(etage) {
     return Boolean(planForEtage(plans, etage));
+}
+
+// ---------- Pantalla completa ----------
+
+function isExpanded() {
+    return Boolean(els.card?.classList.contains('expanded'));
+}
+
+function setSheetOpen(open) {
+    els.card?.classList.toggle('sheet-collapsed', !open);
+    els.sheetToggle?.setAttribute('aria-expanded', String(open));
+    els.sheetToggle?.setAttribute('aria-label', open ? 'Réduire la fiche' : 'Afficher la fiche');
+}
+
+// El plano ocupa toda la pantalla; el botón "atrás" del teléfono lo cierra
+function setExpanded(expanded, { fromHistory = false } = {}) {
+    if (!els.card || expanded === isExpanded()) return;
+    els.card.classList.toggle('expanded', expanded);
+    document.body.classList.toggle('plan-expanded', expanded);
+    els.expand?.setAttribute('aria-pressed', String(expanded));
+    if (els.expandIcon) els.expandIcon.textContent = expanded ? 'close_fullscreen' : 'open_in_full';
+    if (els.expandText) els.expandText.textContent = expanded ? 'Fermer' : 'Agrandir';
+    setSheetOpen(true);
+    if (expanded) {
+        if (!fromHistory) {
+            try { history.pushState({ planExpanded: true }, ''); } catch { /* sin historial: solo el botón cierra */ }
+        }
+        // Teléfono en vertical: el plano llena el alto y se recorre de lado
+        requestAnimationFrame(() => {
+            const viewport = els.viewport;
+            const ratio = els.image?.naturalWidth ? els.image.naturalHeight / els.image.naturalWidth : 0;
+            if (!viewport || !ratio) return;
+            const fill = viewport.clientHeight / (viewport.clientWidth * ratio);
+            setZoom(fill > 1.15 ? fill : 1);
+        });
+    } else {
+        if (!fromHistory && history.state && history.state.planExpanded) {
+            try { history.back(); } catch { /* nada */ }
+        }
+        requestAnimationFrame(() => {
+            setZoom(1);
+            els.card.scrollIntoView({ block: 'start' });
+        });
+    }
+}
+
+function initExpand() {
+    els.expand?.addEventListener('click', () => setExpanded(!isExpanded()));
+    els.sheetToggle?.addEventListener('click', () => setSheetOpen(els.card.classList.contains('sheet-collapsed')));
+    window.addEventListener('popstate', () => {
+        if (isExpanded()) setExpanded(false, { fromHistory: true });
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isExpanded() && !document.querySelector('.confirm-overlay.show')) setExpanded(false);
+    });
+}
+
+// Al salir de la pestaña Points, el plano vuelve a su tamaño normal
+export function collapsePlan() {
+    setExpanded(false);
 }
 
 // ---------- Zoom ----------
@@ -851,6 +929,7 @@ export function initPlan() {
     els.zoomFit?.addEventListener('click', () => setZoom(1));
     initGestures();
     initNudge();
+    initExpand();
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();
