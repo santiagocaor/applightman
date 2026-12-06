@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
-import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, getCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -38,7 +38,8 @@ const els = {
     image: $('plan-image'),
     markers: $('plan-markers'),
     panel: $('plan-panel'),
-    unplaced: $('plan-unplaced')
+    unplaced: $('plan-unplaced'),
+    nudge: $('plan-nudge')
 };
 
 let plans = readPlans();
@@ -268,9 +269,12 @@ export function renderPlanMarkers() {
     });
     renderLegend(counts, placed);
     if (pendingPosition) {
-        markers.push(`<span class="plan-marker new" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" aria-hidden="true">+</span>`);
+        const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
+        const label = moving ? (moving.num_point || '•') : '+';
+        markers.push(`<span class="plan-marker new" id="plan-pending" style="left: ${pendingPosition.x}%; top: ${pendingPosition.y}%;" title="Glissez pour ajuster" aria-hidden="true">${escapeHtml(label)}</span>`);
     }
     els.markers.innerHTML = markers.join('');
+    els.nudge?.classList.toggle('hidden-field', !pendingPosition);
     renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
         showDetail(selectedCode, false);
@@ -492,6 +496,7 @@ function placeNewPoint(etage, zoneValue, numValue, details) {
 }
 
 function finishPlacement(code) {
+    stopNudge();
     mode = null;
     pendingPosition = null;
     updatePlaceButton();
@@ -516,7 +521,8 @@ function cancelMode() {
     pendingPosition = null;
     els.canvas?.classList.remove('placing');
     updatePlaceButton();
-    if (els.panel?.dataset.view === 'new') hidePanel();
+    stopNudge();
+    if (els.panel?.dataset.view === 'new' || els.panel?.dataset.view === 'move') hidePanel();
     renderPlanMarkers();
 }
 
@@ -528,7 +534,7 @@ function startMode(nextMode) {
     if (mode.type === 'new') {
         hidePanel();
         selectedCode = '';
-        setStatus('Touchez le plan à l\'endroit du point. Utilisez le zoom pour plus de précision.');
+        setStatus('Touchez le plan à l\'endroit du point, puis ajustez avec les flèches ou en glissant le point.');
     } else {
         const point = store.findPoint(mode.code);
         setStatus(point && isPointPlaced(point)
@@ -538,9 +544,127 @@ function startMode(nextMode) {
     renderPlanMarkers();
 }
 
+// Mover: el punto queda en espera hasta "Valider ici"
+function showMovePanel(code) {
+    const point = store.findPoint(code);
+    if (!point || !els.panel) return;
+    els.panel.dataset.view = 'move';
+    els.panel.innerHTML = `
+        <div class="plan-move">
+            <h3 class="point-detail-title">Position de ${escapeHtml(point.point)}</h3>
+            <p class="help-text" style="margin-top: 0;">Touchez à nouveau le plan, glissez le point ou utilisez les flèches pour l'ajuster${point.emplacement ? ` (${escapeHtml(point.emplacement)})` : ''}.</p>
+            <div class="plan-actions">
+                <button type="button" class="btn-primary" data-plan-action="confirm-move"><span aria-hidden="true" class="material-symbols-rounded">check</span> Valider ici</button>
+                <button type="button" class="btn-secondary" data-plan-action="cancel"><span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler</button>
+            </div>
+        </div>`;
+    els.panel.classList.remove('hidden-field');
+    els.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function confirmMove() {
+    if (!mode || mode.type !== 'move' || !pendingPosition) return;
+    const point = store.findPoint(mode.code);
+    if (!point) return;
+    const wasPlaced = isPointPlaced(point);
+    store.savePoint({ ...point, ...pendingPosition });
+    ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
+    if (navigator.vibrate) navigator.vibrate([120]);
+    finishPlacement(point.point);
+}
+
+// ---------- Ajuste fino del punto en espera ----------
+
+const NUDGE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+let nudgeTimer = null;
+let drag = null;
+let lastDragEnd = 0;
+
+function nudge(direction, pixels = 1) {
+    if (!pendingPosition || !els.image) return;
+    const [dx, dy] = NUDGE[direction] || [0, 0];
+    pendingPosition = nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect());
+    const marker = $('plan-pending');
+    if (marker) {
+        marker.style.left = `${pendingPosition.x}%`;
+        marker.style.top = `${pendingPosition.y}%`;
+    }
+}
+
+function stopNudge() {
+    clearTimeout(nudgeTimer);
+    nudgeTimer = null;
+}
+
+// Un toque: 1 píxel. Mantener apretado: se repite y acelera.
+function startNudge(direction) {
+    stopNudge();
+    nudge(direction);
+    let ticks = 0;
+    const repeat = () => {
+        ticks += 1;
+        nudge(direction, ticks > 25 ? 4 : 1);
+        nudgeTimer = setTimeout(repeat, 45);
+    };
+    nudgeTimer = setTimeout(repeat, 350);
+}
+
+function initNudge() {
+    els.nudge?.addEventListener('pointerdown', (event) => {
+        const button = event.target.closest('[data-nudge]');
+        if (!button) return;
+        event.preventDefault();
+        startNudge(button.dataset.nudge);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => els.nudge?.addEventListener(type, stopNudge));
+    // Teclado (PC): sin el ratón, con Entrée para el botón con foco
+    els.nudge?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-nudge]');
+        if (button && event.detail === 0) nudge(button.dataset.nudge);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (!pendingPosition || !mode) return;
+        const tag = event.target?.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        nudge(direction, event.shiftKey ? 10 : 1);
+    });
+    // Arrastrar el punto en espera: sigue al dedo desde donde se tocó, así el dedo no lo tapa
+    els.markers?.addEventListener('pointerdown', (event) => {
+        const marker = event.target.closest('#plan-pending');
+        if (!marker || !pendingPosition) return;
+        event.preventDefault();
+        marker.setPointerCapture?.(event.pointerId);
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...pendingPosition }, moved: false };
+    });
+    els.markers?.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+        pendingPosition = nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect());
+        const marker = $('plan-pending');
+        if (marker) {
+            marker.style.left = `${pendingPosition.x}%`;
+            marker.style.top = `${pendingPosition.y}%`;
+        }
+    });
+    const endDrag = (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        if (drag.moved) lastDragEnd = Date.now();
+        drag = null;
+    };
+    els.markers?.addEventListener('pointerup', endDrag);
+    els.markers?.addEventListener('pointercancel', endDrag);
+}
+
 function onCanvasClick(event) {
     // Al soltar los dos dedos del zoom el navegador puede enviar un toque: no coloca nada
     if (Date.now() - lastPinchEnd < 400) return;
+    // Tocar o soltar el punto en espera no lo cambia de lugar
+    if (event.target.closest('#plan-pending') || Date.now() - lastDragEnd < 400) return;
     const marker = event.target.closest('.plan-marker[data-code]');
     if (!mode) {
         if (marker) showDetail(marker.dataset.code);
@@ -548,18 +672,13 @@ function onCanvasClick(event) {
     }
     const position = planPosition(event.clientX, event.clientY, els.image.getBoundingClientRect());
     if (!position) return;
-    if (mode.type === 'move') {
-        const point = store.findPoint(mode.code);
-        if (point) {
-            const wasPlaced = isPointPlaced(point);
-            store.savePoint({ ...point, ...position });
-            ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
-            finishPlacement(point.point);
-        }
-        return;
-    }
     pendingPosition = position;
     renderPlanMarkers();
+    setStatus('Ajustez avec les flèches ou en glissant le point, puis validez.');
+    if (mode.type === 'move') {
+        if (els.panel?.dataset.view !== 'move') showMovePanel(mode.code);
+        return;
+    }
     if (els.panel?.dataset.view !== 'new') showNewPointForm();
 }
 
@@ -574,6 +693,8 @@ async function onPanelClick(event) {
     } else if (action === 'cancel') {
         cancelMode();
         updateIdleStatus();
+    } else if (action === 'confirm-move') {
+        confirmMove();
     } else if (action === 'record') {
         ui.prefillFromPoint(store.findPoint(selectedCode));
     } else if (action === 'edit') {
@@ -702,6 +823,7 @@ export function initPlan() {
     els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
     els.zoomFit?.addEventListener('click', () => setZoom(1));
     initGestures();
+    initNudge();
     els.place?.addEventListener('click', () => {
         if (mode) {
             cancelMode();

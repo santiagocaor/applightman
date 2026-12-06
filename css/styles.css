@@ -2510,9 +2510,46 @@ input.input-warning {
 
 .plan-marker.new {
     background: var(--error);
-    pointer-events: none;
+    pointer-events: auto;
     z-index: 3;
+    cursor: grab;
+    touch-action: none;
 }
+
+.plan-canvas.placing .plan-marker.new {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+/* Flechas para ajustar el punto en espera, abajo a la izquierda (el zoom está a la derecha) */
+.plan-nudge {
+    position: absolute;
+    left: 0.6rem;
+    bottom: 0.6rem;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.plan-nudge .plan-tool {
+    width: 44px;
+    height: 44px;
+    border: 0;
+}
+
+.plan-nudge .nudge-up { grid-column: 2; grid-row: 1; }
+.plan-nudge .nudge-left { grid-column: 1; grid-row: 2; }
+.plan-nudge .nudge-right { grid-column: 3; grid-row: 2; }
+.plan-nudge .nudge-down { grid-column: 2; grid-row: 3; }
 
 .plan-panel {
     margin-top: 0.75rem;

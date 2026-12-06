@@ -930,6 +930,21 @@ export function planPosition(clientX, clientY, rect) {
     };
 }
 
+// Ajuste fino: mueve una posición del plano unos píxeles de pantalla (rect = la imagen tal como se ve).
+// Un paso nunca es menor que 0,01 %, para que cada toque de flecha se note.
+export function nudgePosition(position, dxPx, dyPx, rect) {
+    if (!position || !rect || !rect.width || !rect.height) return position;
+    const step = (px, size) => {
+        if (!px) return 0;
+        const value = (px / size) * 100;
+        return Math.sign(value) * Math.max(0.01, Math.abs(value));
+    };
+    return {
+        x: planCoordinate(Number(position.x) + step(dxPx, rect.width)),
+        y: planCoordinate(Number(position.y) + step(dyPx, rect.height))
+    };
+}
+
 // Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
 export function planForEtage(plans, etage) {
     const key = pointFloor(etage);

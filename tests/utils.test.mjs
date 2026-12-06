@@ -11,6 +11,7 @@ import {
     planForEtage,
     pointReplacementCounts,
     recentSince,
+    nudgePosition,
     pointAfterReferenceChange,
     normalizePointRow,
     isPointActive,
@@ -944,4 +945,12 @@ test('recentSince da el primer día de los últimos N días', () => {
     assert.equal(recentSince(30, new Date(2026, 11, 6)), '2026-11-07');
     assert.equal(recentSince(1, new Date(2026, 11, 6)), '2026-12-06');
     assert.equal(recentSince(30, new Date(2026, 2, 15)), '2026-02-14');
+});
+
+test('nudgePosition mueve unos píxeles de pantalla, con un paso mínimo y sin salir del plano', () => {
+    const rect = { width: 400, height: 200 };
+    assert.deepEqual(nudgePosition({ x: 50, y: 50 }, 4, -2, rect), { x: 51, y: 49 });
+    assert.deepEqual(nudgePosition({ x: 50, y: 50 }, 1, 0, { width: 40000, height: 200 }), { x: 50.01, y: 50 });
+    assert.deepEqual(nudgePosition({ x: 99.9, y: 0.1 }, 10, -10, rect), { x: 100, y: 0 });
+    assert.equal(nudgePosition(null, 1, 1, rect), null);
 });

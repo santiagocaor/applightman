@@ -625,6 +625,12 @@
                             </div>
                         </div>
                         <!-- Zoom sobre el plano, como en un mapa; también con dos dedos -->
+                        <div id="plan-nudge" class="plan-nudge hidden-field" role="group" aria-label="Ajuster la position du point">
+                            <button type="button" class="plan-tool nudge-up" data-nudge="up" aria-label="Monter le point"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_up</span></button>
+                            <button type="button" class="plan-tool nudge-left" data-nudge="left" aria-label="Déplacer le point à gauche"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_left</span></button>
+                            <button type="button" class="plan-tool nudge-right" data-nudge="right" aria-label="Déplacer le point à droite"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_right</span></button>
+                            <button type="button" class="plan-tool nudge-down" data-nudge="down" aria-label="Descendre le point"><span aria-hidden="true" class="material-symbols-rounded">keyboard_arrow_down</span></button>
+                        </div>
                         <div class="plan-zoom" role="group" aria-label="Zoom du plan">
                             <button type="button" id="plan-zoom-in" class="plan-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">add</span></button>
                             <span id="plan-zoom-level" class="plan-zoom-level" aria-live="polite">100 %</span>
