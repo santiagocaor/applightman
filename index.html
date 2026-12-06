@@ -665,6 +665,19 @@
                 </div>
             </div>
 
+            <div class="card" id="problems-card">
+                <div class="problems-head">
+                    <h2><span aria-hidden="true" class="material-symbols-rounded">warning</span> Points à surveiller</h2>
+                    <select id="problems-period" aria-label="Période des points à surveiller">
+                        <option value="6">6 derniers mois</option>
+                        <option value="12" selected>12 derniers mois</option>
+                        <option value="all">Tout l'historique</option>
+                    </select>
+                </div>
+                <p class="help-text" style="margin-top: 0;">Points remplacés au moins 2 fois pour une panne. Les remplacements du même jour comptent une fois ; un remplacement préventif, une conversion ou un changement de référence ne compte pas.</p>
+                <div id="problems-list" aria-live="polite"></div>
+            </div>
+
             <div class="card" style="border-top: 4px solid var(--primary);">
                 <h2 id="point-form-title"><span aria-hidden="true" class="material-symbols-rounded">add_location_alt</span> <span id="point-form-title-text">Nouveau point</span></h2>
                 <p class="help-text">Ajoutez ici les points marqués sur le plan, sans attendre un remplacement. Ils sont enregistrés dans l'onglet « Points » de la feuille.</p>

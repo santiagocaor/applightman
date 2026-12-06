@@ -15,6 +15,11 @@ const PLAN_PULSE_KEY = 'lightman_plan_pulse';
 function pulseEnabled() {
     try { return localStorage.getItem(PLAN_PULSE_KEY) !== '0'; } catch { return true; }
 }
+// Pannes répétées: cada punto a vigilar lleva su número de fallas (mismo período que "Points à surveiller")
+const PLAN_PROBLEMS_KEY = 'lightman_plan_problems';
+function problemsEnabled() {
+    try { return localStorage.getItem(PLAN_PROBLEMS_KEY) !== '0'; } catch { return true; }
+}
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -116,6 +121,8 @@ async function loadPlanList() {
         return;
     }
     fillPlanSelect();
+    // "Points à surveiller" ya sabe qué puntos se pueden ver en un plano
+    points.renderProblems();
     if (!plans.length) {
         setStatus('Aucun plan : ajoutez un PDF ou une image nommée « Étage 9 » dans le dossier Lightman › Plans de Google Drive.');
     }
@@ -279,17 +286,21 @@ function renderUnplaced() {
 export function renderPlanMarkers() {
     if (!els.markers || !currentPlan) return;
     const counts = pointReplacementCounts(store.getAllRecords(), recentSince(RECENT_DAYS));
+    const problems = new Map(points.currentProblemPoints().map(item => [item.code, item]));
+    const showProblems = problemsEnabled();
     const placed = planPoints().filter(isPointPlaced);
     const markers = placed.map(point => {
         const recent = counts.get(point.point.toUpperCase()) || 0;
+        const problem = problems.get(point.point.toUpperCase());
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
-        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : ''].filter(Boolean).join(' ');
+        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
-        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : ''].filter(Boolean).join(' · ');
-        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}" title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : '', problem ? `${problem.failures} pannes` : ''].filter(Boolean).join(' · ');
+        const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
+        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge} title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
-    renderLegend(counts, placed);
+    renderLegend(counts, placed, problems);
     if (pendingPosition) {
         // En espera, el punto es una cruz fina: su centro es el lugar exacto. Al validar vuelve a ser su número.
         const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
@@ -315,18 +326,29 @@ export function renderPlanMarkers() {
     if (!mode) updateIdleStatus();
 }
 
-// Leyenda: cuántos puntos del plano se cambiaron hace poco (los que laten)
-function renderLegend(counts, placed) {
+// Leyenda: los puntos cambiados hace poco (laten) y los de pannes répétées (llevan su número de fallas),
+// cada uno con su botón para mostrarlo u ocultarlo
+function renderLegend(counts, placed, problems) {
     if (!els.legend) return;
     const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
-    const on = pulseEnabled();
-    els.legend.innerHTML = recent
-        ? `<span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${recent > 1 ? 's' : ''} remplacé${recent > 1 ? 's' : ''} ces ${RECENT_DAYS} derniers jours</span>
-           <button type="button" class="plan-legend-toggle" data-pulse-toggle aria-pressed="${on}">
-               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility' : 'visibility_off'}</span> ${on ? 'Clignotement activé' : 'Clignotement désactivé'}
-           </button>`
-        : '';
-    els.legend.classList.toggle('hidden-field', !recent);
+    const repeated = placed.filter(point => problems.has(point.point.toUpperCase())).length;
+    const plural = (n) => (n > 1 ? 's' : '');
+    const toggle = (attr, on, label) => `<button type="button" class="plan-legend-toggle" ${attr} aria-pressed="${on}">
+               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility' : 'visibility_off'}</span> ${label}
+           </button>`;
+    const parts = [];
+    if (recent) {
+        const on = pulseEnabled();
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)} ces ${RECENT_DAYS} derniers jours</span>
+           ${toggle('data-pulse-toggle', on, on ? 'Clignotement activé' : 'Clignotement désactivé')}</span>`);
+    }
+    if (repeated) {
+        const on = problemsEnabled();
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-badge${on ? '' : ' off'}" aria-hidden="true">3</span>${repeated} point${plural(repeated)} à surveiller (pannes répétées)</span>
+           ${toggle('data-problems-toggle', on, on ? 'Pannes affichées' : 'Pannes masquées')}</span>`);
+    }
+    els.legend.innerHTML = parts.join('');
+    els.legend.classList.toggle('hidden-field', parts.length === 0);
 }
 
 // ---------- Panel: ficha del punto ----------
@@ -1084,9 +1106,13 @@ export function initPlan() {
     initExpand();
     initSearch();
     els.legend?.addEventListener('click', (event) => {
-        if (!event.target.closest('[data-pulse-toggle]')) return;
-        remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');
-        renderPlanMarkers();
+        if (event.target.closest('[data-pulse-toggle]')) {
+            remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');
+            renderPlanMarkers();
+        } else if (event.target.closest('[data-problems-toggle]')) {
+            remember(PLAN_PROBLEMS_KEY, problemsEnabled() ? '0' : '1');
+            renderPlanMarkers();
+        }
     });
     els.place?.addEventListener('click', () => {
         if (mode) {
