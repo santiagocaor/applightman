@@ -1016,6 +1016,20 @@ export function pointHistory(records, code) {
         .sort((a, b) => String(toDateOnly(b.fecha || b.date)).localeCompare(String(toDateOnly(a.fecha || a.date))));
 }
 
+// Historial de todos los puntos de una vez (código → reemplazos, del más reciente al más antiguo):
+// la lista de puntos lo usa para no recorrer todos los registros por cada punto
+export function pointHistories(records) {
+    const byPoint = new Map();
+    (records || []).forEach(record => {
+        const code = String(record.point ?? '').trim().toUpperCase();
+        if (!code) return;
+        if (!byPoint.has(code)) byPoint.set(code, []);
+        byPoint.get(code).push(record);
+    });
+    byPoint.forEach(list => list.sort((a, b) => String(toDateOnly(b.fecha || b.date)).localeCompare(String(toDateOnly(a.fecha || a.date)))));
+    return byPoint;
+}
+
 // Plano "por remplazos": cuántas veces se cambió cada punto desde una fecha ('' = desde siempre).
 // Cada registro cuenta como un cambio, sea cual sea la cantidad.
 export function pointReplacementCounts(records, since = '') {

@@ -602,17 +602,17 @@ function doPost(e) {
         if (idIdx > -1) row[idIdx] = record.id_item;
         if (fechaIdx > -1) row[fechaIdx] = record.fecha;
         if (etageIdx > -1) row[etageIdx] = record.etage;
-        if (locataireIdx > -1) row[locataireIdx] = record.locataire;
-        if (descIdx > -1) row[descIdx] = record.description;
-        if (catIdx > -1) row[catIdx] = record.categorie;
+        if (locataireIdx > -1) row[locataireIdx] = asPlainText(record.locataire);
+        if (descIdx > -1) row[descIdx] = asPlainText(record.description);
+        if (catIdx > -1) row[catIdx] = asPlainText(record.categorie);
         if (quantIdx > -1) row[quantIdx] = record.quantite;
-        if (tacheIdx > -1) row[tacheIdx] = record.tache;
+        if (tacheIdx > -1) row[tacheIdx] = asPlainText(record.tache);
         if (numTacheIdx > -1) row[numTacheIdx] = record.num_tache;
         if (numBonIdx > -1) row[numBonIdx] = record.num_bon;
         if (numSoumIdx > -1) row[numSoumIdx] = record.num_soumission;
-        if (noteIdx > -1) row[noteIdx] = record.note;
-        if (motifIdx > -1) row[motifIdx] = record.motif || "";
-        if (retireIdx > -1) row[retireIdx] = record.produit_retire || "";
+        if (noteIdx > -1) row[noteIdx] = asPlainText(record.note);
+        if (motifIdx > -1) row[motifIdx] = asPlainText(record.motif || "");
+        if (retireIdx > -1) row[retireIdx] = asPlainText(record.produit_retire || "");
         POINT_COLUMNS.forEach(column => {
           if (pointIdx[column.field] > -1) row[pointIdx[column.field]] = pointCellValue(column.field, record[column.field]);
         });
@@ -746,19 +746,19 @@ function getEditedCellValue(header, record) {
       return record.etage || "";
     case "Locataire":
     case "Locataires":
-      return record.locataire || "";
+      return asPlainText(record.locataire || "");
     case "Catégorie":
-      return record.categorie || "";
+      return asPlainText(record.categorie || "");
     case "Description":
-      return record.description || "";
+      return asPlainText(record.description || "");
     case "Quantité":
       return record.quantite || 0;
     case "Id":
       return record.id_item || "";
     case "Note":
-      return record.note || "";
+      return asPlainText(record.note || "");
     case "Type de tâche":
-      return record.tache || "";
+      return asPlainText(record.tache || "");
     case "# Type de tâche":
     case "Tournée":
       return record.num_tache || "";
@@ -772,9 +772,9 @@ function getEditedCellValue(header, record) {
       return record.num_soumission || "";
     // Una versión de la app que aún no conoce el motivo no lo envía: entonces no se toca la celda
     case "Motif":
-      return record.motif === undefined ? undefined : (record.motif || "");
+      return record.motif === undefined ? undefined : asPlainText(record.motif || "");
     case "Produit retiré":
-      return record.produit_retire === undefined ? undefined : (record.produit_retire || "");
+      return record.produit_retire === undefined ? undefined : asPlainText(record.produit_retire || "");
     default:
       return undefined;
   }

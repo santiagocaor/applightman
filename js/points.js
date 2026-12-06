@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
-import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -270,8 +270,8 @@ export function historySummary(history) {
         : 'Aucun remplacement';
 }
 
-function pointItemHtml(point, records) {
-    const history = pointHistory(records, point.point);
+function pointItemHtml(point, histories) {
+    const history = histories.get(String(point.point ?? '').trim().toUpperCase()) || [];
     const article = point.description || point.id_item;
     const summary = historySummary(history);
     const badges = [
@@ -345,8 +345,8 @@ export function renderPointsList() {
         els.list.innerHTML = '<p class="help-text">Aucun point ne correspond aux filtres.</p>';
         return;
     }
-    const records = store.getAllRecords();
-    els.list.innerHTML = shown.map(point => pointItemHtml(point, records)).join('');
+    const histories = pointHistories(store.getAllRecords());
+    els.list.innerHTML = shown.map(point => pointItemHtml(point, histories)).join('');
 }
 
 // Llamada al recibir datos o al enviar la cola: listas del formulario y lista de puntos

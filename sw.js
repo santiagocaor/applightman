@@ -1,6 +1,6 @@
 // Cambiar la versión solo sirve para limpiar la caché: los archivos de la app se piden primero a la red,
 // de modo que cada despliegue llega a los dispositivos instalados sin tocar este archivo.
-const CACHE_NAME = 'lightman-cache-v136';
+const CACHE_NAME = 'lightman-cache-v137';
 
 // Con mala señal no se espera a la red más de este tiempo si hay una copia guardada
 const NETWORK_TIMEOUT_MS = 3000;
@@ -70,12 +70,14 @@ async function networkFirst(request) {
   const timeout = new Promise(resolve => setTimeout(resolve, NETWORK_TIMEOUT_MS));
 
   const quickResponse = await Promise.race([network.catch(() => null), timeout]);
-  if (quickResponse) return quickResponse;
+  if (quickResponse && quickResponse.ok) return quickResponse;
 
+  // Red lenta, caída o con error (p. ej. un 404 mientras GitHub Pages no publica): la copia guardada
   const cached = await cache.match(request)
     || (request.mode === 'navigate' ? await cache.match('./index.html') : undefined);
-  // Sin copia guardada solo queda esperar a la red, aunque tarde o termine en error
-  return cached || network;
+  if (cached) return cached;
+  // Sin copia guardada solo queda la respuesta de la red, aunque tarde o termine en error
+  return quickResponse || network;
 }
 
 // Librerías y fuentes externas: no cambian, primero la copia guardada

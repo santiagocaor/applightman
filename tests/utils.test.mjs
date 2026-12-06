@@ -989,3 +989,18 @@ test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène naran
     assert.equal(pointCategoryColor(' halogene '), '#ea580c');
     assert.equal(pointCategoryColor('Autre'), getCategoryColor('Autre'));
 });
+
+test('pointHistories agrupa por punto y ordena del más reciente al más antiguo', async () => {
+    const { pointHistories, pointHistory } = await import('../js/utils.js');
+    const records = [
+        { point: 'e1-a-01', fecha: '2026-01-05', uuid: 'a' },
+        { point: 'E1-A-01', fecha: '2026-03-01', uuid: 'b' },
+        { point: 'E1-B-02', fecha: '2026-02-01', uuid: 'c' },
+        { point: '', fecha: '2026-02-01', uuid: 'd' }
+    ];
+    const map = pointHistories(records);
+    assert.deepEqual(map.get('E1-A-01').map(r => r.uuid), pointHistory(records, 'E1-A-01').map(r => r.uuid));
+    assert.deepEqual(map.get('E1-A-01').map(r => r.uuid), ['b', 'a']);
+    assert.equal(map.get('E1-B-02').length, 1);
+    assert.equal(map.size, 2);
+});
