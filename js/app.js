@@ -321,9 +321,9 @@ function setupEventListeners() {
                 note: formData.get('note') || "",
                 zone: normalizeZone(formData.get('zone')),
                 num_point: normalizePointNumber(formData.get('num_point')),
-                motif: formData.get('motif') || "",
-                // Solo los motivos que lo piden (conversión, cambio de color) guardan el producto retirado
-                produit_retire: ui.motifNeedsRetire(formData.get('motif')) ? String(formData.get('produit_retire') || "").trim() : ""
+                // El motivo ya no se pide (va en la nota si hace falta); al modificar se conserva el de la hoja
+                motif: "",
+                produit_retire: ""
             };
 
             // Código completo del punto (10-Z24-05): se guarda ya armado para buscarlo y filtrarlo en la hoja
@@ -333,6 +333,10 @@ function setupEventListeners() {
             const editedRecord = store.editingRecordUuid
                 ? store.getAllRecords().find(r => r.uuid === store.editingRecordUuid)
                 : null;
+            if (editedRecord) {
+                record.motif = editedRecord.motif || "";
+                record.produit_retire = editedRecord.produit_retire || "";
+            }
             const keepsStoredPrice = editedRecord
                 && editedRecord.id_item === record.id_item
                 && parsePrice(editedRecord.prix) !== null;
@@ -359,15 +363,15 @@ function setupEventListeners() {
                 if (!isConfirmed) return;
             }
 
-            // Cambio de referencia en un punto conocido: Points puede pasar al artículo nuevo
+            // Otro artículo en un punto que ya tiene el suyo: Points puede pasar al artículo nuevo
             let pointUpdate = null;
-            if (record.point && ui.motifNeedsRetire(record.motif)) {
-                const current = store.findPoint(record.point);
+            const current = record.point ? store.findPoint(record.point) : null;
+            if (current && (current.id_item || current.description)) {
                 const updated = pointAfterReferenceChange(current, record);
                 if (updated) {
                     const before = `${current.description || current.id_item || '—'}${current.quantite !== '' ? ` (qté ${current.quantite})` : ''}`;
                     const after = `${updated.description || updated.id_item} (qté ${updated.quantite})`;
-                    const accept = await ui.showConfirm(`Changement de référence au point ${record.point}. Mettre à jour le point : ${before} → ${after} ?`);
+                    const accept = await ui.showConfirm(`Article différent de celui du point ${record.point}. Mettre à jour le point : ${before} → ${after} ?`);
                     if (accept) pointUpdate = updated;
                 }
             }

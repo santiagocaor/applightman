@@ -287,7 +287,7 @@ test('la primera vez, las notas que solo estaban en el teléfono se suben a la h
     assert.deepEqual(store.applyServerNotes([]), []);
 });
 
-test('los motivos de la hoja se normalizan; sin hoja, la app usa los motivos por defecto', async () => {
+test('los motivos de la hoja se normalizan; sin hoja, lista vacía', async () => {
     const store = await openStore(CLOUD);
     store.setAppOptions({ motif: [{ motif: ' Grillée ', retire: false }, { motif: 'Conversion LED', retire: true }, { motif: 'grillée' }, 'Autre', { motif: '' }] });
     assert.deepEqual(store.appOptions.motif, [
@@ -297,8 +297,6 @@ test('los motivos de la hoja se normalizan; sin hoja, la app usa los motivos por
     ]);
     store.setAppOptions({});
     assert.deepEqual(store.appOptions.motif, []);
-    assert.equal(store.DEFAULT_MOTIFS[0].motif, 'Grillée');
-    assert.ok(store.DEFAULT_MOTIFS.find(item => item.motif === 'Conversion LED').retire);
 });
 
 test('un registro conserva su motivo y el producto retirado como texto', async () => {

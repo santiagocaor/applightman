@@ -8,9 +8,6 @@ import {
 
 export { etageLabel, ELEVATOR_GROUP, trackingStart };
 
-// Valor del filtro "Motif" para los registros que aún no tienen motivo
-export const NO_MOTIF = '__sans-motif__';
-export const NO_MOTIF_LABEL = 'Sans motif';
 
 const text = (value) => (value === undefined || value === null ? '' : String(value).trim());
 
@@ -188,7 +185,7 @@ export function articleKey(record) {
     return record.id_item || record.description;
 }
 
-// filters: { locataire, etage, zone, point, categorie, tache, motif, article } ('' = todos). El piso usa la clave agrupada
+// filters: { locataire, etage, zone, point, categorie, tache, article } ('' = todos). El piso usa la clave agrupada
 // (las cabinas de ascensor cuentan juntas como "Ascenseurs"); el artículo, su Id.
 export function applyFilters(records, filters = {}) {
     return records.filter(record => {
@@ -199,8 +196,6 @@ export function applyFilters(records, filters = {}) {
         if (filters.point && record.point !== filters.point) return false;
         if (filters.categorie && record.categorie !== filters.categorie) return false;
         if (filters.tache && record.tache !== filters.tache) return false;
-        if (filters.motif === NO_MOTIF) return !record.motif;
-        if (filters.motif && record.motif !== filters.motif) return false;
         return true;
     });
 }
@@ -208,8 +203,6 @@ export function applyFilters(records, filters = {}) {
 // Valores de cada filtro presentes en los datos
 export function filterOptions(records) {
     const values = (pick) => [...new Set(records.map(pick).filter(Boolean))];
-    const motifs = values(record => record.motif).sort((a, b) => a.localeCompare(b, 'fr'));
-    if (records.some(record => !record.motif)) motifs.push(NO_MOTIF);
     // Artículos: { value: Id, label: descripción } ordenados por nombre; si dos comparten nombre, se añade el Id
     const names = new Map();
     records.forEach(record => {
@@ -228,8 +221,7 @@ export function filterOptions(records) {
         zone: values(record => record.zone).sort(naturalCompare),
         point: values(record => record.point).sort(naturalCompare),
         categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr')),
-        tache: values(record => record.tache).sort((a, b) => a.localeCompare(b, 'fr')),
-        motif: motifs
+        tache: values(record => record.tache).sort((a, b) => a.localeCompare(b, 'fr'))
     };
 }
 
@@ -386,10 +378,6 @@ export function rangeLabel(range) {
     return `${monthLabel(range.from)} – ${monthLabel(range.to)}`;
 }
 
-export function motifLabel(value) {
-    return value === NO_MOTIF ? NO_MOTIF_LABEL : value;
-}
-
 // --- Faits marquants: 3 o 4 frases que resumen el período -----------------------------------------
 
 const fmtNumber = (value) => Number(value || 0).toLocaleString('fr-CA', { maximumFractionDigits: 0 });
@@ -424,13 +412,7 @@ export function highlights({ current, previous, range, prevRange, inProgress, se
     const article = rankBy(current, record => record.id_item || record.description)[0];
     if (article) items.push({ icon: 'inventory_2', text: `${articleName(article.key)} est l'article le plus remplacé : ${fmtNumber(article.value)} ampoules (${pctOf(article.value, total)} %).` });
 
-    // El motivo solo se comenta si se ha indicado en al menos la mitad de las ampoules
-    const withMotif = current.filter(record => record.motif);
-    const coverage = pctOf(bulbs(withMotif), total);
-    const motif = rankBy(withMotif, record => record.motif)[0];
-    if (motif && coverage >= 50) {
-        items.push({ icon: 'flag', text: `Motif principal : ${motif.label} (${pctOf(motif.value, bulbs(withMotif))} % des ampoules avec un motif).` });
-    } else if (series && series.length > 2) {
+    if (series && series.length > 2) {
         const peak = [...series].sort((a, b) => b.bulbs - a.bulbs)[0];
         if (peak && peak.bulbs > 0) items.push({ icon: 'calendar_month', text: `Mois le plus chargé sur ${series.length} mois : ${monthLabel(peak.month)} (${fmtNumber(peak.bulbs)} ampoules).` });
     }

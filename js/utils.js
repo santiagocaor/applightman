@@ -1055,12 +1055,6 @@ export function monthsSince(months, today = new Date()) {
     return localDateString(new Date(today.getFullYear(), today.getMonth() - Number(months), today.getDate() + 1));
 }
 
-// ¿El reemplazo fue por una falla? Los cambios preventivos, las conversiones y los cambios de
-// référence o de couleur no lo son. Sin motivo se cuenta como falla (es lo más frecuente).
-export function isFailureRecord(record) {
-    return !/pr[ée]venti|conversion|changement/i.test(String(record?.motif ?? ''));
-}
-
 // Puntos que más fallan desde una fecha ('' = desde siempre). Varias líneas del mismo día en un punto
 // (un bon con varios artículos) cuentan como una sola falla. Solo salen los puntos con minFailures o más.
 // Devuelve [{ code, failures, bulbs, first, last, avgDays }], del que más falla al que menos.
@@ -1068,7 +1062,7 @@ export function problemPoints(records, { since = '', minFailures = 2 } = {}) {
     const byPoint = new Map();
     (records || []).forEach(record => {
         const code = String(record.point ?? '').trim().toUpperCase();
-        if (!code || isReceptionTask(record.tache) || !isFailureRecord(record)) return;
+        if (!code || isReceptionTask(record.tache)) return;
         const day = toDateOnly(record.fecha || record.date);
         if (!day || (since && day < since)) return;
         const entry = byPoint.get(code) || { code, days: new Set(), bulbs: 0 };
