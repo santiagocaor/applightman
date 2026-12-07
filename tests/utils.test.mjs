@@ -1005,26 +1005,15 @@ test('pointHistories agrupa por punto y ordena del más reciente al más antiguo
     assert.equal(map.size, 2);
 });
 
-test('isFailureRecord: préventif, conversion y changement no son fallas; sin motivo sí', async () => {
-    const { isFailureRecord } = await import('../js/utils.js');
-    assert.equal(isFailureRecord({ motif: 'Grillée' }), true);
-    assert.equal(isFailureRecord({ motif: '' }), true);
-    assert.equal(isFailureRecord({}), true);
-    assert.equal(isFailureRecord({ motif: 'Préventif' }), false);
-    assert.equal(isFailureRecord({ motif: 'Conversion LED' }), false);
-    assert.equal(isFailureRecord({ motif: 'Changement de couleur' }), false);
-});
-
 test('problemPoints cuenta fallas por día, calcula el intervalo medio y ordena', async () => {
     const { problemPoints } = await import('../js/utils.js');
     const records = [
-        { point: '9-z15-01', fecha: '2026-01-01', quantite: 2, motif: 'Grillée' },
-        { point: '9-Z15-01', fecha: '2026-01-01', quantite: 1, motif: '' }, // mismo día: una sola falla
-        { point: '9-Z15-01', fecha: '2026-03-02', quantite: 2, motif: 'Clignote' },
+        { point: '9-z15-01', fecha: '2026-01-01', quantite: 2 },
+        { point: '9-Z15-01', fecha: '2026-01-01', quantite: 1 }, // mismo día: una sola falla
+        { point: '9-Z15-01', fecha: '2026-03-02', quantite: 2 },
         { point: '9-Z15-01', fecha: '2026-05-01', quantite: 2 },
         { point: '9-Z15-02', fecha: '2026-02-01', quantite: 1 },
         { point: '9-Z15-02', fecha: '2026-02-11', quantite: 1 },
-        { point: '9-Z15-02', fecha: '2026-02-21', quantite: 1, motif: 'Préventif' }, // no es falla
         { point: '9-Z15-03', fecha: '2026-04-01', quantite: 1 }, // una sola falla: no sale
         { point: '9-Z15-04', fecha: '2026-04-01', quantite: 1, tache: 'Réception de matériel' },
         { point: '9-Z15-04', fecha: '2026-04-05', quantite: 1, tache: 'Réception de matériel' },

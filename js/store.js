@@ -72,20 +72,6 @@ function normalizeLocataireEtages(value) {
     return result;
 }
 
-// Motivos por defecto (los de la hoja "Motifs" cuando se creó): se usan si la hoja aún no envía los suyos.
-// retire = se pide el producto que había antes.
-export const DEFAULT_MOTIFS = [
-    { motif: 'Grillée', retire: false },
-    { motif: 'Clignote', retire: false },
-    { motif: 'Cassée', retire: false },
-    { motif: 'Fin de vie', retire: false },
-    { motif: 'Préventif', retire: false },
-    { motif: 'Nouvelle installation', retire: false },
-    { motif: 'Conversion LED', retire: true },
-    { motif: 'Changement de couleur', retire: true },
-    { motif: 'Changement de référence', retire: true }
-];
-
 function normalizeMotifs(value) {
     const seen = new Set();
     return (Array.isArray(value) ? value : [])

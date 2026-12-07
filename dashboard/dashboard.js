@@ -258,7 +258,6 @@ function render() {
     renderEvolution(filtered, months);
     renderTasks(filtered, months);
     renderCategories(current);
-    renderMotifs(current);
     renderArticles(current);
     renderLocataires(current);
     renderEtages(current);
@@ -573,7 +572,7 @@ function renderMonthly(filtered, months, range) {
         : D.monthLabel(range.to);
 }
 
-// Resalta solo las barras con el valor más alto (empates incluidos); "Autres" y "Sans motif" no cuentan
+// Resalta solo las barras con el valor más alto (empates incluidos); "Autres" y "Non assigné" no cuentan
 function peakColors(values, neutral, ignore = () => false) {
     const max = Math.max(0, ...values.filter((value, i) => !ignore(i)));
     return values.map((value, i) => (max > 0 && value === max && !ignore(i) ? neutral.ink : neutral.muted));
@@ -714,14 +713,6 @@ function truncate(label, max) {
 function renderCategories(current) {
     const dark = isDark();
     renderRanking('categorie', D.rankBy(current, record => record.categorie), row => pointCategoryColor(row.key, dark), 'Ampoules par catégorie', 'Catégorie');
-}
-
-function renderMotifs(current) {
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    const rows = D.rankBy(current, record => record.motif || D.NO_MOTIF, D.motifLabel);
-    // "Sans motif" no es un motivo: va al final y en gris
-    rows.sort((a, b) => (a.key === D.NO_MOTIF) - (b.key === D.NO_MOTIF));
-    renderRanking('motif', rows, rankingColors(rows, neutral, row => row.key === D.NO_MOTIF), 'Ampoules par motif', 'Motif');
 }
 
 function renderArticles(current) {

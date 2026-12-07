@@ -48,17 +48,14 @@ test('períodos: un mes, los N últimos meses, todo, y el período anterior', ()
     assert.equal(D.periodOptions(records)[0].label, 'novembre 2026');
 });
 
-test('filtros: locataire, ascensores agrupados y "Sans motif"', () => {
+test('filtros: locataire y ascensores agrupados', () => {
     const records = D.prepareRecords([
         rec(), rec({ etage: 'ASC. # 22', locataire: 'Locataire B' }), rec({ etage: 'ASC. # 4', motif: '' })
     ]);
     assert.equal(D.applyFilters(records, { locataire: 'Locataire B' }).length, 1);
     assert.equal(D.applyFilters(records, { etage: D.ELEVATOR_GROUP }).length, 2);
-    assert.equal(D.applyFilters(records, { motif: D.NO_MOTIF }).length, 1);
-    assert.equal(D.applyFilters(records, { motif: 'Grillée' }).length, 2);
     const options = D.filterOptions(records);
     assert.deepEqual(options.etage, ['7', 'Ascenseurs']);
-    assert.deepEqual(options.motif, ['Grillée', D.NO_MOTIF]);
 });
 
 test('resumen: ampoules, bons y tournées distintos, pisos', () => {
@@ -109,7 +106,7 @@ test('el informe abre en el mes anterior si el mes en curso acaba de empezar', (
     assert.equal(D.defaultPeriod([]), '');
 });
 
-test('faits marquants: variación, piso, artículo y motivo principal', () => {
+test('faits marquants: variación, piso y artículo', () => {
     const current = D.prepareRecords([
         rec({ etage: '9', id_item: 'T-1', quantite: 6, motif: 'Grillée' }),
         rec({ etage: '9', id_item: 'T-1', quantite: 3, motif: 'Grillée' }),
@@ -124,12 +121,11 @@ test('faits marquants: variación, piso, artículo y motivo principal', () => {
     assert.deepEqual(items.map(item => item.text), [
         '12 ampoules remplacées, en baisse de 25 % par rapport à octobre 2026.',
         'Étage 9 concentre 75 % des remplacements (9 ampoules).',
-        "Tube T8 est l'article le plus remplacé : 9 ampoules (75 %).",
-        'Motif principal : Grillée (75 % des ampoules avec un motif).'
+        "Tube T8 est l'article le plus remplacé : 9 ampoules (75 %)."
     ]);
 });
 
-test('faits marquants: mes en curso, sin motivos suficientes y período vacío', () => {
+test('faits marquants: mes en curso, mes más cargado y período vacío', () => {
     const current = D.prepareRecords([rec({ quantite: 4, motif: '' })]);
     const series = [{ month: '2026-09', bulbs: 30 }, { month: '2026-10', bulbs: 50 }, { month: '2026-11', bulbs: 4 }];
     const items = D.highlights({ current, previous: null, range: { from: '2026-11', to: '2026-11' }, inProgress: true, series });

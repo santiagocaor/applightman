@@ -28,8 +28,7 @@ Deben pedirse con el mínimo de esfuerzo: un toque, con un valor por defecto cua
 
 | Columna | Para qué |
 |---|---|
-| **Motif**: `Grillée`, `Clignote`, `Cassée`, `Préventif`, `Conversion LED` | **Lo más valioso que falta.** Distingue una falla de una mejora y da la tasa real de fallas. |
-| **Produit retiré** (solo en conversiones) | Seguir la transición a LED (p. ej. "F32T8 → tubo LED") y su ahorro. |
+| ~~**Motif** y **Produit retiré**~~ | Descartado (diciembre 2026): una lámpara con varios tubos se cambia entera aunque falle uno, así que el motivo no era preciso. Si hace falta, se escribe en la Note. |
 | **Temps (min)**, opcional, por bon o tournée y no por línea | Costo de mano de obra; muestra el tiempo que exige el mantenimiento. |
 
 ## 3. Hoja nueva "Réception de matériel"
