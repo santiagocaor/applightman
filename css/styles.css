@@ -2526,6 +2526,89 @@ input.input-warning {
     background-size: 10% 10%, 10% 10%, 5% 5%, 5% 5%, 1% 1%, 1% 1%;
 }
 
+/* Lupa del punto en espera: el plano ampliado alrededor del punto, con una cruz en su lugar exacto */
+.plan-loupe {
+    position: absolute;
+    top: 0.6rem;
+    left: 0.6rem;
+    z-index: 4;
+    width: 132px;
+    height: 132px;
+    overflow: hidden;
+    border: 3px solid #db2777;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+/* A la derecha deja libre la columna del zoom (40 px + bordes) */
+.plan-loupe.right {
+    left: auto;
+    right: calc(0.6rem + 50px);
+}
+
+.plan-loupe-map {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+}
+
+.plan-loupe::before,
+.plan-loupe::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    background: #db2777;
+}
+
+.plan-loupe::before {
+    top: 22%;
+    bottom: 22%;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-1px);
+}
+
+.plan-loupe::after {
+    left: 22%;
+    right: 22%;
+    top: 50%;
+    height: 2px;
+    transform: translateY(-1px);
+}
+
+/* Los otros puntos del plano, para ver la distancia con el nuevo */
+.plan-loupe-dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: var(--marker-color, #2563eb);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    transform: translate(-50%, -50%);
+}
+
+/* Ubicar en serie: el botón de la lista « À placer » */
+.plan-series-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: none;
+    border-radius: 999px;
+    padding: 0.3rem 0.75rem;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.plan-series-btn .material-symbols-rounded { font-size: 1.05rem; }
+
 /* Guía: el punto está alineado con otro en ese eje */
 .plan-guide {
     position: absolute;
