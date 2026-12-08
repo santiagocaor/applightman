@@ -122,6 +122,13 @@ export async function fetchDataFromCloud(showBlockingLoader = true) {
     }
 }
 
+// La hoja crea el punto (hoja Points) al recibir un reemplazo con código nuevo: se vuelven a pedir
+// los datos para que aparezca en « Points enregistrés » y en el plano sin recargar la app
+function refreshIfNewPoints(records) {
+    const isNew = records.some(record => record && record.point && !store.findPoint(record.point));
+    if (isNew) setTimeout(() => fetchDataFromCloud(false), 1000);
+}
+
 // [FIX G-2] Se elimina mode:'no-cors' — ahora la app puede verificar si el guardado fue exitoso
 export async function saveRecordToCloud(record) {
     if (!navigator.onLine) {
@@ -139,6 +146,7 @@ export async function saveRecordToCloud(record) {
         store.setRecords([record, ...store.records]);
         ui.resetFormAndRefresh(ui.shouldKeepVisit());
         refreshViews();
+        refreshIfNewPoints([record]);
     } catch (error) {
         console.error("Save Error:", error);
         addToOfflineQueue(record);
@@ -331,6 +339,7 @@ export async function editRecord(uuid, updatedRecord) {
         store.setEditingRecordUuid(null);
         ui.resetFormAndRefresh();
         refreshViews();
+        refreshIfNewPoints([updatedRecord]);
     } catch (error) {
         console.error("Edit Error:", error);
         if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
