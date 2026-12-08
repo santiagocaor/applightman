@@ -2580,6 +2580,19 @@ input.input-warning {
     transform: translateY(-1px);
 }
 
+/* La cuadrícula dentro de la lupa: las mismas líneas, más marcadas porque se ven más separadas */
+.plan-loupe-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.55) 1px, transparent 1px),
+        linear-gradient(to right, rgba(37, 99, 235, 0.38) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.38) 1px, transparent 1px),
+        linear-gradient(to right, rgba(37, 99, 235, 0.24) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.24) 1px, transparent 1px);
+}
+
 /* Los otros puntos del plano, para ver la distancia con el nuevo */
 .plan-loupe-dot {
     position: absolute;

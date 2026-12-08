@@ -55,6 +55,7 @@ const els = {
     grid: $('plan-grid'),
     loupe: $('plan-loupe'),
     loupeMap: $('plan-loupe-map'),
+    loupeGrid: $('plan-loupe-grid'),
     searchForm: $('plan-search-form'),
     search: $('plan-search'),
     searchList: $('plan-search-list'),
@@ -780,7 +781,16 @@ function renderLoupe() {
     }
     map.style.width = `${width}px`;
     map.style.height = `${height}px`;
-    map.style.transform = `translate(${size / 2 - (pendingPosition.x / 100) * width}px, ${size / 2 - (pendingPosition.y / 100) * height}px)`;
+    const offsetX = size / 2 - (pendingPosition.x / 100) * width;
+    const offsetY = size / 2 - (pendingPosition.y / 100) * height;
+    map.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    // La cuadrícula del plano, dibujada en la propia lupa (sobre un plano tan grande el navegador
+    // pierde las líneas finas): mismas divisiones del 10 %, 5 % y 1 %, alineadas con el plano
+    if (els.loupeGrid) {
+        const step = (pct) => `${(width * pct) / 100}px ${(height * pct) / 100}px`;
+        els.loupeGrid.style.backgroundSize = [10, 10, 5, 5, 1, 1].map(step).join(', ');
+        els.loupeGrid.style.backgroundPosition = `${offsetX}px ${offsetY}px`;
+    }
     const view = els.viewport?.getBoundingClientRect();
     if (view) {
         const x = rect.left + (pendingPosition.x / 100) * rect.width - view.left;
