@@ -333,6 +333,7 @@ export function renderPlanMarkers() {
         renderGuides();
     }
     placeHandle();
+    updatePlanGrid();
     renderLoupeDots();
     renderLoupe();
     renderUnplaced();
@@ -747,6 +748,34 @@ function showPendingAt(position, { snap = false } = {}) {
     renderLoupe();
 }
 
+// ---------- Cuadrícula ----------
+
+// Divisiones de la cuadrícula en % del plano, de la más marcada a la más fina. Una división solo se
+// dibuja si sus cuadros miden al menos GRID_MIN_PX en pantalla: al hacer zoom (o en la lupa)
+// aparecen líneas más finas, sin que el plano quede tapado cuando se ve entero.
+const GRID_STEPS = [10, 5, 1, 0.5, 0.25];
+const GRID_ALPHA = [0.3, 0.16, 0.08, 0.07, 0.06];
+const LOUPE_GRID_ALPHA = [0.55, 0.38, 0.24, 0.2, 0.16];
+const GRID_MIN_PX = 1.8;
+
+function paintGrid(element, width, height, alphas) {
+    const steps = GRID_STEPS.map((pct, i) => ({ pct, alpha: alphas[i] }))
+        .filter(({ pct }, i) => i === 0 || Math.min(width, height) * pct / 100 >= GRID_MIN_PX);
+    const line = (direction, alpha) => `linear-gradient(to ${direction}, rgba(37, 99, 235, ${alpha}) 1px, transparent 1px)`;
+    element.style.backgroundImage = steps.flatMap(({ alpha }) => [line('right', alpha), line('bottom', alpha)]).join(', ');
+    element.style.backgroundSize = steps.flatMap(({ pct }) => {
+        const size = `${(width * pct) / 100}px ${(height * pct) / 100}px`;
+        return [size, size];
+    }).join(', ');
+}
+
+// La cuadrícula del plano, según el tamaño con que se ve el plano ahora
+function updatePlanGrid() {
+    if (!els.grid || els.grid.classList.contains('hidden-field')) return;
+    const rect = els.image?.getBoundingClientRect();
+    if (rect && rect.width && rect.height) paintGrid(els.grid, rect.width, rect.height, GRID_ALPHA);
+}
+
 // ---------- Lupa ----------
 
 const LOUPE_ZOOM = 3;
@@ -787,8 +816,7 @@ function renderLoupe() {
     // La cuadrícula del plano, dibujada en la propia lupa (sobre un plano tan grande el navegador
     // pierde las líneas finas): mismas divisiones del 10 %, 5 % y 1 %, alineadas con el plano
     if (els.loupeGrid) {
-        const step = (pct) => `${(width * pct) / 100}px ${(height * pct) / 100}px`;
-        els.loupeGrid.style.backgroundSize = [10, 10, 5, 5, 1, 1].map(step).join(', ');
+        paintGrid(els.loupeGrid, width, height, LOUPE_GRID_ALPHA);
         els.loupeGrid.style.backgroundPosition = `${offsetX}px ${offsetY}px`;
     }
     const view = els.viewport?.getBoundingClientRect();
@@ -847,6 +875,11 @@ function startNudge(direction) {
 }
 
 function initNudge() {
+    // Al girar el teléfono o cambiar el tamaño de la ventana el plano cambia de tamaño: la cuadrícula también
+    window.addEventListener('resize', () => {
+        updatePlanGrid();
+        renderLoupe();
+    });
     els.viewport?.addEventListener('scroll', () => {
         if (!drag) placeHandle();
         renderLoupe();
@@ -1164,6 +1197,7 @@ function setZoom(next, anchor = null) {
     if (els.zoomIn) els.zoomIn.disabled = zoom >= ZOOM_MAX;
     if (els.zoomFit) els.zoomFit.disabled = zoom <= ZOOM_MIN;
     if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
+    updatePlanGrid();
     renderLoupe();
 }
 
