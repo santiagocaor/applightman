@@ -2510,17 +2510,20 @@ input.input-warning {
     opacity: 1;
 }
 
-/* Cuadrícula tenue mientras se ajusta un punto: cada 2,5 % del plano, más marcada cada 10 % */
+/* Cuadrícula mientras se ajusta un punto: una línea fina cada 1 % del plano (ubicaciones muy juntas),
+   más visible cada 5 % y marcada cada 10 % para contar los cuadros */
 .plan-grid {
     position: absolute;
     inset: 0;
     pointer-events: none;
     background-image:
-        linear-gradient(to right, rgba(37, 99, 235, 0.22) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(37, 99, 235, 0.22) 1px, transparent 1px),
-        linear-gradient(to right, rgba(37, 99, 235, 0.09) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(37, 99, 235, 0.09) 1px, transparent 1px);
-    background-size: 10% 10%, 10% 10%, 2.5% 2.5%, 2.5% 2.5%;
+        linear-gradient(to right, rgba(37, 99, 235, 0.3) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.3) 1px, transparent 1px),
+        linear-gradient(to right, rgba(37, 99, 235, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.16) 1px, transparent 1px),
+        linear-gradient(to right, rgba(37, 99, 235, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.08) 1px, transparent 1px);
+    background-size: 10% 10%, 10% 10%, 5% 5%, 5% 5%, 1% 1%, 1% 1%;
 }
 
 /* Guía: el punto está alineado con otro en ese eje */
