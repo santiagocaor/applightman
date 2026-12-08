@@ -53,6 +53,8 @@ const els = {
     unplaced: $('plan-unplaced'),
     nudge: $('plan-nudge'),
     grid: $('plan-grid'),
+    loupe: $('plan-loupe'),
+    loupeMap: $('plan-loupe-map'),
     searchForm: $('plan-search-form'),
     search: $('plan-search'),
     searchList: $('plan-search-list'),
@@ -76,6 +78,8 @@ let mode = null;
 let pendingPosition = null;
 let selectedCode = '';
 let statusNote = '';
+// Ubicar en serie: tras validar un punto se pasa solo al siguiente de « À placer »
+let series = false;
 
 function readPlans() {
     const value = store.readJson(PLANS_KEY, []);
@@ -271,17 +275,25 @@ function updateIdleStatus() {
     setStatus(`${parts.join(' · ')}. Touchez un point pour voir sa fiche.`);
 }
 
-// Puntos del piso que aún no están en el plano: un toque y se colocan
+// Puntos activos del piso que aún no están en el plano, en orden de código
+function waitingPoints() {
+    return currentPlan ? planPoints().filter(point => !isPointPlaced(point) && isPointActive(point)).sort((a, b) => a.point.localeCompare(b.point, 'fr', { numeric: true })) : [];
+}
+
+// Puntos del piso que aún no están en el plano: un toque y se colocan, o todos seguidos con « Placer en série »
 function renderUnplaced() {
     if (!els.unplaced) return;
-    const waiting = currentPlan ? planPoints().filter(point => !isPointPlaced(point) && isPointActive(point)).sort((a, b) => a.point.localeCompare(b.point, 'fr', { numeric: true })) : [];
+    const waiting = waitingPoints();
     els.unplaced.classList.toggle('hidden-field', waiting.length === 0);
     if (waiting.length === 0) {
         els.unplaced.innerHTML = '';
         return;
     }
     const target = mode && mode.type === 'move' ? mode.code : '';
-    els.unplaced.innerHTML = `<span class="plan-unplaced-title">À placer (${waiting.length}) :</span>${waiting.map(point => `<button type="button" class="plan-chip${point.point === target ? ' active' : ''}" data-place="${escapeHtml(point.point)}" title="${escapeHtml(point.emplacement || point.point)}">${escapeHtml(point.point)}</button>`).join('')}`;
+    const seriesButton = waiting.length > 1 && !series
+        ? '<button type="button" class="plan-series-btn" data-series-start><span aria-hidden="true" class="material-symbols-rounded">playlist_play</span> Placer en série</button>'
+        : '';
+    els.unplaced.innerHTML = `${seriesButton}<span class="plan-unplaced-title">À placer (${waiting.length}) :</span>${waiting.map(point => `<button type="button" class="plan-chip${point.point === target ? ' active' : ''}" data-place="${escapeHtml(point.point)}" title="${escapeHtml(point.emplacement || point.point)}">${escapeHtml(point.point)}</button>`).join('')}`;
 }
 
 export function renderPlanMarkers() {
@@ -320,6 +332,8 @@ export function renderPlanMarkers() {
         renderGuides();
     }
     placeHandle();
+    renderLoupeDots();
+    renderLoupe();
     renderUnplaced();
     if (selectedCode && !els.panel?.classList.contains('hidden-field') && els.panel?.dataset.view === 'detail') {
         showDetail(selectedCode, false);
@@ -571,8 +585,42 @@ function finishPlacement(code) {
     updatePlaceButton();
     els.canvas?.classList.remove('placing');
     points.renderPointsList();
+    if (series && continueSeries(code)) return;
     renderPlanMarkers();
     showDetail(code);
+}
+
+// ---------- Ubicar en serie ----------
+
+function startSeries() {
+    const first = waitingPoints()[0];
+    if (!first) return;
+    series = true;
+    hidePanel();
+    selectedCode = '';
+    startMode({ type: 'move', code: first.point });
+}
+
+// Tras validar o saltar `code`: el siguiente punto por ubicar (después de `code` en el orden, o el primero).
+// Devuelve false si ya no queda ninguno (la serie termina).
+function continueSeries(code, { skipped = false } = {}) {
+    const waiting = waitingPoints().filter(point => point.point !== code);
+    if (waiting.length === 0) {
+        series = false;
+        if (!skipped) ui.showToast("Tous les points de l'étage sont placés.", 'success');
+        return false;
+    }
+    const after = waiting.find(point => point.point.localeCompare(code, 'fr', { numeric: true }) > 0) || waiting[0];
+    startMode({ type: 'move', code: after.point });
+    return true;
+}
+
+function skipSeriesPoint() {
+    if (!series || !mode || mode.type !== 'move') return;
+    const code = mode.code;
+    stopNudge();
+    pendingPosition = null;
+    if (!continueSeries(code, { skipped: true })) cancelMode();
 }
 
 // ---------- Modos: colocar, mover ----------
@@ -586,6 +634,7 @@ function updatePlaceButton() {
 }
 
 function cancelMode() {
+    series = false;
     mode = null;
     pendingPosition = null;
     els.canvas?.classList.remove('placing');
@@ -615,6 +664,8 @@ function startMode(nextMode) {
             return;
         }
         setStatus(`Touchez l'emplacement de ${mode.code} sur le plan${point && point.emplacement ? ` (${point.emplacement})` : ''}.`);
+        // En série, la ficha sale enseguida: dice qué punto toca y permite saltarlo
+        if (series) showMovePanel(mode.code);
     }
     renderPlanMarkers();
 }
@@ -623,14 +674,21 @@ function startMode(nextMode) {
 function showMovePanel(code) {
     const point = store.findPoint(code);
     if (!point || !els.panel) return;
+    const remaining = series ? waitingPoints().length : 0;
+    const where = point.emplacement ? ` (${escapeHtml(point.emplacement)})` : '';
+    const help = pendingPosition
+        ? `Glissez la poignée <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem; vertical-align: -0.2rem;">open_with</span> à côté du point ou utilisez les flèches pour l'ajuster${where}.`
+        : `Touchez le plan à l'emplacement du point${where}.`;
     els.panel.dataset.view = 'move';
     els.panel.innerHTML = `
         <div class="plan-move">
             <h3 class="point-detail-title">Position de ${escapeHtml(point.point)}</h3>
-            <p class="help-text" style="margin-top: 0;">Glissez la poignée <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem; vertical-align: -0.2rem;">open_with</span> à côté du point ou utilisez les flèches pour l'ajuster${point.emplacement ? ` (${escapeHtml(point.emplacement)})` : ''}.</p>
+            ${series ? `<p class="help-text" style="margin: 0 0 0.25rem;">Placement en série · ${remaining} point${remaining > 1 ? 's' : ''} à placer</p>` : ''}
+            <p class="help-text" style="margin-top: 0;">${help}</p>
             <div class="plan-actions">
-                <button type="button" class="btn-primary" data-plan-action="confirm-move"><span aria-hidden="true" class="material-symbols-rounded">check</span> Valider ici</button>
-                <button type="button" class="btn-secondary" data-plan-action="cancel"><span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler</button>
+                <button type="button" class="btn-primary" data-plan-action="confirm-move"${pendingPosition ? '' : ' disabled'}><span aria-hidden="true" class="material-symbols-rounded">check</span> ${series ? 'Valider et suivant' : 'Valider ici'}</button>
+                ${series && remaining > 1 ? '<button type="button" class="btn-secondary" data-plan-action="skip"><span aria-hidden="true" class="material-symbols-rounded">skip_next</span> Passer</button>' : ''}
+                <button type="button" class="btn-secondary" data-plan-action="cancel"><span aria-hidden="true" class="material-symbols-rounded">close</span> ${series ? 'Terminer' : 'Annuler'}</button>
             </div>
         </div>`;
     els.panel.classList.remove('hidden-field');
@@ -685,6 +743,50 @@ function showPendingAt(position, { snap = false } = {}) {
         element.style.left = `${position.x}%`;
         element.style.top = `${position.y}%`;
     });
+    renderLoupe();
+}
+
+// ---------- Lupa ----------
+
+const LOUPE_ZOOM = 3;
+
+// Los otros puntos del plano dentro de la lupa (se dibujan una vez por cambio de marcadores)
+function renderLoupeDots() {
+    if (!els.loupeMap) return;
+    els.loupeMap.innerHTML = pendingPosition
+        ? alignmentTargets().map(point => `<span class="plan-loupe-dot" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};"></span>`).join('')
+        : '';
+}
+
+// La lupa sigue al punto en espera: el plano ampliado ×3 (sobre lo que se ve) centrado en el punto.
+// Va arriba a la izquierda del plano, o a la derecha si el punto queda debajo de ella.
+function renderLoupe() {
+    const loupe = els.loupe;
+    const map = els.loupeMap;
+    if (!loupe || !map) return;
+    const rect = els.image?.getBoundingClientRect();
+    const show = Boolean(pendingPosition && imageUrl && rect && rect.width && rect.height);
+    loupe.classList.toggle('hidden-field', !show);
+    if (!show) return;
+    // En un plano bajo (teléfono) la lupa no ocupa más de la mitad de la altura visible
+    const size = Math.round(Math.min(132, Math.max(84, (els.viewport?.clientHeight || 264) * 0.5)));
+    loupe.style.width = `${size}px`;
+    loupe.style.height = `${size}px`;
+    const width = rect.width * LOUPE_ZOOM;
+    const height = rect.height * LOUPE_ZOOM;
+    if (map.dataset.src !== imageUrl) {
+        map.style.backgroundImage = `url("${imageUrl}")`;
+        map.dataset.src = imageUrl;
+    }
+    map.style.width = `${width}px`;
+    map.style.height = `${height}px`;
+    map.style.transform = `translate(${size / 2 - (pendingPosition.x / 100) * width}px, ${size / 2 - (pendingPosition.y / 100) * height}px)`;
+    const view = els.viewport?.getBoundingClientRect();
+    if (view) {
+        const x = rect.left + (pendingPosition.x / 100) * rect.width - view.left;
+        const y = rect.top + (pendingPosition.y / 100) * rect.height - view.top;
+        loupe.classList.toggle('right', x < size + 30 && y < size + 30);
+    }
 }
 
 // La poignée va abajo a la derecha del punto, o a la izquierda si el punto está cerca del borde derecho
@@ -735,7 +837,10 @@ function startNudge(direction) {
 }
 
 function initNudge() {
-    els.viewport?.addEventListener('scroll', () => { if (!drag) placeHandle(); }, { passive: true });
+    els.viewport?.addEventListener('scroll', () => {
+        if (!drag) placeHandle();
+        renderLoupe();
+    }, { passive: true });
     els.nudge?.addEventListener('pointerdown', (event) => {
         const button = event.target.closest('[data-nudge]');
         if (!button) return;
@@ -802,7 +907,8 @@ function onCanvasClick(event) {
     renderPlanMarkers();
     setStatus('Ajustez en glissant la poignée ou avec les flèches, puis validez.');
     if (mode.type === 'move') {
-        if (els.panel?.dataset.view !== 'move') showMovePanel(mode.code);
+        // La ficha ya abierta (en série) pasa a « Valider »: se vuelve a dibujar con el punto en espera
+        showMovePanel(mode.code);
         return;
     }
     if (els.panel?.dataset.view !== 'new') showNewPointForm();
@@ -821,6 +927,8 @@ async function onPanelClick(event) {
         updateIdleStatus();
     } else if (action === 'confirm-move') {
         confirmMove();
+    } else if (action === 'skip') {
+        skipSeriesPoint();
     } else if (action === 'record') {
         setExpanded(false);
         ui.prefillFromPoint(store.findPoint(selectedCode));
@@ -1046,6 +1154,7 @@ function setZoom(next, anchor = null) {
     if (els.zoomIn) els.zoomIn.disabled = zoom >= ZOOM_MAX;
     if (els.zoomFit) els.zoomFit.disabled = zoom <= ZOOM_MIN;
     if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
+    renderLoupe();
 }
 
 const touchDistance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
@@ -1130,6 +1239,10 @@ export function initPlan() {
     els.canvas?.addEventListener('click', onCanvasClick);
     els.panel?.addEventListener('click', onPanelClick);
     els.unplaced?.addEventListener('click', (event) => {
+        if (event.target.closest('[data-series-start]')) {
+            startSeries();
+            return;
+        }
         const chip = event.target.closest('[data-place]');
         if (!chip) return;
         hidePanel();
