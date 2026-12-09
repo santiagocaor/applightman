@@ -3174,9 +3174,11 @@ input.input-warning {
     font-size: 0.92rem;
 }
 
+/* Herramientas en una fila: tantas columnas como botones (4 en el plano, 3 en la lista) */
 .pc-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0.4rem;
 }
 
@@ -3218,11 +3220,6 @@ input.input-warning {
     border-color: rgba(239, 68, 68, 0.35);
 }
 
-.point-card .plan-actions {
-    margin-top: 1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
-}
 
 .plan-actions {
     display: flex;
