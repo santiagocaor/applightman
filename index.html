@@ -165,7 +165,7 @@
 
                     <div class="form-group">
                         <label for="note"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">comment</span> Note (optionnel)</label>
-                        <input type="text" id="note" name="note" placeholder="Note ou précision (p. ex. motif du remplacement)">
+                        <input type="text" id="note" name="note" placeholder="Ex. : motif du remplacement">
                     </div>
 
                     <div class="keep-visit-row">
@@ -317,165 +317,181 @@
 
 
             <div id="charts-container">
-                <!-- BLOC 1: VUE GLOBALE & TENDANCES TEMPORELLES -->
-                <div class="stats-block-header">
-                    <span class="block-badge">1</span>
-                    <h3><span aria-hidden="true" class="material-symbols-rounded">trending_up</span> Vue Globale & Tendances Temporelles</h3>
-                    <span class="block-subtitle">Évolution des volumes</span>
-                </div>
-                <p id="partial-months-note" class="chart-note partial-months-note hidden-field"></p>
+                <section class="stats-block" id="stats-block-1" data-block="1">
+                    <h3 class="stats-block-header">
+                        <button type="button" class="stats-block-toggle" aria-expanded="true">
+                            <span class="block-badge">1</span>
+                            <span class="block-text">
+                                <span class="block-title"><span aria-hidden="true" class="material-symbols-rounded">trending_up</span> Vue globale & tendances</span>
+                                <span class="block-subtitle">Évolution des volumes</span>
+                            </span>
+                            <span aria-hidden="true" class="material-symbols-rounded block-chevron">expand_more</span>
+                        </button>
+                    </h3>
+                    <p id="partial-months-note" class="chart-note partial-months-note hidden-field"></p>
 
-                <div class="card chart-card full-width-card">
-                    <h3>Volume des remplacements par mois</h3>
-                    <div class="chart-container">
-                        <canvas id="monthlyBulbsChart" role="img" aria-label="Graphique : Volume des remplacements par mois"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card full-width-card">
-                    <h3>Ampoules remplacées du lundi au vendredi</h3>
-                    <div class="chart-container">
-                        <canvas id="weekdayChart" role="img" aria-label="Graphique : Ampoules remplacées du lundi au vendredi"></canvas>
-                    </div>
-                    <p id="weekday-chart-note" class="chart-note hidden-field"></p>
-                </div>
-
-                <div class="card chart-card full-width-card">
-                    <h3>Évolution mensuelle par type de tâche</h3>
-                    <div class="chart-container">
-                        <canvas id="taskTypeEvolutionChart" role="img" aria-label="Graphique : Évolution mensuelle par type de tâche"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card full-width-card">
-                    <h3>Bons de travail et tournées par mois</h3>
-                    <div class="chart-container">
-                        <canvas id="docsEvolutionChart" role="img" aria-label="Graphique : nombre de bons de travail et de tournées réalisés chaque mois"></canvas>
-                    </div>
-                    <p id="docs-chart-note" class="chart-note hidden-field"></p>
-                </div>
-
-                <div class="card chart-card full-width-card chart-card-tall">
-                    <h3>Évolution mensuelle par catégorie</h3>
-                    <div class="chart-container">
-                        <canvas id="categoryEvolutionChart" role="img" aria-label="Graphique en lignes : ampoules remplacées chaque mois, une ligne par catégorie de matériel"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card full-width-card chart-card-tall">
-                    <h3>Évolution par locataire</h3>
-                    <div class="compare-controls">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="compare-loc-a"
-                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">apartment</span> Locataire</label>
-                            <select id="compare-loc-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                    <div class="card chart-card full-width-card">
+                        <h3>Volume des remplacements par mois</h3>
+                        <div class="chart-container">
+                            <canvas id="monthlyBulbsChart" role="img" aria-label="Graphique : Volume des remplacements par mois"></canvas>
                         </div>
                     </div>
-                    <div class="chart-container">
-                        <canvas id="locataireEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle des remplacements du locataire choisi"></canvas>
-                    </div>
-                </div>
 
-                <div class="card chart-card full-width-card chart-card-tall">
-                    <h3>Évolution par étage</h3>
-                    <div class="compare-controls">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="compare-etage-a"
-                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">domain</span> Étage</label>
-                            <select id="compare-etage-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                    <div class="card chart-card full-width-card">
+                        <h3>Ampoules remplacées du lundi au vendredi</h3>
+                        <div class="chart-container">
+                            <canvas id="weekdayChart" role="img" aria-label="Graphique : Ampoules remplacées du lundi au vendredi"></canvas>
+                        </div>
+                        <p id="weekday-chart-note" class="chart-note hidden-field"></p>
+                    </div>
+
+                    <div class="card chart-card full-width-card">
+                        <h3>Évolution mensuelle par type de tâche</h3>
+                        <div class="chart-container">
+                            <canvas id="taskTypeEvolutionChart" role="img" aria-label="Graphique : Évolution mensuelle par type de tâche"></canvas>
                         </div>
                     </div>
-                    <div class="chart-container">
-                        <canvas id="etageEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle des remplacements de l'étage choisi"></canvas>
-                    </div>
-                </div>
 
-                <div class="card chart-card full-width-card chart-card-tall">
-                    <h3>Évolution par référence</h3>
-                    <div class="compare-controls">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="compare-ref-a"
-                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">show_chart</span> Référence</label>
-                            <select id="compare-ref-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                    <div class="card chart-card full-width-card">
+                        <h3>Bons de travail et tournées par mois</h3>
+                        <div class="chart-container">
+                            <canvas id="docsEvolutionChart" role="img" aria-label="Graphique : nombre de bons de travail et de tournées réalisés chaque mois"></canvas>
                         </div>
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="compare-ref-b"
-                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">compare_arrows</span> Comparer avec (optionnel)</label>
-                            <select id="compare-ref-b" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                        <p id="docs-chart-note" class="chart-note hidden-field"></p>
+                    </div>
+
+                    <div class="card chart-card full-width-card chart-card-tall">
+                        <h3>Évolution mensuelle par catégorie</h3>
+                        <div class="chart-container">
+                            <canvas id="categoryEvolutionChart" role="img" aria-label="Graphique en lignes : ampoules remplacées chaque mois, une ligne par catégorie de matériel"></canvas>
                         </div>
                     </div>
-                    <div class="chart-container">
-                        <canvas id="referenceEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle d'une référence, avec comparaison possible avec une seconde"></canvas>
-                    </div>
-                </div>
 
-                <!-- BLOC 2: ANALYSE SPATIALE & IMPUTABILITÉ -->
-                <div class="stats-block-header">
-                    <span class="block-badge">2</span>
-                    <h3><span aria-hidden="true" class="material-symbols-rounded">share_location</span> Analyse Spatiale & Imputabilité</h3>
-                    <span class="block-subtitle">Répartition par tâche, catégorie, étage et locataire</span>
-                </div>
-
-                <div class="card chart-card">
-                    <h3>Distribution par type d'intervention</h3>
-                    <div class="chart-container">
-                        <canvas id="taskTypeChart" role="img" aria-label="Graphique : Distribution par type d'intervention"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card">
-                    <h3>Consommation par catégorie de matériel</h3>
-                    <div class="chart-container">
-                        <canvas id="categoryChart" role="img" aria-label="Graphique : Consommation par catégorie de matériel"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card">
-                    <h3>Top 5 Étages (plus forte consommation)</h3>
-                    <div class="chart-container">
-                        <canvas id="topEtagesChart" role="img" aria-label="Graphique : Cinq étages avec la plus forte consommation"></canvas>
-                    </div>
-                </div>
-
-                <div class="card chart-card">
-                    <h3>Ventilation des remplacements par Locataire</h3>
-                    <div class="chart-container">
-                        <canvas id="locataireChart" role="img" aria-label="Graphique : Remplacements par locataire"></canvas>
-                    </div>
-                </div>
-
-                <!-- BLOC 3: APPROVISIONNEMENT & DÉTAIL MATÉRIEL -->
-                <div class="stats-block-header">
-                    <span class="block-badge">3</span>
-                    <h3><span aria-hidden="true" class="material-symbols-rounded">inventory</span> Approvisionnement & Détail Matériel</h3>
-                    <span class="block-subtitle">Références critiques et consommation détaillée</span>
-                </div>
-
-                <div class="card chart-card full-width-card">
-                    <h3>Top 5 des références les plus sollicitées</h3>
-                    <div class="chart-container">
-                        <canvas id="topProductsChart" role="img" aria-label="Graphique : Cinq références les plus sollicitées"></canvas>
-                    </div>
-                </div>
-
-                <!-- 4. Tabla Acordeón: Consumo Detallado por Description (Full Width) -->
-                <div class="card chart-card full-width-card report-card" style="grid-column: 1 / -1; min-height: auto; margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
-                    <h3>Rapport mensuel</h3>
-                    <div class="compare-controls" style="margin-bottom: 0;">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="report-month"
-                                style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">calendar_month</span> Mois</label>
-                            <select id="report-month" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                    <div class="card chart-card full-width-card chart-card-tall">
+                        <h3>Évolution par locataire</h3>
+                        <div class="compare-controls">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="compare-loc-a"
+                                    style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">apartment</span> Locataire</label>
+                                <select id="compare-loc-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                            </div>
                         </div>
-                        <div class="form-group" style="margin-bottom: 0; align-self: end;">
-                            <button type="button" id="btn-print-report" class="btn-secondary" style="width: 100%; height: 36px; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
-                                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.1rem;">print</span> Imprimer / PDF
-                            </button>
+                        <div class="chart-container">
+                            <canvas id="locataireEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle des remplacements du locataire choisi"></canvas>
                         </div>
                     </div>
-                </div>
 
+                    <div class="card chart-card full-width-card chart-card-tall">
+                        <h3>Évolution par étage</h3>
+                        <div class="compare-controls">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="compare-etage-a"
+                                    style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">domain</span> Étage</label>
+                                <select id="compare-etage-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="etageEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle des remplacements de l'étage choisi"></canvas>
+                        </div>
+                    </div>
 
+                    <div class="card chart-card full-width-card chart-card-tall">
+                        <h3>Évolution par référence</h3>
+                        <div class="compare-controls">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="compare-ref-a"
+                                    style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">show_chart</span> Référence</label>
+                                <select id="compare-ref-a" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="compare-ref-b"
+                                    style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">compare_arrows</span> Comparer avec (optionnel)</label>
+                                <select id="compare-ref-b" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="referenceEvolutionChart" role="img" aria-label="Graphique en lignes : évolution mensuelle d'une référence, avec comparaison possible avec une seconde"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="stats-block" id="stats-block-2" data-block="2">
+                    <h3 class="stats-block-header">
+                        <button type="button" class="stats-block-toggle" aria-expanded="true">
+                            <span class="block-badge">2</span>
+                            <span class="block-text">
+                                <span class="block-title"><span aria-hidden="true" class="material-symbols-rounded">share_location</span> Analyse spatiale & imputabilité</span>
+                                <span class="block-subtitle">Répartition par tâche, catégorie, étage et locataire</span>
+                            </span>
+                            <span aria-hidden="true" class="material-symbols-rounded block-chevron">expand_more</span>
+                        </button>
+                    </h3>
+
+                    <div class="card chart-card">
+                        <h3>Distribution par type d'intervention</h3>
+                        <div class="chart-container">
+                            <canvas id="taskTypeChart" role="img" aria-label="Graphique : Distribution par type d'intervention"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h3>Consommation par catégorie de matériel</h3>
+                        <div class="chart-container">
+                            <canvas id="categoryChart" role="img" aria-label="Graphique : Consommation par catégorie de matériel"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h3>Top 5 Étages (plus forte consommation)</h3>
+                        <div class="chart-container">
+                            <canvas id="topEtagesChart" role="img" aria-label="Graphique : Cinq étages avec la plus forte consommation"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h3>Ventilation des remplacements par Locataire</h3>
+                        <div class="chart-container">
+                            <canvas id="locataireChart" role="img" aria-label="Graphique : Remplacements par locataire"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="stats-block" id="stats-block-3" data-block="3">
+                    <h3 class="stats-block-header">
+                        <button type="button" class="stats-block-toggle" aria-expanded="true">
+                            <span class="block-badge">3</span>
+                            <span class="block-text">
+                                <span class="block-title"><span aria-hidden="true" class="material-symbols-rounded">inventory</span> Approvisionnement & matériel</span>
+                                <span class="block-subtitle">Références les plus remplacées et rapport mensuel</span>
+                            </span>
+                            <span aria-hidden="true" class="material-symbols-rounded block-chevron">expand_more</span>
+                        </button>
+                    </h3>
+
+                    <div class="card chart-card full-width-card">
+                        <h3>Top 5 des références les plus sollicitées</h3>
+                        <div class="chart-container">
+                            <canvas id="topProductsChart" role="img" aria-label="Graphique : Cinq références les plus sollicitées"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- 4. Tabla Acordeón: Consumo Detallado por Description (Full Width) -->
+                    <div class="card chart-card full-width-card report-card" style="grid-column: 1 / -1; min-height: auto; margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
+                        <h3>Rapport mensuel</h3>
+                        <div class="compare-controls" style="margin-bottom: 0;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label for="report-month"
+                                    style="font-size: 0.8rem; margin-bottom: 0.25rem; font-weight: 600;"><span aria-hidden="true" class="material-symbols-rounded" style="color: var(--primary); margin-right: 0.25rem;">calendar_month</span> Mois</label>
+                                <select id="report-month" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;"></select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; align-self: end;">
+                                <button type="button" id="btn-print-report" class="btn-secondary" style="width: 100%; height: 36px; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                                    <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.1rem;">print</span> Imprimer / PDF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </section>
 
@@ -488,8 +504,8 @@
                 <div class="form-group" style="margin-bottom: 1rem;">
                     <div class="search-input-container">
                         <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
-                        <input type="text" id="search-history" aria-label="Rechercher dans l'historique"
-                            placeholder="Rechercher par description, étage, point, emplacement, note...">
+                        <input type="text" id="search-history" aria-label="Rechercher dans l'historique par article, étage, point, emplacement ou note"
+                            placeholder="Article, point, note…">
                     </div>
                 </div>
 
@@ -606,7 +622,7 @@
                     <div class="search-input-container">
                         <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
                         <input type="search" id="plan-search" list="plan-search-list" aria-label="Chercher un point sur le plan"
-                            placeholder="Chercher un point : 9-Z15-02, couloir…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                            placeholder="Code ou emplacement" autocomplete="off" spellcheck="false" enterkeyhint="search">
                         <datalist id="plan-search-list"></datalist>
                     </div>
                 </form>
@@ -739,7 +755,7 @@
                 <div class="form-group" style="margin-bottom: 0.75rem;">
                     <div class="search-input-container">
                         <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
-                        <input type="text" id="pt-search" aria-label="Rechercher un point" placeholder="Code, emplacement, article...">
+                        <input type="text" id="pt-search" aria-label="Rechercher un point" placeholder="Code, emplacement, article…">
                     </div>
                 </div>
                 <div class="form-group point-fields" style="margin-bottom: 0.75rem;">
@@ -764,7 +780,7 @@
 
                 <div class="form-group">
                     <label for="note-text"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Rédiger une note</label>
-                    <textarea id="note-text" rows="4" placeholder="Tapez votre rappel ou note ici..."
+                    <textarea id="note-text" rows="4" placeholder="Tapez votre rappel ou note ici…"
                         style="width: 100%; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 1.05rem; padding: 0.875rem 1rem; background-color: var(--input-bg); color: var(--text-primary); font-family: inherit; resize: vertical; transition: all var(--transition-snappy);"></textarea>
                 </div>
 
@@ -824,7 +840,7 @@
 
                 <div class="form-group">
                     <label for="api-token">Jeton d'accès</label>
-                    <input type="password" id="api-token" autocomplete="off" placeholder="Le jeton défini dans Google Apps Script">
+                    <input type="password" id="api-token" autocomplete="off" placeholder="Jeton du script">
                 </div>
 
                 <button id="save-config-btn" class="btn-primary">
