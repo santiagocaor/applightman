@@ -223,26 +223,9 @@ async function onSubmit(event) {
 
 // ---------- Lista ----------
 
-export function fact(icon, text) {
-    if (!text) return '';
-    return `<li class="hr-fact"><span aria-hidden="true" class="material-symbols-rounded">${icon}</span><span>${escapeHtml(text)}</span></li>`;
-}
-
 export function formatDay(value) {
     const date = parseRecordDate(value);
     return date ? date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : String(value ?? '');
-}
-
-export function historyHtml(records) {
-    if (records.length === 0) return '<p class="help-text" style="margin: 0.5rem 0 0;">Aucun remplacement enregistré à ce point.</p>';
-    return `<ul class="point-history">${records.map(r => {
-        const article = r.description || r.id_item;
-        const extra = [r.motif, r.produit_retire ? `avant : ${r.produit_retire}` : ''].filter(Boolean).join(' · ');
-        // Bon de travail o tournée (con su número) al que perteneció el cambio
-        const doc = docReference(r);
-        const docText = doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(r.tache ?? '').trim();
-        return `<li><strong>${escapeHtml(formatDay(r.fecha || r.date))}</strong> · ${escapeHtml(r.quantite)} × ${escapeHtml(article)}${extra ? ` <span class="point-history-extra">(${escapeHtml(extra)})</span>` : ''}${docText ? `<br><span class="point-history-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}</li>`;
-    }).join('')}</ul>`;
 }
 
 // Historial en forma de línea de tiempo (ficha del punto en el plano):
@@ -299,23 +282,22 @@ function pointItemHtml(point, histories) {
     ].join('');
     const open = point.point === openCode ? ' open' : '';
     return `
-        <details class="history-row point-item" style="border-left-color: ${pointCategoryColor(point.categorie)};"${open} data-code="${escapeHtml(point.point)}">
+        <details class="point-card point-item" style="--pc-accent: ${pointCategoryColor(point.categorie)};"${open} data-code="${escapeHtml(point.point)}">
             <summary>
-                <div class="hr-head">
-                    <div class="hr-desc"><span class="point-code">${escapeHtml(point.point)}</span>${badges}</div>
-                    ${point.quantite !== '' ? `<span class="hr-qty" title="Quantité">${escapeHtml(point.quantite)}</span>` : ''}
-                </div>
-                <ul class="hr-facts">
-                    ${fact('pin_drop', point.emplacement)}
-                    ${fact('local_offer', article)}
-                    ${fact('history', summary)}
-                    ${isPointPlaced(point) ? fact('map', 'Placé sur le plan') : fact('wrong_location', 'Pas encore sur le plan')}
-                </ul>
+                <header class="pc-head">
+                    <h3 class="pc-code">${escapeHtml(point.point)}</h3>${badges}
+                    <span aria-hidden="true" class="material-symbols-rounded pc-chevron">expand_more</span>
+                </header>
+                ${point.categorie ? `<p class="pc-cat"><span aria-hidden="true" class="material-symbols-rounded">sell</span>${escapeHtml(point.categorie)}</p>` : ''}
+                ${article ? `<p class="pc-article">${point.quantite !== '' ? `<span class="pc-mult">${escapeHtml(point.quantite)} ×</span> ` : ''}${escapeHtml(article)}</p>` : ''}
+                ${point.emplacement ? `<p class="pc-meta"><span aria-hidden="true" class="material-symbols-rounded">pin_drop</span>${escapeHtml(point.emplacement)}</p>` : ''}
+                <p class="pc-meta"><span aria-hidden="true" class="material-symbols-rounded">history</span>${escapeHtml(summary)}</p>
+                <p class="pc-meta"><span aria-hidden="true" class="material-symbols-rounded">${isPointPlaced(point) ? 'map' : 'wrong_location'}</span>${isPointPlaced(point) ? 'Placé sur le plan' : 'Pas encore sur le plan'}</p>
             </summary>
-            <div class="point-detail">
-                ${point.note ? `<p class="hr-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span><span>${escapeHtml(point.note)}</span></p>` : ''}
-                <h3 class="point-detail-title">Historique des remplacements</h3>
-                ${historyHtml(history)}
+            <div class="pc-body">
+                ${point.note ? `<p class="pc-meta pc-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span>${escapeHtml(point.note)}</p>` : ''}
+                <h4 class="pc-section">Historique des remplacements${history.length ? `<span class="pc-count">${history.length}</span>` : ''}</h4>
+                ${historyTimelineHtml(history)}
                 <div class="plan-actions">
                     ${isPointActive(point) ? `<button type="button" class="btn-primary point-record-btn" data-code="${escapeHtml(point.point)}">
                         <span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici
