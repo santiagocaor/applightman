@@ -127,6 +127,7 @@ async function loadPlanList() {
         return;
     }
     fillPlanSelect();
+    forgetRemovedPlans();
     // "Points à surveiller" ya sabe qué puntos se pueden ver en un plano
     points.renderProblems();
     if (!plans.length) {
@@ -194,6 +195,22 @@ async function openCache() {
         return 'caches' in window ? await caches.open(PLAN_CACHE) : null;
     } catch {
         return null;
+    }
+}
+
+// Los planos borrados de Drive ya no ocupan espacio en el teléfono
+async function forgetRemovedPlans() {
+    const cache = await openCache();
+    if (!cache) return;
+    try {
+        const ids = new Set(plans.map(plan => encodeURIComponent(plan.id)));
+        const stale = (await cache.keys()).filter(request => {
+            const match = /\/plans\/([^?]+)\?/.exec(request.url);
+            return match && !ids.has(match[1]);
+        });
+        await Promise.all(stale.map(request => cache.delete(request)));
+    } catch (error) {
+        console.warn('Nettoyage des plans :', error);
     }
 }
 
