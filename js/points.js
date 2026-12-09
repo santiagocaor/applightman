@@ -298,19 +298,13 @@ function pointItemHtml(point, histories) {
                 ${point.note ? `<p class="pc-meta pc-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span>${escapeHtml(point.note)}</p>` : ''}
                 <h4 class="pc-section">Historique des remplacements${history.length ? `<span class="pc-count">${history.length}</span>` : ''}</h4>
                 ${historyTimelineHtml(history)}
-                <div class="plan-actions">
-                    ${isPointActive(point) ? `<button type="button" class="btn-primary point-record-btn" data-code="${escapeHtml(point.point)}">
-                        <span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici
-                    </button>` : ''}
-                    <button type="button" class="btn-secondary point-edit-btn" data-code="${escapeHtml(point.point)}">
-                        <span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier ce point
-                    </button>
-                    <button type="button" class="btn-secondary point-place-btn" data-code="${escapeHtml(point.point)}">
-                        <span aria-hidden="true" class="material-symbols-rounded">${isPointPlaced(point) ? 'open_with' : 'add_location'}</span> ${isPointPlaced(point) ? 'Déplacer sur le plan' : 'Placer sur le plan'}
-                    </button>
-                    <button type="button" class="btn-secondary btn-danger point-delete-btn" data-code="${escapeHtml(point.point)}">
-                        <span aria-hidden="true" class="material-symbols-rounded">delete</span> Supprimer
-                    </button>
+                <div class="pc-actions">
+                    ${isPointActive(point) ? `<button type="button" class="btn-primary pc-main-action point-record-btn" data-code="${escapeHtml(point.point)}"><span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici</button>` : ''}
+                    <div class="pc-tools">
+                        <button type="button" class="pc-tool point-edit-btn" data-code="${escapeHtml(point.point)}"><span aria-hidden="true" class="material-symbols-rounded">edit</span><span>Modifier</span></button>
+                        <button type="button" class="pc-tool point-place-btn" data-code="${escapeHtml(point.point)}"><span aria-hidden="true" class="material-symbols-rounded">${isPointPlaced(point) ? 'open_with' : 'add_location'}</span><span>${isPointPlaced(point) ? 'Déplacer' : 'Placer'}</span></button>
+                        <button type="button" class="pc-tool danger point-delete-btn" data-code="${escapeHtml(point.point)}"><span aria-hidden="true" class="material-symbols-rounded">delete</span><span>Supprimer</span></button>
+                    </div>
                 </div>
             </div>
         </details>`;
