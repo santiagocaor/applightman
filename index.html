@@ -608,9 +608,6 @@
             <div class="card acc-card collapsed" id="plan-card">
                 <div class="plan-head acc-header">
                     <h2><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">map</span> <span class="acc-title">Plan de l'étage</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
-                    <button type="button" id="plan-expand-btn" class="btn-secondary plan-expand-btn hidden-field" aria-pressed="false">
-                        <span aria-hidden="true" class="material-symbols-rounded" id="plan-expand-icon">open_in_full</span> <span id="plan-expand-text">Agrandir</span>
-                    </button>
                 </div>
                 <div class="form-group plan-etage-field">
                     <label for="plan-etage" class="visually-hidden">Étage du plan</label>
@@ -618,18 +615,15 @@
                         <option value="">Choisissez un plan</option>
                     </select>
                 </div>
-                <form id="plan-search-form" class="plan-search hidden-field" role="search">
-                    <div class="search-input-container">
-                        <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
-                        <input type="search" id="plan-search" list="plan-search-list" aria-label="Chercher un point sur le plan"
-                            placeholder="Code ou emplacement" autocomplete="off" spellcheck="false" enterkeyhint="search">
-                        <datalist id="plan-search-list"></datalist>
-                    </div>
-                </form>
                 <div id="plan-legend" class="plan-legend hidden-field" aria-live="polite"></div>
-                <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
-                    <span aria-hidden="true" class="material-symbols-rounded">add_location</span> <span id="plan-place-text">Placer un point</span>
-                </button>
+                <div class="plan-buttons">
+                    <button type="button" id="plan-place-btn" class="btn-secondary plan-place-btn hidden-field" aria-pressed="false">
+                        <span aria-hidden="true" class="material-symbols-rounded">add_location</span> <span id="plan-place-text">Placer un point</span>
+                    </button>
+                    <button type="button" id="plan-expand-btn" class="btn-secondary plan-expand-btn hidden-field" aria-pressed="false">
+                        <span aria-hidden="true" class="material-symbols-rounded" id="plan-expand-icon">open_in_full</span> <span id="plan-expand-text">Agrandir</span>
+                    </button>
+                </div>
                 <p id="plan-status" class="chart-note" aria-live="polite"></p>
                 <div id="plan-unplaced" class="plan-unplaced hidden-field"></div>
                 <div class="plan-layout">

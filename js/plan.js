@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, searchPoints, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -56,9 +56,6 @@ const els = {
     loupe: $('plan-loupe'),
     loupeMap: $('plan-loupe-map'),
     loupeGrid: $('plan-loupe-grid'),
-    searchForm: $('plan-search-form'),
-    search: $('plan-search'),
-    searchList: $('plan-search-list'),
     guideX: $('plan-guide-x'),
     guideY: $('plan-guide-y'),
     expand: $('plan-expand-btn'),
@@ -247,7 +244,6 @@ async function showPlan(etage) {
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
     els.expand?.classList.toggle('hidden-field', !plan);
-    els.searchForm?.classList.toggle('hidden-field', !plan);
     if (!plan && isExpanded()) setExpanded(false);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
@@ -255,7 +251,6 @@ async function showPlan(etage) {
         return;
     }
     remember(PLAN_ETAGE_KEY, plan.etage);
-    fillSearchList();
     setStatus('Chargement du plan…');
     try {
         const blob = await planBlob(plan);
@@ -286,19 +281,10 @@ function planPoints() {
     return store.getPoints().filter(point => pointFloor(point.etage) === floor);
 }
 
+// En reposo no hay texto: los puntos, la leyenda y la fila « À placer » ya lo dicen
 function updateIdleStatus() {
     if (!currentPlan || mode) return;
-    const all = planPoints();
-    const placed = all.filter(isPointPlaced).length;
-    const missing = all.length - placed;
-    // En pantalla completa, una línea corta: el espacio es para el plano
-    if (isExpanded()) {
-        setStatus(`${placed} placé${placed > 1 ? 's' : ''}${missing > 0 ? ` · ${missing} à placer` : ''} · touchez un point pour sa fiche`);
-        return;
-    }
-    const parts = [`${placed} point${placed > 1 ? 's' : ''} placé${placed > 1 ? 's' : ''} sur ce plan`];
-    if (missing > 0) parts.push(`${missing} de l'étage pas encore placé${missing > 1 ? 's' : ''}`);
-    setStatus(`${parts.join(' · ')}. Touchez un point pour voir sa fiche.`);
+    setStatus('');
 }
 
 // Puntos activos del piso que aún no están en el plano, en orden de código
@@ -1049,19 +1035,7 @@ export function hasPlanFor(etage) {
     return Boolean(planForEtage(plans, etage));
 }
 
-// ---------- Buscar un punto ----------
-
-// Sugerencias: todos los puntos de los pisos con plano, con su emplacement
-function fillSearchList() {
-    if (!els.searchList) return;
-    const options = store.getPoints()
-        .filter(point => planForEtage(plans, point.etage))
-        .map(point => {
-            const option = new Option(point.emplacement ? `${point.point} · ${point.emplacement}` : point.point, point.point);
-            return option;
-        });
-    els.searchList.replaceChildren(...options);
-}
+// ---------- Ir a un punto ----------
 
 // Centra el plano en un punto, lo resalta y abre su ficha; cambia de piso si hace falta
 export async function goToPoint(code) {
@@ -1104,41 +1078,6 @@ export async function goToPoint(code) {
         marker.classList.add('found');
         setTimeout(() => marker.classList.remove('found'), 2600);
     }
-}
-
-function onSearch(event) {
-    event?.preventDefault();
-    const query = els.search ? els.search.value : '';
-    if (!query.trim()) return;
-    const found = searchPoints(store.getPoints(), query);
-    if (found.length === 0) {
-        ui.showToast(`Aucun point ne correspond à « ${query.trim()} ».`, 'warning');
-        return;
-    }
-    if (found.length > 1) {
-        // Varios: se prefiere el del piso que se ve
-        const here = currentPlan ? found.filter(point => planForEtage([currentPlan], point.etage)) : [];
-        if (here.length !== 1) {
-            ui.showToast(`${found.length} points correspondent : ${found.slice(0, 4).map(p => p.point).join(', ')}${found.length > 4 ? '…' : ''}. Précisez.`, 'warning');
-            return;
-        }
-        found.splice(0, found.length, here[0]);
-    }
-    els.search.blur();
-    goToPoint(found[0].point);
-}
-
-function initSearch() {
-    els.searchForm?.addEventListener('submit', onSearch);
-    // Elegir una sugerencia de la lista: se va directo, sin Entrée
-    els.search?.addEventListener('input', (event) => {
-        if (event.inputType === 'insertReplacementText' || event.inputType === undefined) {
-            const value = els.search.value.trim();
-            if (store.findPoint(value)) goToPoint(value);
-        }
-    });
-    els.search?.addEventListener('focus', fillSearchList);
-    fillSearchList();
 }
 
 // ---------- Pantalla completa ----------
@@ -1315,7 +1254,6 @@ export function initPlan() {
     // La ficha se pliega, se cierra o cambia de alto: el plano aprovecha el espacio
     if (els.viewport && 'ResizeObserver' in window) new ResizeObserver(() => followViewport()).observe(els.viewport);
     initExpand();
-    initSearch();
     els.legend?.addEventListener('click', (event) => {
         if (event.target.closest('[data-pulse-toggle]')) {
             remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');

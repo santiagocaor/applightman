@@ -13,7 +13,6 @@ import {
     recentSince,
     nudgePosition,
     alignmentGuides,
-    searchPoints,
     pointCategoryColor,
     pointAfterReferenceChange,
     normalizePointRow,
@@ -964,21 +963,6 @@ test('alignmentGuides propone el punto más cercano en cada eje dentro de la tol
     assert.deepEqual(alignmentGuides({ x: 45, y: 30 }, others, 1, 1), { x: null, y: null });
     assert.deepEqual(alignmentGuides({ x: 40, y: 60 }, others, 0, 0), { x: 40, y: null });
     assert.deepEqual(alignmentGuides(null, others, 1, 1), { x: null, y: null });
-});
-
-test('searchPoints encuentra por código exacto, código parcial o emplacement', () => {
-    const points = [
-        { point: '9-Z15-02', emplacement: 'Couloir devant le 2107' },
-        { point: '9-Z15-03', emplacement: 'Salle de bain' },
-        { point: '10-Z15-02', emplacement: 'Couloir est' }
-    ];
-    const codes = (list) => list.map(p => p.point);
-    assert.deepEqual(codes(searchPoints(points, '9-z15-02')), ['9-Z15-02']);
-    assert.deepEqual(codes(searchPoints(points, '9 Z15 02')), ['9-Z15-02']);
-    assert.deepEqual(codes(searchPoints(points, 'Z15-02')), ['9-Z15-02', '10-Z15-02']);
-    assert.deepEqual(codes(searchPoints(points, 'couloir 2107')), ['9-Z15-02']);
-    assert.deepEqual(codes(searchPoints(points, 'bain')), ['9-Z15-03']);
-    assert.deepEqual(searchPoints(points, '  '), []);
 });
 
 test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène ámbar', () => {
