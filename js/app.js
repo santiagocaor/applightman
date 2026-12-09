@@ -363,10 +363,14 @@ function setupEventListeners() {
                 if (!isConfirmed) return;
             }
 
-            // Otro artículo en un punto que ya tiene el suyo: Points puede pasar al artículo nuevo
+            // Otro artículo en un punto que ya tiene el suyo: Points puede pasar al artículo nuevo.
+            // Al modificar una línea solo si se cambió su artículo: corregir la fecha de un reemplazo
+            // antiguo no debe proponer volver al artículo de entonces.
             let pointUpdate = null;
             const current = record.point ? store.findPoint(record.point) : null;
-            if (current && (current.id_item || current.description)) {
+            const articleOf = (r) => r.id_item || r.description || '';
+            const articleChanged = !editedRecord || articleOf(editedRecord) !== articleOf(record);
+            if (current && (current.id_item || current.description) && articleChanged) {
                 const updated = pointAfterReferenceChange(current, record);
                 if (updated) {
                     const before = `${current.description || current.id_item || '—'}${current.quantite !== '' ? ` (qté ${current.quantite})` : ''}`;
