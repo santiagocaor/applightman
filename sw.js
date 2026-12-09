@@ -1,6 +1,6 @@
 // Cambiar la versión solo sirve para limpiar la caché: los archivos de la app se piden primero a la red,
 // de modo que cada despliegue llega a los dispositivos instalados sin tocar este archivo.
-const CACHE_NAME = 'lightman-cache-v160';
+const CACHE_NAME = 'lightman-cache-v161';
 
 // Con mala señal no se espera a la red más de este tiempo si hay una copia guardada
 const NETWORK_TIMEOUT_MS = 3000;
@@ -64,7 +64,13 @@ self.addEventListener('activate', event => {
 // Archivos de la app: primero la red, para que las actualizaciones lleguen; sin red, la copia guardada
 async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);
-  const network = fetch(request).then(response => {
+  // « no-cache »: el navegador revalida con el servidor en vez de usar su propia caché HTTP. GitHub Pages
+  // deja guardar los archivos 10 min; sin esto, justo tras publicar llegaba el HTML nuevo con el CSS
+  // y el JS viejos (botones mal colocados, textos que debían haberse quitado).
+  const fresh = request.mode === 'navigate'
+    ? fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : fetch(request, { cache: 'no-cache' });
+  const network = fresh.then(response => {
     if (response.ok) cache.put(request, response.clone());
     return response;
   });
