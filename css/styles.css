@@ -54,7 +54,8 @@
         --text-secondary: #c4c7c5;
         --border-color: #444746;
         
-        --input-bg: #1e1e1e;
+        --input-bg: #2a2c2e;
+        --success: #6dd58c;
         --input-focus: #1e1e1e;
         
         --nav-bg: rgba(19, 19, 20, 0.85);
@@ -83,7 +84,8 @@
     --text-secondary: #c4c7c5;
     --border-color: #444746;
     
-    --input-bg: #1e1e1e;
+    --input-bg: #2a2c2e;
+    --success: #6dd58c;
     --input-focus: #1e1e1e;
     
     --nav-bg: rgba(19, 19, 20, 0.85);
@@ -1878,6 +1880,7 @@ input.input-warning {
     align-items: center;
     justify-content: space-between;
     width: 100%;
+    min-height: 44px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -2144,7 +2147,8 @@ input.input-warning {
 
 /* --- Saisie : botón pequeño (Vider), recientes, resumen de la visita, aviso con acción --- */
 .quick-date-btn {
-    padding: 0.3rem 0.8rem;
+    min-height: 36px;
+    padding: 0.3rem 0.9rem;
     border: 1px solid var(--border-color);
     border-radius: 999px;
     background: transparent;
@@ -2614,6 +2618,13 @@ input.input-warning {
 
 .plan-search {
     margin-bottom: 0.5rem;
+}
+
+.plan-search input {
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
 }
 
 /* Punto encontrado con el buscador: unos destellos para verlo */
@@ -3482,11 +3493,32 @@ body.plan-expanded #view-points.active {
     margin-bottom: 0;
 }
 
-.problems-head select {
+/* Selectores pequeños (Trier, période): con el estilo de la app, también en modo oscuro */
+.compact-select {
     width: auto;
+    min-height: 40px;
+    padding: 0.4rem 2rem 0.4rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-card) var(--select-arrow) no-repeat right 0.6rem center / 0.9em;
+    color: var(--text-primary);
+    font: inherit;
     font-size: 0.85rem;
-    padding: 0.4rem;
-    height: 36px;
+    font-weight: 500;
+    color-scheme: var(--color-scheme);
+    appearance: none;
+    cursor: pointer;
+}
+
+.compact-select:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+#history-group {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--primary);
 }
 
 .problem-list {

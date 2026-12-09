@@ -451,13 +451,17 @@ button:focus-visible,
 
 .kpi-icon .material-symbols-rounded { font-size: 19px; }
 
+/* Hasta dos líneas: en el teléfono el título completo se lee en vez de cortarse con « … » */
 .kpi-label {
+    display: -webkit-box;
     overflow: hidden;
     font-size: 0.82rem;
     font-weight: 600;
+    line-height: 1.25;
     color: var(--text-2);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .kpi-value {

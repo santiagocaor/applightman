@@ -837,11 +837,11 @@ function historyActionsHtml(r) {
                 <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem;">${r.isPending ? 'cloud_upload' : 'cloud_done'}</span>
             </div>
             ${r.uuid ? `
-            <button class="icon-btn edit-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 28px; height: 28px; border-radius: 50%; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); color: var(--primary); padding: 0; display: flex; align-items: center; justify-content: center;" title="Modifier" aria-label="Modifier cet enregistrement">
-                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem;">edit</span>
+            <button type="button" class="icon-btn edit-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); color: var(--primary); padding: 0; display: flex; align-items: center; justify-content: center;" title="Modifier" aria-label="Modifier cet enregistrement">
+                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.15rem;">edit</span>
             </button>
-            <button class="icon-btn delete-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 28px; height: 28px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: var(--error); padding: 0; display: flex; align-items: center; justify-content: center;" title="Supprimer" aria-label="Supprimer cet enregistrement">
-                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem;">delete</span>
+            <button type="button" class="icon-btn delete-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.2); color: var(--error); padding: 0; display: flex; align-items: center; justify-content: center;" title="Supprimer" aria-label="Supprimer cet enregistrement">
+                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.15rem;">delete</span>
             </button>` : ''}
         </div>`;
 }
