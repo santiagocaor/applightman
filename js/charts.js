@@ -305,7 +305,8 @@ export function updateDashboard() {
         const topProdCode = sortedProducts.length > 0 ? sortedProducts[0] : "-";
         const topProdDesc = sortedProducts.length > 0 ? topProductsFullDesc[0] : "";
         // La descripción es lo que la gerencia reconoce; el código interno va en el subtítulo
-        ui.elements.statTopProduct.textContent = topProdDesc || topProdCode;
+        // Tras cada « / » se permite saltar de línea (espacio de ancho cero): « F32T8/TL935/ » y no « ALT / O »
+        ui.elements.statTopProduct.textContent = String(topProdDesc || topProdCode).replace(/\//g, '/\u200b');
         ui.elements.statTopProduct.title = topProdDesc ? `${topProdDesc} (${topProdCode})` : topProdCode;
         ui.elements.statTopProduct.classList.toggle('stat-value-text', Boolean(topProdDesc));
     }

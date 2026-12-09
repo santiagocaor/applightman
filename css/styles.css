@@ -533,6 +533,60 @@ body {
     background: var(--input-bg);
 }
 
+/* Teléfono: los cuatro indicadores en dos columnas, más compactos */
+@media (max-width: 599px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+
+    .stat-box {
+        padding: 0.85rem 0.85rem 0.8rem;
+        border-radius: var(--radius-sm);
+    }
+
+    .stat-header {
+        font-size: 0.75rem;
+        white-space: normal;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+
+    .stat-top {
+        align-items: flex-start;
+    }
+
+    .stat-icon-wrapper {
+        width: 30px;
+        height: 30px;
+    }
+
+    .stat-icon-wrapper span {
+        font-size: 1rem;
+    }
+
+    .stat-value {
+        font-size: 1.45rem;
+        margin: 0.2rem 0 0.4rem;
+    }
+
+    .stat-value.stat-value-text {
+        font-size: 0.95rem;
+        white-space: normal;
+        overflow-wrap: break-word;
+        margin: 0.35rem 0 0.5rem;
+    }
+
+    .stat-trend {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.5rem;
+    }
+
+    .stat-trend span {
+        white-space: normal;
+    }
+}
+
 /* Charts Grid Layout & Card Animations */
 #charts-container {
     display: grid;
@@ -546,51 +600,85 @@ body {
     }
     
     .full-width-card,
-    .chart-card-full,
-    .stats-block-header {
+    .chart-card-full {
         grid-column: 1 / -1;
     }
 }
 
+/* Bloques de Stats: el contenedor no rompe la rejilla de gráficas; el título pliega el bloque */
+.stats-block {
+    display: contents;
+}
+
+.stats-block.collapsed > :not(.stats-block-header) {
+    display: none !important;
+}
+
 .stats-block-header {
     grid-column: 1 / -1;
+    margin: 0.75rem 0 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.stats-block-toggle {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin-top: 1rem;
-    margin-bottom: 0.25rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--border-color);
+    width: 100%;
+    min-height: 56px;
+    padding: 0.5rem 0.25rem 0.6rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .stats-block-header .block-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 28px;
     height: 28px;
     border-radius: var(--radius-sm);
-    background: var(--primary-light);
-    color: var(--primary-dark);
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+    color: var(--primary);
     font-size: 0.85rem;
     font-weight: 700;
 }
 
-.stats-block-header h3 {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--text-primary);
+.stats-block-header .block-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.stats-block-header .block-title {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem;
+    font-size: 1.05rem;
+    font-weight: 700;
 }
 
 .stats-block-header .block-subtitle {
     font-size: 0.8rem;
-    color: var(--text-secondary);
     font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.stats-block-header .block-chevron {
     margin-left: auto;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    transition: transform var(--transition-snappy);
+}
+
+.stats-block.collapsed .block-chevron {
+    transform: rotate(-90deg);
 }
 
 .chart-card {
@@ -1501,7 +1589,7 @@ body {
 }
 
 /* Sin esto, una tabla ancha estira la tarjeta más que la pantalla en vez de desplazarse dentro de su caja */
-#charts-container > .chart-card {
+#charts-container .chart-card {
     min-width: 0;
 }
 
@@ -1976,28 +2064,47 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-.history-row {
-    padding: 0.75rem 0.9rem 0.6rem;
-    margin-bottom: 0.6rem;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-left-width: 4px;
-    border-radius: var(--radius-sm);
+/* Línea del historial: la misma ficha que los puntos (.point-card) */
+.point-card.history-row {
+    margin-bottom: 0.75rem;
+    padding: 1rem 1.1rem 0.8rem;
 }
 
-/* Referencia y cantidad */
-.history-row .hr-head {
+.history-row .hr-top {
     display: flex;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.2rem 0.75rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
 }
 
-.history-row .hr-desc {
+.history-row .hr-date {
+    font-size: 0.92rem;
     font-weight: 700;
+    color: var(--text-primary);
+}
+
+.history-row .pc-cat {
+    margin-top: 0.6rem;
+}
+
+.history-row .pc-article {
     font-size: 0.95rem;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
+    padding-bottom: 0.5rem;
+}
+
+/* Dentro de una visita: más ligera, ya va dentro de una tarjeta */
+.point-card.history-row.in-group {
+    margin-bottom: 0.6rem;
+    padding: 0.8rem 0.9rem 0.65rem;
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+.point-card.history-row.in-group .pc-cat {
+    margin-top: 0.2rem;
 }
 
 /* Cada dato en su casilla: dos columnas en un teléfono, más en pantallas anchas */
@@ -2043,7 +2150,7 @@ input.input-warning {
     gap: 0.75rem;
     margin-top: 0.55rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
 }
 
 .history-row .hr-note {
@@ -2086,11 +2193,25 @@ input.input-warning {
     gap: 0.35rem;
 }
 
+/* Visita agrupada (bon, tournée): tarjeta con el mismo acabado que las fichas */
 .history-group {
+    position: relative;
+    overflow: hidden;
     margin-bottom: 0.75rem;
-    border: 1px solid var(--primary);
-    border-radius: var(--radius-sm);
-    background: var(--bg-card);
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-color));
+    border-radius: 20px;
+    background:
+        radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 70%),
+        var(--bg-card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
+}
+
+.history-group::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 25%, transparent));
 }
 
 .history-group > summary {
@@ -2098,7 +2219,7 @@ input.input-warning {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.75rem 0.9rem;
+    padding: 1rem 1.1rem 0.85rem;
     cursor: pointer;
     list-style: none;
 }
@@ -2116,7 +2237,9 @@ input.input-warning {
 }
 
 .history-group .hg-title {
-    font-weight: 700;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--text-primary);
 }
 
 .history-group .hg-main .hr-facts {
@@ -2138,7 +2261,7 @@ input.input-warning {
 }
 
 .history-group .hg-body {
-    padding: 0 0.6rem 0.4rem;
+    padding: 0 0.7rem 0.7rem;
 }
 
 .history-group:not([open]) > summary::after {

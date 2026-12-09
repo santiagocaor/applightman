@@ -47,3 +47,36 @@ export function initAccordion() {
         });
     });
 }
+
+// ---------- Bloques de Stats ----------
+// Cada bloque de gráficas se pliega con su título. Sin elección guardada: en el teléfono solo el
+// primero está abierto (la página es larga); en pantalla ancha, todos. La elección se recuerda.
+const STATS_BLOCKS_KEY = 'lightman_stats_blocks';
+
+function savedStatsBlocks() {
+    try { return JSON.parse(localStorage.getItem(STATS_BLOCKS_KEY) || 'null'); } catch { return null; }
+}
+
+function setBlockOpen(block, open) {
+    block.classList.toggle('collapsed', !open);
+    block.querySelector('.stats-block-toggle')?.setAttribute('aria-expanded', String(open));
+}
+
+export function initStatsBlocks() {
+    const blocks = [...document.querySelectorAll('.stats-block')];
+    if (blocks.length === 0) return;
+    const saved = savedStatsBlocks();
+    const wide = window.matchMedia('(min-width: 768px)').matches;
+    blocks.forEach(block => {
+        const id = block.dataset.block;
+        const open = saved && typeof saved[id] === 'boolean' ? saved[id] : (wide || id === '1');
+        setBlockOpen(block, open);
+        block.querySelector('.stats-block-toggle')?.addEventListener('click', () => {
+            const next = block.classList.contains('collapsed');
+            setBlockOpen(block, next);
+            const state = savedStatsBlocks() || {};
+            state[id] = next;
+            try { localStorage.setItem(STATS_BLOCKS_KEY, JSON.stringify(state)); } catch { /* solo esta sesión */ }
+        });
+    });
+}

@@ -877,30 +877,30 @@ function historyRowHtml(r, inGroup) {
     const retire = String(r.produit_retire ?? '').trim();
     const motifText = [String(r.motif ?? '').trim(), retire ? `avant : ${retire}` : ''].filter(Boolean).join(' · ');
     const pointText = [String(r.point ?? '').trim() || (r.zone ? `Zone ${r.zone}` : ''), recordEmplacement(r)].filter(Boolean).join(' · ');
-    const facts = inGroup
-        ? [historyFact('layers', etageText), historyFact('location_on', pointText), historyFact('local_offer', category), historyFact('flag', motifText)]
-        : [
-            historyFact('receipt_long', docText, 'hr-fact-doc'),
-            historyFact('event', formatHistoryDate(r.fecha || r.date)),
-            historyFact('apartment', String(r.locataire ?? '').trim()),
-            historyFact('layers', etageText),
-            historyFact('location_on', pointText),
-            historyFact('local_offer', category),
-            historyFact('flag', motifText)
-        ];
+    const facts = [
+        inGroup ? '' : historyFact('apartment', String(r.locataire ?? '').trim()),
+        historyFact('layers', etageText),
+        historyFact('location_on', pointText),
+        historyFact('flag', motifText)
+    ];
+    // Misma ficha que los puntos: fecha y documento arriba (si no están ya en la cabecera de la
+    // visita), categoría, « cantidad × artículo » y los datos; abajo la nota y los botones
+    const top = inGroup ? '' : `
+            <div class="hr-top">
+                <span class="hr-date">${escapeHtml(formatHistoryDate(r.fecha || r.date))}</span>
+                ${docText ? `<span class="pc-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}
+            </div>`;
 
     return `
-        <div class="history-row" style="border-left-color: ${getCategoryColor(r.categorie)};">
-            <div class="hr-head">
-                <div class="hr-desc">${escapeHtml(historyDescription(r))}</div>
-                <span class="hr-qty" title="Quantité" aria-label="${qty} ampoule${qty > 1 ? 's' : ''}">${escapeHtml(r.quantite)}</span>
-            </div>
+        <article class="point-card history-row${inGroup ? ' in-group' : ''}" style="--pc-accent: ${getCategoryColor(r.categorie)};">${top}
+            ${category ? `<p class="pc-cat"><span aria-hidden="true" class="material-symbols-rounded">sell</span>${escapeHtml(category)}</p>` : ''}
+            <p class="pc-article"><span class="pc-mult" aria-label="${qty} ampoule${qty > 1 ? 's' : ''}">${escapeHtml(r.quantite)} ×</span> ${escapeHtml(historyDescription(r))}</p>
             <ul class="hr-facts">${facts.join('')}</ul>
             <div class="hr-foot">
                 ${r.note ? `<p class="hr-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span><span>${escapeHtml(r.note)}</span></p>` : '<span></span>'}
                 ${historyActionsHtml(r)}
             </div>
-        </div>`;
+        </article>`;
 }
 
 // Cabecera de una visita (bon, tournée o soumission) con todas sus líneas dentro
