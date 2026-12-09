@@ -245,6 +245,22 @@ export function historyHtml(records) {
     }).join('')}</ul>`;
 }
 
+// Historial en forma de línea de tiempo (ficha del punto en el plano):
+// fecha, documento (tournée o bon de travail) y cantidad × artículo
+export function historyTimelineHtml(records) {
+    if (records.length === 0) return '<p class="pc-empty">Aucun remplacement enregistré à ce point.</p>';
+    return `<ol class="pc-timeline">${records.map(r => {
+        const article = r.description || r.id_item;
+        const doc = docReference(r);
+        const docText = doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(r.tache ?? '').trim();
+        return `<li class="pc-event">
+            <span class="pc-date">${escapeHtml(formatDay(r.fecha || r.date))}</span>
+            ${docText ? `<span class="pc-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}
+            <span class="pc-line"><span class="pc-mult">${escapeHtml(r.quantite)} ×</span> ${escapeHtml(article)}</span>
+        </li>`;
+    }).join('')}</ol>`;
+}
+
 // Borrar un punto: solo sin reemplazos registrados (su historial quedaría sin punto).
 // Devuelve true si se borró.
 export async function confirmDeletePoint(code) {

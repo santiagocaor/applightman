@@ -2755,6 +2755,205 @@ input.input-warning {
     margin-top: 0.75rem;
 }
 
+/* Ficha del punto en el plano: código, categoría, artículo e historial en línea de tiempo */
+.point-card {
+    --pc-accent: var(--primary);
+    position: relative;
+    overflow: hidden;
+    padding: 1.1rem 1.15rem 1rem;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+    background:
+        radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--pc-accent) 9%, transparent), transparent 70%),
+        var(--bg-card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
+}
+
+.point-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--pc-accent), color-mix(in srgb, var(--pc-accent) 25%, transparent));
+}
+
+.pc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.5rem;
+}
+
+.pc-code {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+}
+
+.pc-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0.85rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pc-accent);
+}
+
+.pc-cat .material-symbols-rounded {
+    font-size: 1rem;
+}
+
+.pc-article {
+    margin: 0.3rem 0 0;
+    padding-bottom: 0.7rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    overflow-wrap: anywhere;
+}
+
+.pc-mult {
+    font-variant-numeric: tabular-nums;
+    color: var(--pc-accent);
+    font-weight: 700;
+}
+
+.pc-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin: 0.55rem 0 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.pc-meta .material-symbols-rounded {
+    font-size: 1rem;
+    opacity: 0.8;
+}
+
+.pc-note {
+    font-style: italic;
+}
+
+.pc-section {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 1.2rem 0 0.6rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--text-primary);
+}
+
+.pc-count {
+    min-width: 1.35rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pc-accent) 15%, transparent);
+    color: var(--pc-accent);
+    font-size: 0.72rem;
+    font-style: normal;
+    line-height: 1.35rem;
+    text-align: center;
+}
+
+.pc-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.pc-event {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0 0 0.85rem 1.25rem;
+}
+
+/* Hilo de la línea de tiempo y su punto */
+.pc-event::before {
+    content: '';
+    position: absolute;
+    left: 0.3rem;
+    top: 0.55rem;
+    bottom: -0.1rem;
+    width: 1px;
+    background: color-mix(in srgb, var(--border-color) 80%, transparent);
+}
+
+.pc-event:last-child {
+    padding-bottom: 0;
+}
+
+.pc-event:last-child::before {
+    display: none;
+}
+
+.pc-event::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.32rem;
+    width: 0.62rem;
+    height: 0.62rem;
+    border-radius: 50%;
+    background: var(--bg-card);
+    border: 2px solid var(--pc-accent);
+    box-sizing: border-box;
+}
+
+.pc-event:first-child::after {
+    background: var(--pc-accent);
+}
+
+.pc-date {
+    padding-bottom: 0.25rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+
+.pc-doc {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.pc-doc .material-symbols-rounded {
+    font-size: 0.95rem;
+    color: var(--pc-accent);
+}
+
+.pc-line {
+    font-size: 0.86rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.pc-empty {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.point-card .plan-actions {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+}
+
 .plan-actions {
     display: flex;
     flex-wrap: wrap;
