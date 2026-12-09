@@ -565,7 +565,7 @@
                     <div class="history-tools">
                         <label class="history-tool" for="history-sort">
                             <span>Trier</span>
-                            <select id="history-sort" style="font-size: 0.85rem; padding: 0.4rem; height: 36px;">
+                            <select id="history-sort" class="compact-select">
                                 <option value="date-desc">Date : récent d'abord</option>
                                 <option value="date-asc">Date : ancien d'abord</option>
                                 <option value="qty-desc">Quantité : plus grande d'abord</option>
@@ -657,7 +657,7 @@
             <div class="card acc-card collapsed" id="problems-card">
                 <div class="problems-head acc-header">
                     <h2><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">warning</span> <span class="acc-title">Points à surveiller</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
-                    <select id="problems-period" aria-label="Période des points à surveiller">
+                    <select id="problems-period" class="compact-select" aria-label="Période des points à surveiller">
                         <option value="6">6 derniers mois</option>
                         <option value="12" selected>12 derniers mois</option>
                         <option value="all">Tout l'historique</option>
@@ -765,7 +765,7 @@
                 <div class="form-group">
                     <label for="note-text"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Rédiger une note</label>
                     <textarea id="note-text" rows="4" placeholder="Tapez votre rappel ou note ici..."
-                        style="width: 100%; border: 2px solid transparent; border-radius: var(--radius-sm); font-size: 1.05rem; padding: 0.875rem 1rem; background-color: var(--input-bg); color: var(--text-primary); font-family: inherit; resize: vertical; transition: all var(--transition-snappy);"></textarea>
+                        style="width: 100%; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 1.05rem; padding: 0.875rem 1rem; background-color: var(--input-bg); color: var(--text-primary); font-family: inherit; resize: vertical; transition: all var(--transition-snappy);"></textarea>
                 </div>
 
                 <div class="form-group" style="margin-top: 1rem;">
