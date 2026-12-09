@@ -266,6 +266,9 @@ async function showPlan(etage) {
         await els.image.decode().catch(() => {});
         els.stage?.classList.remove('hidden-field');
         setZoom(1);
+        // Otro piso en pantalla completa: llena el alto como al abrirla
+        autoFill = isExpanded();
+        followViewport();
         renderPlanMarkers();
         updateIdleStatus();
     } catch (error) {
@@ -288,6 +291,11 @@ function updateIdleStatus() {
     const all = planPoints();
     const placed = all.filter(isPointPlaced).length;
     const missing = all.length - placed;
+    // En pantalla completa, una línea corta: el espacio es para el plano
+    if (isExpanded()) {
+        setStatus(`${placed} placé${placed > 1 ? 's' : ''}${missing > 0 ? ` · ${missing} à placer` : ''} · touchez un point pour sa fiche`);
+        return;
+    }
     const parts = [`${placed} point${placed > 1 ? 's' : ''} placé${placed > 1 ? 's' : ''} sur ce plan`];
     if (missing > 0) parts.push(`${missing} de l'étage pas encore placé${missing > 1 ? 's' : ''}`);
     setStatus(`${parts.join(' · ')}. Touchez un point pour voir sa fiche.`);
@@ -418,6 +426,7 @@ function showDetail(code, scroll = true) {
         <article class="point-card" style="--pc-accent: ${pointCategoryColor(point.categorie)};">
             <header class="pc-head">
                 <h3 class="pc-code">${escapeHtml(point.point)}</h3>${badges}
+                <button type="button" class="pc-close" data-plan-action="close" aria-label="Fermer la fiche" title="Fermer"><span aria-hidden="true" class="material-symbols-rounded">close</span></button>
             </header>
             ${point.categorie ? `<p class="pc-cat"><span aria-hidden="true" class="material-symbols-rounded">sell</span>${escapeHtml(point.categorie)}</p>` : ''}
             ${article ? `<p class="pc-article">${point.quantite !== '' ? `<span class="pc-mult">${escapeHtml(point.quantite)} ×</span> ` : ''}${escapeHtml(article)}</p>` : ''}
@@ -425,13 +434,14 @@ function showDetail(code, scroll = true) {
             ${point.note ? `<p class="pc-meta pc-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span>${escapeHtml(point.note)}</p>` : ''}
             <h4 class="pc-section">Historique des remplacements${history.length ? `<span class="pc-count">${history.length}</span>` : ''}</h4>
             ${points.historyTimelineHtml(history)}
-            <div class="plan-actions">
-                ${isPointActive(point) ? '<button type="button" class="btn-primary" data-plan-action="record"><span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici</button>' : ''}
-                <button type="button" class="btn-secondary" data-plan-action="edit"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier</button>
-                <button type="button" class="btn-secondary" data-plan-action="move"><span aria-hidden="true" class="material-symbols-rounded">open_with</span> Déplacer</button>
-                <button type="button" class="btn-secondary" data-plan-action="unplace"><span aria-hidden="true" class="material-symbols-rounded">location_off</span> Retirer du plan</button>
-                <button type="button" class="btn-secondary btn-danger" data-plan-action="delete"><span aria-hidden="true" class="material-symbols-rounded">delete</span> Supprimer</button>
-                <button type="button" class="btn-secondary" data-plan-action="close"><span aria-hidden="true" class="material-symbols-rounded">close</span> Fermer</button>
+            <div class="pc-actions">
+                ${isPointActive(point) ? '<button type="button" class="btn-primary pc-main-action" data-plan-action="record"><span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici</button>' : ''}
+                <div class="pc-tools">
+                    <button type="button" class="pc-tool" data-plan-action="edit"><span aria-hidden="true" class="material-symbols-rounded">edit</span><span>Modifier</span></button>
+                    <button type="button" class="pc-tool" data-plan-action="move"><span aria-hidden="true" class="material-symbols-rounded">open_with</span><span>Déplacer</span></button>
+                    <button type="button" class="pc-tool" data-plan-action="unplace"><span aria-hidden="true" class="material-symbols-rounded">location_off</span><span>Retirer</span></button>
+                    <button type="button" class="pc-tool danger" data-plan-action="delete"><span aria-hidden="true" class="material-symbols-rounded">delete</span><span>Supprimer</span></button>
+                </div>
             </div>
         </article>`;
     els.panel.classList.remove('hidden-field');
@@ -1079,7 +1089,7 @@ export async function goToPoint(code) {
     // Primero la ficha: en pantalla completa encoge el plano, y el centrado debe hacerse después
     showDetail(point.point, false);
     renderMarkerSelection();
-    setZoom(Math.max(zoom, 3));
+    userZoom(Math.max(zoom, 3));
     await new Promise(resolve => requestAnimationFrame(resolve));
     const viewport = els.viewport;
     if (viewport && els.canvas) {
@@ -1152,19 +1162,19 @@ function setExpanded(expanded, { fromHistory = false } = {}) {
     if (els.expandIcon) els.expandIcon.textContent = expanded ? 'close_fullscreen' : 'open_in_full';
     if (els.expandText) els.expandText.textContent = expanded ? 'Fermer' : 'Agrandir';
     setSheetOpen(true);
+    if (!mode) updateIdleStatus();
     if (expanded) {
         if (!fromHistory) {
             try { history.pushState({ planExpanded: true }, ''); } catch { /* sin historial: solo el botón cierra */ }
         }
         // Teléfono en vertical: el plano llena el alto y se recorre de lado
         requestAnimationFrame(() => {
-            const viewport = els.viewport;
-            const ratio = els.image?.naturalWidth ? els.image.naturalHeight / els.image.naturalWidth : 0;
-            if (!viewport || !ratio) return;
-            const fill = viewport.clientHeight / (viewport.clientWidth * ratio);
+            const fill = fillZoom();
             setZoom(fill > 1.15 ? fill : 1);
+            autoFill = true;
         });
     } else {
+        autoFill = false;
         if (!fromHistory && history.state && history.state.planExpanded) {
             try { history.back(); } catch { /* nada */ }
         }
@@ -1192,6 +1202,33 @@ export function collapsePlan() {
 }
 
 // ---------- Zoom ----------
+
+// Zoom con el que el plano llena el alto del visor (0 si aún no hay imagen)
+function fillZoom() {
+    const viewport = els.viewport;
+    const ratio = els.image?.naturalWidth ? els.image.naturalHeight / els.image.naturalWidth : 0;
+    if (!viewport || !ratio || !viewport.clientWidth) return 0;
+    return viewport.clientHeight / (viewport.clientWidth * ratio);
+}
+
+// En pantalla completa, mientras la persona no haya cambiado el zoom: si el visor crece (ficha plegada
+// o cerrada), el plano crece con él para no dejar una franja vacía. Nunca se achica solo.
+let autoFill = false;
+function followViewport() {
+    if (!autoFill || !isExpanded()) return;
+    const fill = fillZoom();
+    if (!(fill > zoom + 0.01 && fill > 1.15)) return;
+    // El punto abierto se queda donde está en la pantalla
+    const marker = selectedCode ? els.markers?.querySelector(`.plan-marker[data-code="${CSS.escape(selectedCode)}"]`) : null;
+    const box = marker?.getBoundingClientRect();
+    setZoom(fill, box && box.width ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null);
+}
+
+// Zoom pedido por la persona: deja de seguir el tamaño del visor
+function userZoom(next, anchor = null) {
+    autoFill = false;
+    setZoom(next, anchor);
+}
 
 // Cambia el zoom dejando fijo el punto bajo el dedo (o el centro de lo que se ve)
 function setZoom(next, anchor = null) {
@@ -1231,7 +1268,7 @@ function initGestures() {
     viewport.addEventListener('touchmove', (event) => {
         if (!pinch || event.touches.length !== 2) return;
         event.preventDefault();
-        setZoom(pinch.zoom * touchDistance(event.touches) / pinch.distance, touchMiddle(event.touches));
+        userZoom(pinch.zoom * touchDistance(event.touches) / pinch.distance, touchMiddle(event.touches));
     }, { passive: false });
     const endPinch = (event) => {
         if (pinch && event.touches.length < 2) {
@@ -1245,7 +1282,7 @@ function initGestures() {
     viewport.addEventListener('wheel', (event) => {
         if (!event.ctrlKey) return;
         event.preventDefault();
-        setZoom(zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
+        userZoom(zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
     }, { passive: false });
 }
 
@@ -1270,11 +1307,13 @@ export function initPlan() {
     // Al abrir la sección el plano recién se ve: la poignée se recoloca según lo visible
     els.card.addEventListener('section-open', () => requestAnimationFrame(placeHandle));
     els.etage?.addEventListener('change', () => showPlan(els.etage.value));
-    els.zoomIn?.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
-    els.zoomOut?.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
-    els.zoomFit?.addEventListener('click', () => setZoom(1));
+    els.zoomIn?.addEventListener('click', () => userZoom(zoom * ZOOM_STEP));
+    els.zoomOut?.addEventListener('click', () => userZoom(zoom / ZOOM_STEP));
+    els.zoomFit?.addEventListener('click', () => userZoom(1));
     initGestures();
     initNudge();
+    // La ficha se pliega, se cierra o cambia de alto: el plano aprovecha el espacio
+    if (els.viewport && 'ResizeObserver' in window) new ResizeObserver(() => followViewport()).observe(els.viewport);
     initExpand();
     initSearch();
     els.legend?.addEventListener('click', (event) => {

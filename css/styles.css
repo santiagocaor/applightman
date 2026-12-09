@@ -2580,7 +2580,8 @@ input.input-warning {
     gap: 0.25rem;
     border: none;
     border-radius: 999px;
-    padding: 0.3rem 0.75rem;
+    min-height: 36px;
+    padding: 0.3rem 0.85rem;
     background: var(--primary);
     color: #ffffff;
     font-size: 0.8rem;
@@ -2976,6 +2977,90 @@ input.input-warning {
     margin-top: 0.6rem;
 }
 
+/* Ficha en el plano: cerrar arriba; abajo la acción principal y una fila de herramientas */
+.pc-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin: -0.45rem -0.55rem -0.45rem auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.pc-close:hover,
+.pc-close:focus-visible {
+    background: var(--input-bg);
+    color: var(--text-primary);
+}
+
+.point-card .pc-head:has(.pc-close) {
+    flex-wrap: nowrap;
+}
+
+.pc-actions {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+}
+
+.pc-actions .pc-main-action {
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 0.6rem;
+    gap: 0.35rem;
+    font-size: 0.92rem;
+}
+
+.pc-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.pc-tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 56px;
+    padding: 0.4rem 0.2rem;
+    border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--input-bg) 60%, var(--bg-card));
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: background var(--transition-snappy), transform var(--transition-snappy);
+}
+
+.pc-tool .material-symbols-rounded {
+    font-size: 1.3rem;
+}
+
+.pc-tool:active {
+    transform: scale(0.96);
+}
+
+.pc-tool:hover,
+.pc-tool:focus-visible {
+    background: var(--btn-secondary-active);
+}
+
+.pc-tool.danger {
+    color: var(--error);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
 .point-card .plan-actions {
     margin-top: 1rem;
     padding-top: 0.85rem;
@@ -3155,11 +3240,33 @@ body.plan-expanded #view-points.active {
     grid-area: status;
     margin: 0 0 0.35rem;
     font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
+/* Una sola fila que se desliza de lado, en vez de varias líneas de códigos */
 #plan-card.expanded .plan-unplaced {
     grid-area: unplaced;
+    flex-wrap: nowrap;
+    overflow-x: auto;
     margin-bottom: 0.35rem;
+    padding-bottom: 0.15rem;
+    scrollbar-width: none;
+}
+
+#plan-card.expanded .plan-unplaced::-webkit-scrollbar {
+    display: none;
+}
+
+#plan-card.expanded .plan-unplaced > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* Con una ficha abierta, la fila de puntos por colocar se oculta: más sitio para el plano */
+#plan-card.expanded:has(.plan-panel:not(.hidden-field)) .plan-unplaced {
+    display: none;
 }
 
 /* Teléfono: "Fermer" solo con el icono, para que quepa la fila */
@@ -3213,7 +3320,7 @@ body.plan-expanded #view-points.active {
     align-items: center;
     flex: none;
     width: 100%;
-    height: 22px;
+    height: 32px;
     border: 0;
     background: transparent;
     cursor: pointer;
@@ -3341,7 +3448,8 @@ body.plan-expanded #view-points.active {
     background: var(--bg-card);
     color: var(--primary);
     border-radius: 999px;
-    padding: 0.25rem 0.65rem;
+    min-height: 36px;
+    padding: 0.25rem 0.75rem;
     font-size: 0.8rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
