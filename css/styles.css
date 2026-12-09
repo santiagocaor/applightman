@@ -2224,10 +2224,6 @@ input.input-warning {
     display: none;
 }
 
-.point-item .point-code {
-    font-variant-numeric: tabular-nums;
-    margin-right: 0.4rem;
-}
 
 .point-badge {
     display: inline-block;
@@ -2246,32 +2242,13 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-.point-detail {
-    margin-top: 0.55rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border-color);
-}
 
 .point-detail-title {
     margin: 0.5rem 0 0.25rem;
     font-size: 0.85rem;
 }
 
-.point-history {
-    margin: 0;
-    padding-left: 1.1rem;
-    font-size: 0.8rem;
-    line-height: 1.45;
-    color: var(--text-primary);
-}
 
-.point-history-extra {
-    color: var(--text-secondary);
-}
-
-.point-item .plan-actions {
-    margin-top: 0.75rem;
-}
 
 #view-points select:disabled,
 #view-points input:disabled {
@@ -2347,17 +2324,7 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-.point-history-doc {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-}
 
-.point-history-doc .material-symbols-rounded {
-    font-size: 15px;
-}
 
 
 /* El plano y, encima, en la esquina inferior derecha, los controles de zoom */
@@ -2784,7 +2751,7 @@ input.input-warning {
     gap: 0.4rem 0.5rem;
 }
 
-.pc-code {
+.point-card .pc-code {
     margin: 0;
     font-size: 1.2rem;
     font-weight: 800;
@@ -2801,7 +2768,7 @@ input.input-warning {
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--pc-accent);
+    color: color-mix(in srgb, var(--pc-accent) 75%, var(--text-primary));
 }
 
 .pc-cat .material-symbols-rounded {
@@ -2820,7 +2787,7 @@ input.input-warning {
 
 .pc-mult {
     font-variant-numeric: tabular-nums;
-    color: var(--pc-accent);
+    color: color-mix(in srgb, var(--pc-accent) 75%, var(--text-primary));
     font-weight: 700;
 }
 
@@ -2946,6 +2913,67 @@ input.input-warning {
     margin: 0;
     font-size: 0.82rem;
     color: var(--text-secondary);
+}
+
+/* Lista «Points enregistrés»: la misma ficha, que se abre para ver el historial */
+.point-card.point-item {
+    display: block;
+    margin-bottom: 0.75rem;
+    padding: 0;
+}
+
+.point-item summary {
+    padding: 1rem 1.15rem 0.85rem;
+}
+
+.point-item .pc-head {
+    flex-wrap: nowrap;
+}
+
+.point-item .pc-head .point-badge {
+    flex-shrink: 0;
+}
+
+.point-item .pc-code {
+    font-size: 1.08rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pc-chevron {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    transition: transform var(--transition-snappy);
+}
+
+.point-item[open] .pc-chevron {
+    transform: rotate(180deg);
+}
+
+.point-item .pc-cat {
+    margin-top: 0.6rem;
+}
+
+.point-item summary .pc-article {
+    padding-bottom: 0.55rem;
+}
+
+.point-item summary .pc-meta {
+    margin-top: 0.4rem;
+}
+
+.pc-body {
+    padding: 0 1.15rem 1rem;
+}
+
+.pc-body > .pc-note:first-child {
+    margin-top: 0;
+}
+
+.point-item .pc-section {
+    margin-top: 0.6rem;
 }
 
 .point-card .plan-actions {
