@@ -2504,9 +2504,43 @@ input.input-warning {
     cursor: default;
 }
 
-.plan-place-btn {
-    width: 100%;
-    margin-bottom: 0.5rem;
+/* « Placer un point » y « Agrandir » en una fila, del mismo tamaño */
+.plan-buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.plan-buttons .btn-secondary {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 48px;
+    margin: 0;
+    padding: 0.4rem 0.5rem;
+    gap: 0.3rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.plan-buttons .material-symbols-rounded {
+    font-size: 20px;
+}
+
+/* Teléfono muy estrecho: sin iconos, para que el texto quepa en una línea */
+@media (max-width: 359px) {
+    .plan-buttons .material-symbols-rounded {
+        display: none;
+    }
+}
+
+.plan-buttons:not(:has(.btn-secondary:not(.hidden-field))) {
+    display: none;
+}
+
+/* El texto de estado solo aparece cuando dice algo (carga, error, instrucciones al colocar) */
+#plan-status:empty {
+    display: none;
 }
 
 .plan-place-btn.active {
@@ -2739,18 +2773,7 @@ input.input-warning {
     transform: translateY(-1px);
 }
 
-.plan-search {
-    margin-bottom: 0.5rem;
-}
-
-.plan-search input {
-    min-height: 44px;
-    padding: 0.55rem 1rem;
-    font: inherit;
-    font-size: 0.95rem;
-}
-
-/* Punto encontrado con el buscador: unos destellos para verlo */
+/* Punto al que se llega desde la lista (« Voir sur le plan »): unos destellos para verlo */
 .plan-marker.found {
     animation: plan-found 0.65s ease-in-out 4;
     z-index: 4;
@@ -3254,15 +3277,6 @@ input.input-warning {
     margin-bottom: 0;
 }
 
-.plan-expand-btn {
-    width: auto;
-    min-height: 36px;
-    padding: 0.3rem 0.85rem;
-    font-size: 0.85rem;
-    gap: 0.3rem;
-    flex: none;
-}
-
 .plan-expand-btn .material-symbols-rounded {
     font-size: 18px;
 }
@@ -3307,10 +3321,9 @@ body.plan-expanded #view-points.active {
 #plan-card.expanded {
     display: grid;
     grid-template-columns: minmax(7.5rem, 1fr) auto auto;
-    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
         "etage place close"
-        "search search search"
         "legend legend legend"
         "status status status"
         "unplaced unplaced unplaced"
@@ -3318,7 +3331,8 @@ body.plan-expanded #view-points.active {
     column-gap: 0.5rem;
 }
 
-#plan-card.expanded > .plan-head {
+#plan-card.expanded > .plan-head,
+#plan-card.expanded > .plan-buttons {
     display: contents;
 }
 
@@ -3328,7 +3342,10 @@ body.plan-expanded #view-points.active {
 
 #plan-card.expanded .plan-expand-btn {
     grid-area: close;
+    flex: none;
     min-height: 40px;
+    margin-bottom: 0.35rem;
+    padding: 0.3rem 0.85rem;
     align-self: center;
 }
 
@@ -3345,6 +3362,7 @@ body.plan-expanded #view-points.active {
 
 #plan-card.expanded .plan-place-btn {
     grid-area: place;
+    flex: none;
     width: auto;
     min-height: 40px;
     margin-bottom: 0.35rem;
@@ -3352,17 +3370,6 @@ body.plan-expanded #view-points.active {
     font-size: 0.9rem;
     line-height: 1.1;
     white-space: normal;
-}
-
-#plan-card.expanded .plan-search {
-    grid-area: search;
-    margin-bottom: 0.35rem;
-}
-
-#plan-card.expanded .plan-search input {
-    min-height: 38px;
-    padding-top: 0.3rem;
-    padding-bottom: 0.3rem;
 }
 
 #plan-card.expanded .plan-legend {
