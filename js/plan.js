@@ -415,19 +415,16 @@ function showDetail(code, scroll = true) {
     ].join('');
     els.panel.dataset.view = 'detail';
     els.panel.innerHTML = `
-        <div class="history-row plan-detail" style="border-left-color: ${pointCategoryColor(point.categorie)};">
-            <div class="hr-head">
-                <div class="hr-desc"><span class="point-code">${escapeHtml(point.point)}</span>${badges}</div>
-                ${point.quantite !== '' ? `<span class="hr-qty" title="Quantité">${escapeHtml(point.quantite)}</span>` : ''}
-            </div>
-            <ul class="hr-facts">
-                ${points.fact('pin_drop', point.emplacement)}
-                ${points.fact('local_offer', [point.categorie, article].filter(Boolean).join(' · '))}
-                ${points.fact('history', points.historySummary(history))}
-            </ul>
-            ${point.note ? `<p class="hr-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span><span>${escapeHtml(point.note)}</span></p>` : ''}
-            <h3 class="point-detail-title">Historique des remplacements</h3>
-            ${points.historyHtml(history)}
+        <article class="point-card" style="--pc-accent: ${pointCategoryColor(point.categorie)};">
+            <header class="pc-head">
+                <h3 class="pc-code">${escapeHtml(point.point)}</h3>${badges}
+            </header>
+            ${point.categorie ? `<p class="pc-cat"><span aria-hidden="true" class="material-symbols-rounded">sell</span>${escapeHtml(point.categorie)}</p>` : ''}
+            ${article ? `<p class="pc-article">${point.quantite !== '' ? `<span class="pc-mult">${escapeHtml(point.quantite)} ×</span> ` : ''}${escapeHtml(article)}</p>` : ''}
+            ${point.emplacement ? `<p class="pc-meta"><span aria-hidden="true" class="material-symbols-rounded">pin_drop</span>${escapeHtml(point.emplacement)}</p>` : ''}
+            ${point.note ? `<p class="pc-meta pc-note"><span aria-hidden="true" class="material-symbols-rounded">notes</span>${escapeHtml(point.note)}</p>` : ''}
+            <h4 class="pc-section">Historique des remplacements${history.length ? `<span class="pc-count">${history.length}</span>` : ''}</h4>
+            ${points.historyTimelineHtml(history)}
             <div class="plan-actions">
                 ${isPointActive(point) ? '<button type="button" class="btn-primary" data-plan-action="record"><span aria-hidden="true" class="material-symbols-rounded">add_circle</span> Enregistrer un remplacement ici</button>' : ''}
                 <button type="button" class="btn-secondary" data-plan-action="edit"><span aria-hidden="true" class="material-symbols-rounded">edit</span> Modifier</button>
@@ -436,7 +433,7 @@ function showDetail(code, scroll = true) {
                 <button type="button" class="btn-secondary btn-danger" data-plan-action="delete"><span aria-hidden="true" class="material-symbols-rounded">delete</span> Supprimer</button>
                 <button type="button" class="btn-secondary" data-plan-action="close"><span aria-hidden="true" class="material-symbols-rounded">close</span> Fermer</button>
             </div>
-        </div>`;
+        </article>`;
     els.panel.classList.remove('hidden-field');
     renderMarkerSelection();
     if (scroll) revealPanel();
