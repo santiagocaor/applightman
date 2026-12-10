@@ -1047,8 +1047,9 @@ export function monthsSince(months, today = new Date()) {
     return localDateString(new Date(today.getFullYear(), today.getMonth() - Number(months), today.getDate() + 1));
 }
 
-// Puntos que más fallan desde una fecha ('' = desde siempre). Varias líneas del mismo día en un punto
-// (un bon con varios artículos) cuentan como una sola falla. Solo salen los puntos con minFailures o más.
+// Puntos que más se reemplazan desde una fecha ('' = desde siempre). Cuenta cada línea de reemplazo,
+// aunque sean del mismo día (mañana y tarde son dos intervenciones); solo las recepciones de material
+// no cuentan. Solo salen los puntos con minFailures o más.
 // Devuelve [{ code, failures, bulbs, first, last, avgDays }], del que más falla al que menos.
 export function problemPoints(records, { since = '', minFailures = 2 } = {}) {
     const byPoint = new Map();
@@ -1057,8 +1058,9 @@ export function problemPoints(records, { since = '', minFailures = 2 } = {}) {
         if (!code || isReceptionTask(record.tache)) return;
         const day = toDateOnly(record.fecha || record.date);
         if (!day || (since && day < since)) return;
-        const entry = byPoint.get(code) || { code, days: new Set(), bulbs: 0 };
+        const entry = byPoint.get(code) || { code, days: new Set(), count: 0, bulbs: 0 };
         entry.days.add(day);
+        entry.count += 1;
         entry.bulbs += Number(record.quantite) || 0;
         byPoint.set(code, entry);
     });
@@ -1067,13 +1069,13 @@ export function problemPoints(records, { since = '', minFailures = 2 } = {}) {
         return Date.UTC(y, m - 1, d) / 86400000;
     };
     return [...byPoint.values()]
-        .filter(entry => entry.days.size >= minFailures)
+        .filter(entry => entry.count >= minFailures)
         .map(entry => {
             const days = [...entry.days].sort();
             const first = days[0];
             const last = days[days.length - 1];
-            const avgDays = days.length > 1 ? Math.round((dayNumber(last) - dayNumber(first)) / (days.length - 1)) : null;
-            return { code: entry.code, failures: days.length, bulbs: entry.bulbs, first, last, avgDays };
+            const avgDays = entry.count > 1 ? Math.round((dayNumber(last) - dayNumber(first)) / (entry.count - 1)) : null;
+            return { code: entry.code, failures: entry.count, bulbs: entry.bulbs, first, last, avgDays };
         })
         .sort((a, b) => b.failures - a.failures
             || (a.avgDays ?? Infinity) - (b.avgDays ?? Infinity)

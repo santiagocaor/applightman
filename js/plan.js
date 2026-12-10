@@ -327,7 +327,7 @@ export function renderPlanMarkers() {
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
-        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : '', problem ? `${problem.failures} pannes` : ''].filter(Boolean).join(' · ');
+        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : ''].filter(Boolean).join(' · ');
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
         return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge} title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
@@ -361,7 +361,7 @@ export function renderPlanMarkers() {
     if (!mode) updateIdleStatus();
 }
 
-// Leyenda: los puntos cambiados hace poco (laten) y los de pannes répétées (llevan su número de fallas),
+// Leyenda: los puntos con reemplazos (laten) y los reemplazados 2 veces o más (llevan su número),
 // cada uno con su botón para mostrarlo u ocultarlo
 function renderLegend(counts, placed, problems) {
     if (!els.legend) return;
@@ -379,8 +379,8 @@ function renderLegend(counts, placed, problems) {
     }
     if (repeated) {
         const on = problemsEnabled();
-        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-badge${on ? '' : ' off'}" aria-hidden="true">3</span>${repeated} à surveiller (pannes)</span>
-           ${toggle('data-problems-toggle', on, on ? 'Masquer les pannes' : 'Afficher les pannes')}</span>`);
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-badge${on ? '' : ' off'}" aria-hidden="true">3</span>${repeated} remplacé${plural(repeated)} 2 fois ou plus</span>
+           ${toggle('data-problems-toggle', on, on ? 'Masquer le nombre de remplacements' : 'Afficher le nombre de remplacements')}</span>`);
     }
     els.legend.innerHTML = parts.join('');
     els.legend.classList.toggle('hidden-field', parts.length === 0);
