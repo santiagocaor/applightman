@@ -2532,6 +2532,20 @@ input.input-warning {
     .plan-buttons .material-symbols-rounded {
         display: none;
     }
+
+    /* En pantalla completa « Fermer » es solo su icono: se mantiene */
+    #plan-card.expanded .plan-expand-btn .material-symbols-rounded {
+        display: inline-block;
+    }
+
+    .plan-buttons .btn-secondary {
+        padding: 0.4rem 0.3rem;
+        font-size: 0.82rem;
+    }
+
+    .plan-buttons .plan-place-btn {
+        flex-grow: 1.35;
+    }
 }
 
 .plan-buttons:not(:has(.btn-secondary:not(.hidden-field))) {
@@ -2546,6 +2560,24 @@ input.input-warning {
 .plan-place-btn.active {
     border-color: var(--error);
     color: var(--error);
+}
+
+/* « Grille »: un botón cuadrado solo con el icono; encendido se marca con el color principal */
+.plan-buttons .plan-grid-btn {
+    flex: 0 0 48px;
+    padding: 0;
+    justify-content: center;
+}
+
+.plan-buttons .plan-grid-btn .material-symbols-rounded {
+    display: inline-block;
+    font-size: 22px;
+}
+
+.plan-grid-btn.active {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    color: var(--primary);
 }
 
 .plan-viewport {
@@ -3317,14 +3349,14 @@ body.plan-expanded #view-points.active {
 /* Arriba, una sola fila: piso, "Placer un point" y "Fermer"; debajo, el estado y el plano */
 #plan-card.expanded {
     display: grid;
-    grid-template-columns: minmax(7.5rem, 1fr) auto auto;
+    grid-template-columns: minmax(6rem, 1fr) auto auto auto;
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
-        "etage place close"
-        "legend legend legend"
-        "status status status"
-        "unplaced unplaced unplaced"
-        "layout layout layout";
+        "etage place grille close"
+        "legend legend legend legend"
+        "status status status status"
+        "unplaced unplaced unplaced unplaced"
+        "layout layout layout layout";
     column-gap: 0.5rem;
 }
 
@@ -3340,6 +3372,7 @@ body.plan-expanded #view-points.active {
 #plan-card.expanded .plan-expand-btn {
     grid-area: close;
     flex: none;
+    min-width: 40px;
     min-height: 40px;
     margin-bottom: 0.35rem;
     padding: 0.3rem 0.85rem;
@@ -3355,6 +3388,48 @@ body.plan-expanded #view-points.active {
     min-height: 40px;
     padding-top: 0.35rem;
     padding-bottom: 0.35rem;
+}
+
+/* Teléfono: en pantalla completa la fila de arriba se aprieta para que el piso se lea entero */
+@media (max-width: 399px) {
+    #plan-card.expanded .plan-etage-field select {
+        padding-left: 0.6rem;
+        padding-right: 1.9rem;
+        background-position: calc(100% - 8px) 50%;
+    }
+
+    #plan-card.expanded .plan-place-btn {
+        padding: 0.3rem 0.6rem;
+    }
+
+    #plan-card.expanded .plan-place-btn .material-symbols-rounded {
+        display: none;
+    }
+}
+
+@media (max-width: 359px) {
+    #plan-card.expanded {
+        grid-template-columns: minmax(6.6rem, 1fr) auto auto auto;
+    }
+
+    #plan-card.expanded .plan-etage-field select {
+        font-size: 0.95rem;
+    }
+
+    #plan-card.expanded .plan-place-btn {
+        padding: 0.3rem 0.45rem;
+        font-size: 0.82rem;
+    }
+}
+
+#plan-card.expanded .plan-grid-btn {
+    grid-area: grille;
+    align-self: center;
+    width: 40px;
+    min-height: 40px;
+    margin-bottom: 0.35rem;
+    padding: 0;
+    justify-content: center;
 }
 
 #plan-card.expanded .plan-place-btn {

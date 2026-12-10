@@ -21,6 +21,9 @@ const PLAN_PROBLEMS_KEY = 'lightman_plan_problems';
 function problemsEnabled() {
     try { return localStorage.getItem(PLAN_PROBLEMS_KEY) !== '0'; } catch { return true; }
 }
+// Cuadrícula siempre visible en el plano (botón « Grille »); se recuerda en el aparato
+const PLAN_GRID_KEY = 'lightman_plan_grid';
+let gridOn = (() => { try { return localStorage.getItem(PLAN_GRID_KEY) === '1'; } catch { return false; } })();
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -58,6 +61,7 @@ const els = {
     loupeGrid: $('plan-loupe-grid'),
     guideX: $('plan-guide-x'),
     guideY: $('plan-guide-y'),
+    gridBtn: $('plan-grid-btn'),
     expand: $('plan-expand-btn'),
     expandIcon: $('plan-expand-icon'),
     expandText: $('plan-expand-text'),
@@ -244,6 +248,7 @@ async function showPlan(etage) {
     currentPlan = plan;
     els.place?.classList.toggle('hidden-field', !plan);
     els.expand?.classList.toggle('hidden-field', !plan);
+    els.gridBtn?.classList.toggle('hidden-field', !plan);
     if (!plan && isExpanded()) setExpanded(false);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
@@ -336,7 +341,7 @@ export function renderPlanMarkers() {
     }
     els.markers.innerHTML = markers.join('');
     els.nudge?.classList.toggle('hidden-field', !pendingPosition);
-    els.grid?.classList.toggle('hidden-field', !pendingPosition);
+    els.grid?.classList.toggle('hidden-field', !pendingPosition && !gridOn);
     if (pendingPosition) {
         const rect = els.image?.getBoundingClientRect();
         renderGuides(rect && rect.width ? alignmentGuides(pendingPosition, alignmentTargets(), 0.005, 0.005) : undefined);
@@ -777,6 +782,22 @@ function paintGrid(element, width, height, alphas) {
         const size = `${(width * pct) / 100}px ${(height * pct) / 100}px`;
         return [size, size];
     }).join(', ');
+}
+
+// Botón « Grille »: muestra u oculta la cuadrícula fuera del ajuste de un punto
+function setGridOn(on) {
+    gridOn = on;
+    try { localStorage.setItem(PLAN_GRID_KEY, on ? '1' : '0'); } catch { /* sin espacio: solo esta vez */ }
+    syncGridButton();
+    els.grid?.classList.toggle('hidden-field', !pendingPosition && !gridOn);
+    updatePlanGrid();
+}
+
+function syncGridButton() {
+    if (!els.gridBtn) return;
+    els.gridBtn.setAttribute('aria-pressed', String(gridOn));
+    els.gridBtn.classList.toggle('active', gridOn);
+    els.gridBtn.title = gridOn ? 'Masquer la grille' : 'Afficher la grille';
 }
 
 // La cuadrícula del plano, según el tamaño con que se ve el plano ahora
@@ -1254,6 +1275,8 @@ export function initPlan() {
     // La ficha se pliega, se cierra o cambia de alto: el plano aprovecha el espacio
     if (els.viewport && 'ResizeObserver' in window) new ResizeObserver(() => followViewport()).observe(els.viewport);
     initExpand();
+    syncGridButton();
+    els.gridBtn?.addEventListener('click', () => setGridOn(!gridOn));
     els.legend?.addEventListener('click', (event) => {
         if (event.target.closest('[data-pulse-toggle]')) {
             remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');
