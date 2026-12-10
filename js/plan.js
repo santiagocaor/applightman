@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -459,6 +459,9 @@ function fillList(id, values) {
     if (list) list.replaceChildren(...values.map(value => new Option(value, value)));
 }
 
+// Última zona usada al crear un punto en cada piso: el siguiente punto empieza en ella
+const lastNewZone = {};
+
 function showNewPointForm() {
     if (!els.panel) return;
     const etage = etageOfPlan();
@@ -524,10 +527,10 @@ function showNewPointForm() {
             hint.textContent = `${code} est déjà placé : il sera déplacé ici.`;
             hint.classList.add('field-warning');
         } else if (existing) {
-            hint.textContent = `${code}${existing.emplacement ? ` · ${existing.emplacement}` : ''} — point existant`;
+            hint.textContent = `${code}${existing.emplacement ? ` · ${existing.emplacement}` : ''} existe déjà (pas encore sur le plan) : il sera placé ici.`;
             hint.classList.add('is-code');
         } else {
-            hint.textContent = `Nouveau point : ${code}`;
+            hint.textContent = `Nouveau point : ${code}${num.dataset.auto === '1' ? ' (numéro suivant)' : ''}`;
             hint.classList.add('is-code');
         }
         // Un punto ya registrado conserva sus datos (se corrigen con Modifier)
@@ -555,12 +558,25 @@ function showNewPointForm() {
         if (chosen && category.value !== chosen) category.value = chosen;
     });
     fillArticles();
-    zone.addEventListener('input', refresh);
-    zone.addEventListener('change', () => { zone.value = normalizeZone(zone.value); refresh(); });
-    num.addEventListener('input', refresh);
+    // Número propuesto: el siguiente al mayor de la zona; si se escribe otro, se respeta
+    const suggestNumber = () => {
+        if (num.value && num.dataset.auto !== '1') return;
+        const next = nextPointNumber(located(), etage, zone.value);
+        num.value = next;
+        num.dataset.auto = next ? '1' : '';
+    };
+    zone.addEventListener('input', () => { suggestNumber(); refresh(); });
+    zone.addEventListener('change', () => { zone.value = normalizeZone(zone.value); suggestNumber(); refresh(); });
+    num.addEventListener('input', () => { num.dataset.auto = ''; refresh(); });
     num.addEventListener('change', () => { num.value = normalizePointNumber(num.value); refresh(); });
-    $('plan-new-form').addEventListener('submit', (event) => {
+    $('plan-new-form').addEventListener('submit', async (event) => {
         event.preventDefault();
+        // Un número ya placé por error no debe mover ese punto sin preguntar
+        const typed = store.findPoint(pointCode(etage, zone.value, num.value));
+        if (typed && isPointPlaced(typed)) {
+            const move = await ui.showConfirm(`Le point ${typed.point}${typed.emplacement ? ` (${typed.emplacement})` : ''} est déjà placé ailleurs sur le plan. Le déplacer ici ?`, { confirmLabel: 'Déplacer ici', cancelLabel: 'Annuler' });
+            if (!move) return;
+        }
         const chosen = article.selectedOptions[0];
         const quantity = Number($('plan-quantite')?.value);
         placeNewPoint(etage, zone.value, num.value, {
@@ -572,6 +588,8 @@ function showNewPointForm() {
             note: String($('plan-note')?.value ?? '').trim()
         });
     });
+    if (lastNewZone[etage]) zone.value = lastNewZone[etage];
+    suggestNumber();
     refresh();
     zone.focus({ preventScroll: true });
     revealPanel();
@@ -586,6 +604,7 @@ function placeNewPoint(etage, zoneValue, numValue, details) {
         return;
     }
     const existing = store.findPoint(code);
+    lastNewZone[etage] = zone;
     const point = existing
         ? { ...existing, ...pendingPosition }
         : { point: code, etage, zone, num_point: num, ...details, actif: 'Oui', ...pendingPosition };

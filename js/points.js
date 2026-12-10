@@ -3,7 +3,7 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -106,6 +106,15 @@ function refreshFormLists() {
     fillDatalist($('pt-nums-list'), pointNumbersForZone(allLocated(), etage, els.zone ? els.zone.value : ''));
 }
 
+// Número propuesto: el siguiente al mayor de la zona; si se escribe otro, se respeta
+function suggestNumber() {
+    if (!els.num || editingCode) return;
+    if (els.num.value && els.num.dataset.auto !== '1') return;
+    const next = nextPointNumber(allLocated(), els.etage ? els.etage.value : '', els.zone ? els.zone.value : '');
+    els.num.value = next;
+    els.num.dataset.auto = next ? '1' : '';
+}
+
 function updateCodeHint() {
     if (!els.hint) return;
     const code = currentCode();
@@ -115,7 +124,7 @@ function updateCodeHint() {
         els.hint.textContent = `Le point ${code} existe déjà${existing.emplacement ? ` (${existing.emplacement})` : ''}.`;
         els.hint.classList.add('field-warning');
     } else if (code) {
-        els.hint.textContent = `Point : ${code}`;
+        els.hint.textContent = `Point : ${code}${els.num?.dataset.auto === '1' ? ' (numéro suivant)' : ''}`;
         els.hint.classList.add('is-code');
     } else {
         els.hint.textContent = '';
@@ -146,7 +155,9 @@ function resetForm(keepPlace = true) {
         if (els.etage) els.etage.value = etage;
         if (els.zone) els.zone.value = zone;
     }
+    if (els.num) els.num.dataset.auto = '';
     fillArticleOptions();
+    suggestNumber();
     refreshFormLists();
     updateCodeHint();
 }
@@ -174,7 +185,10 @@ export function editPoint(code) {
         els.etage.value = point.etage;
     }
     if (els.zone) els.zone.value = point.zone;
-    if (els.num) els.num.value = point.num_point;
+    if (els.num) {
+        els.num.value = point.num_point;
+        els.num.dataset.auto = '';
+    }
     if (els.emplacement) els.emplacement.value = point.emplacement;
     if (els.categorie) els.categorie.value = point.categorie;
     fillArticleOptions();
@@ -474,10 +488,10 @@ export function setPointsSupport(supported) {
 export function initPoints() {
     if (!els.form) return;
     els.form.addEventListener('submit', onSubmit);
-    els.etage?.addEventListener('change', () => { refreshFormLists(); updateCodeHint(); });
-    els.zone?.addEventListener('input', () => { refreshFormLists(); updateCodeHint(); });
-    els.zone?.addEventListener('change', () => { els.zone.value = normalizeZone(els.zone.value); refreshFormLists(); updateCodeHint(); });
-    els.num?.addEventListener('input', updateCodeHint);
+    els.etage?.addEventListener('change', () => { suggestNumber(); refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('input', () => { suggestNumber(); refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('change', () => { els.zone.value = normalizeZone(els.zone.value); suggestNumber(); refreshFormLists(); updateCodeHint(); });
+    els.num?.addEventListener('input', () => { els.num.dataset.auto = ''; updateCodeHint(); });
     els.num?.addEventListener('change', () => { els.num.value = normalizePointNumber(els.num.value); updateCodeHint(); });
     els.categorie?.addEventListener('change', fillArticleOptions);
     els.description?.addEventListener('change', () => {

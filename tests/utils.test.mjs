@@ -15,6 +15,7 @@ import {
     alignmentGuides,
     pointCategoryColor,
     pointAfterReferenceChange,
+    nextPointNumber,
     normalizePointRow,
     isPointActive,
     pointHistory,
@@ -1009,4 +1010,17 @@ test('problemPoints cuenta fallas por día, calcula el intervalo medio y ordena'
     assert.equal(list[1].avgDays, 10);
     assert.deepEqual(problemPoints(records, { since: '2026-02-01' }).map(p => p.code), ['9-Z15-02', '9-Z15-01']);
     assert.deepEqual(problemPoints(records, { minFailures: 1 }).map(p => p.code), ['9-Z15-01', '9-Z15-02', '9-Z15-03']);
+});
+
+test('nextPointNumber propone el número que sigue al mayor de la zona', () => {
+    const rows = [
+        { etage: '9', zone: 'Z36', num_point: '01' }, { etage: '9', zone: 'z36', num_point: '7' },
+        { etage: '9', zone: 'Z36', num_point: '03' }, { etage: '9', zone: 'Z36', num_point: 'A' },
+        { etage: '8', zone: 'Z36', num_point: '20' }
+    ];
+    assert.equal(nextPointNumber(rows, '9', 'Z36'), '08');
+    assert.equal(nextPointNumber(rows, '9', '36'), '08');
+    assert.equal(nextPointNumber(rows, '9', 'Z99'), '01');
+    assert.equal(nextPointNumber(rows, '9', ''), '');
+    assert.equal(nextPointNumber(rows, '', 'Z36'), '');
 });
