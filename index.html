@@ -680,9 +680,10 @@
                 <div id="problems-list" aria-live="polite"></div>
             </div>
 
-            <div class="card acc-card collapsed" id="point-form-card" style="border-top: 4px solid var(--primary);">
+            <!-- Formulario oculto: se abre con « Modifier » o con « Ajouter un point » (pisos sin plano) -->
+            <div class="card acc-card collapsed hidden-field" id="point-form-card" style="border-top: 4px solid var(--primary);">
                 <h2 id="point-form-title" class="acc-header"><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">add_location_alt</span> <span class="acc-title" id="point-form-title-text">Nouveau point</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
-                <p class="help-text">Ajoutez ici les points marqués sur le plan, sans attendre un remplacement. Ils sont enregistrés dans l'onglet « Points » de la feuille.</p>
+                <p class="help-text" id="pt-form-help">Pour un étage sans plan. Sur un plan, utilisez plutôt « Placer un point ».</p>
                 <p id="points-support-note" class="field-warning hidden-field" role="status">Le script Google Sheets doit être mis à jour pour recevoir les points. En attendant, ils restent sur l'appareil.</p>
                 <form id="point-form" novalidate>
                     <div class="form-group">
@@ -741,14 +742,17 @@
                     <button type="submit" id="pt-save-btn" class="btn-primary">
                         <span aria-hidden="true" class="material-symbols-rounded">save</span> <span id="pt-save-text">Enregistrer le point</span>
                     </button>
-                    <button type="button" id="pt-cancel-btn" class="btn-secondary hidden-field" style="margin-top: 0.5rem;">
-                        <span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler la modification
+                    <button type="button" id="pt-cancel-btn" class="btn-secondary" style="margin-top: 0.5rem;">
+                        <span aria-hidden="true" class="material-symbols-rounded">close</span> <span id="pt-cancel-text">Fermer</span>
                     </button>
                 </form>
             </div>
 
             <div class="card acc-card collapsed" id="points-list-card">
                 <h2 class="acc-header"><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">location_on</span> <span class="acc-title">Points enregistrés</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
+                <button type="button" id="pt-add-btn" class="btn-secondary pt-add-btn">
+                    <span aria-hidden="true" class="material-symbols-rounded">add_location_alt</span> Ajouter un point
+                </button>
                 <div class="form-group" style="margin-bottom: 0.75rem;">
                     <div class="search-input-container">
                         <span aria-hidden="true" class="material-symbols-rounded search-icon">search</span>
