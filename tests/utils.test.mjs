@@ -990,23 +990,23 @@ test('pointHistories agrupa por punto y ordena del más reciente al más antiguo
     assert.equal(map.size, 2);
 });
 
-test('problemPoints cuenta fallas por día, calcula el intervalo medio y ordena', async () => {
+test('problemPoints cuenta cada reemplazo, calcula el intervalo medio y ordena', async () => {
     const { problemPoints } = await import('../js/utils.js');
     const records = [
         { point: '9-z15-01', fecha: '2026-01-01', quantite: 2 },
-        { point: '9-Z15-01', fecha: '2026-01-01', quantite: 1 }, // mismo día: una sola falla
+        { point: '9-Z15-01', fecha: '2026-01-01', quantite: 1 }, // mismo día (mañana y tarde): cuenta aparte
         { point: '9-Z15-01', fecha: '2026-03-02', quantite: 2 },
         { point: '9-Z15-01', fecha: '2026-05-01', quantite: 2 },
         { point: '9-Z15-02', fecha: '2026-02-01', quantite: 1 },
         { point: '9-Z15-02', fecha: '2026-02-11', quantite: 1 },
-        { point: '9-Z15-03', fecha: '2026-04-01', quantite: 1 }, // una sola falla: no sale
+        { point: '9-Z15-03', fecha: '2026-04-01', quantite: 1 }, // un solo reemplazo: no sale
         { point: '9-Z15-04', fecha: '2026-04-01', quantite: 1, tache: 'Réception de matériel' },
         { point: '9-Z15-04', fecha: '2026-04-05', quantite: 1, tache: 'Réception de matériel' },
         { point: '', fecha: '2026-04-01', quantite: 1 }
     ];
     const list = problemPoints(records);
     assert.deepEqual(list.map(p => p.code), ['9-Z15-01', '9-Z15-02']);
-    assert.deepEqual(list[0], { code: '9-Z15-01', failures: 3, bulbs: 7, first: '2026-01-01', last: '2026-05-01', avgDays: 60 });
+    assert.deepEqual(list[0], { code: '9-Z15-01', failures: 4, bulbs: 7, first: '2026-01-01', last: '2026-05-01', avgDays: 40 });
     assert.equal(list[1].avgDays, 10);
     assert.deepEqual(problemPoints(records, { since: '2026-02-01' }).map(p => p.code), ['9-Z15-02', '9-Z15-01']);
     assert.deepEqual(problemPoints(records, { minFailures: 1 }).map(p => p.code), ['9-Z15-01', '9-Z15-02', '9-Z15-03']);

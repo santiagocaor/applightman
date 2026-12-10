@@ -408,7 +408,7 @@ export function renderProblems() {
     if (els.problemsPeriod) els.problemsPeriod.value = problemPeriod();
     const list = currentProblemPoints();
     if (list.length === 0) {
-        els.problems.innerHTML = '<p class="help-text" style="margin: 0;">Aucun point n\'a eu plusieurs pannes sur cette période.</p>';
+        els.problems.innerHTML = '<p class="help-text" style="margin: 0;">Aucun point n\'a été remplacé plusieurs fois sur cette période.</p>';
         return;
     }
     const shown = showAllProblems ? list : list.slice(0, PROBLEMS_SHOWN);
@@ -416,7 +416,7 @@ export function renderProblems() {
         const point = store.findPoint(item.code);
         const onPlan = point && isPointPlaced(point) && plan.hasPlanFor(point.etage);
         const facts = [
-            `${item.failures} pannes`,
+            `${item.failures} remplacements`,
             frequencyText(item.avgDays),
             `dernière : ${formatDay(item.last)}`
         ].join(' · ');
