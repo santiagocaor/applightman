@@ -4,12 +4,11 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, recentSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
-// Un punto cambiado en estos últimos días late en el plano
-const RECENT_DAYS = 30;
+// Todo punto con al menos un reemplazo registrado late en el plano, sin importar cuándo fue
 const PLAN_PULSE_KEY = 'lightman_plan_pulse';
 
 // Parpadeo de los puntos cambiados hace poco: se puede apagar (se recuerda en el aparato)
@@ -317,7 +316,7 @@ function renderUnplaced() {
 
 export function renderPlanMarkers() {
     if (!els.markers || !currentPlan) return;
-    const counts = pointReplacementCounts(store.getAllRecords(), recentSince(RECENT_DAYS));
+    const counts = pointReplacementCounts(store.getAllRecords());
     const problems = new Map(points.currentProblemPoints().map(item => [item.code, item]));
     const showProblems = problemsEnabled();
     const placed = planPoints().filter(isPointPlaced);
@@ -328,7 +327,7 @@ export function renderPlanMarkers() {
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
         const label = point.num_point || '•';
-        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois ` : ''}ces ${RECENT_DAYS} derniers jours` : '', problem ? `${problem.failures} pannes` : ''].filter(Boolean).join(' · ');
+        const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : '', problem ? `${problem.failures} pannes` : ''].filter(Boolean).join(' · ');
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
         return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge} title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
     });
@@ -375,7 +374,7 @@ function renderLegend(counts, placed, problems) {
     const parts = [];
     if (recent) {
         const on = pulseEnabled();
-        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} remplacé${plural(recent)} ces ${RECENT_DAYS} jours</span>
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)}</span>
            ${toggle('data-pulse-toggle', on, on ? 'Désactiver le clignotement' : 'Activer le clignotement')}</span>`);
     }
     if (repeated) {
