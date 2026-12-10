@@ -59,6 +59,8 @@ const els = {
     loupe: $('plan-loupe'),
     loupeMap: $('plan-loupe-map'),
     loupeGrid: $('plan-loupe-grid'),
+    projX: $('plan-proj-x'),
+    projY: $('plan-proj-y'),
     guideX: $('plan-guide-x'),
     guideY: $('plan-guide-y'),
     gridBtn: $('plan-grid-btn'),
@@ -348,6 +350,7 @@ export function renderPlanMarkers() {
     } else {
         renderGuides();
     }
+    renderProjection();
     placeHandle();
     updatePlanGrid();
     renderLoupeDots();
@@ -779,6 +782,7 @@ function showPendingAt(position, { snap = false } = {}) {
         element.style.left = `${position.x}%`;
         element.style.top = `${position.y}%`;
     });
+    renderProjection();
     renderLoupe();
 }
 
@@ -886,6 +890,17 @@ function placeHandle() {
     const view = els.viewport.getBoundingClientRect();
     const box = marker.getBoundingClientRect();
     handle.classList.toggle('left', box.left + box.width / 2 > view.right - 110);
+}
+
+// Líneas punteadas que prolongan la cruz por todo el plano: muestran dónde cae el punto
+// respecto a puertas, columnas u otros puntos lejanos
+function renderProjection() {
+    const on = Boolean(pendingPosition);
+    els.projX?.classList.toggle('hidden-field', !on);
+    els.projY?.classList.toggle('hidden-field', !on);
+    if (!on) return;
+    if (els.projX) els.projX.style.left = `${pendingPosition.x}%`;
+    if (els.projY) els.projY.style.top = `${pendingPosition.y}%`;
 }
 
 function renderGuides(guides = { x: null, y: null }) {

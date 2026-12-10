@@ -2805,6 +2805,32 @@ input.input-warning {
     transform: translateY(-1px);
 }
 
+/* Proyección de la cruz en espera: punteado oscuro con borde blanco, visible sobre cualquier fondo.
+   Más fina que las guías de alineación (rosa), que se dibujan encima cuando coinciden */
+.plan-proj {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.plan-proj-x {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    transform: translateX(-0.5px);
+    background: repeating-linear-gradient(to bottom, #111827 0 6px, transparent 6px 11px);
+    box-shadow: 1px 0 0 rgba(255, 255, 255, 0.75), -1px 0 0 rgba(255, 255, 255, 0.75);
+}
+
+.plan-proj-y {
+    left: 0;
+    right: 0;
+    height: 1px;
+    transform: translateY(-0.5px);
+    background: repeating-linear-gradient(to right, #111827 0 6px, transparent 6px 11px);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.75), 0 -1px 0 rgba(255, 255, 255, 0.75);
+}
+
 /* Punto al que se llega desde la lista (« Voir sur le plan »): unos destellos para verlo */
 .plan-marker.found {
     animation: plan-found 0.65s ease-in-out 4;
