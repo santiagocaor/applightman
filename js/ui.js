@@ -145,7 +145,8 @@ export function showSavedToast(message, type, uuid) {
         : {});
 }
 
-export function showConfirm(message) {
+// Etiquetas opcionales: por defecto « Annuler » / « Confirmer » con el icono de aviso
+export function showConfirm(message, { confirmLabel = 'Confirmer', cancelLabel = 'Annuler', icon = 'warning' } = {}) {
     return new Promise((resolve) => {
         const existing = document.getElementById('custom-confirm');
         if (existing) existing.remove();
@@ -160,12 +161,12 @@ export function showConfirm(message) {
         overlay.innerHTML = `
             <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="custom-confirm-text">
                 <div class="confirm-content">
-                    <span aria-hidden="true" class="material-symbols-rounded confirm-icon">warning</span>
+                    <span aria-hidden="true" class="material-symbols-rounded confirm-icon">${escapeHtml(icon)}</span>
                     <p id="custom-confirm-text">${escapeHtml(message)}</p>
                 </div>
                 <div class="confirm-actions">
-                    <button type="button" class="btn-cancel">Annuler</button>
-                    <button type="button" class="btn-confirm">Confirmer</button>
+                    <button type="button" class="btn-cancel">${escapeHtml(cancelLabel)}</button>
+                    <button type="button" class="btn-confirm">${escapeHtml(confirmLabel)}</button>
                 </div>
             </div>
         `;

@@ -307,6 +307,14 @@ export function pointNumbersForZone(records, etage, zone) {
     return [...numbers].sort(naturalCompare);
 }
 
+// Número que sigue al mayor ya usado en la zona ("01" si la zona es nueva), para no repetir uno por error.
+// Vacío sin piso o sin zona.
+export function nextPointNumber(records, etage, zone) {
+    if (!String(etage ?? '').trim() || !normalizeZone(zone)) return '';
+    const used = pointNumbersForZone(records, etage, zone).filter(n => /^\d+$/.test(n)).map(Number);
+    return normalizePointNumber(String((used.length ? Math.max(...used) : 0) + 1));
+}
+
 // Fecha (AAAA-MM-DD) del primer registro con zona o punto: desde ahí se empezó a ubicar los cambios.
 // Vacío si todavía no hay ninguno.
 export function locationTrackingStart(records) {
