@@ -3915,3 +3915,9 @@ body.plan-expanded #view-points.active {
     width: 32px;
     padding: 0;
 }
+
+/* « Ajouter un point »: abre el formulario (oculto) para un piso sin plano */
+.pt-add-btn {
+    margin: 0 0 0.75rem;
+    min-height: 44px;
+}

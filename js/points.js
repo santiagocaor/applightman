@@ -128,7 +128,9 @@ function setMode(code) {
     const editing = Boolean(code);
     if (els.titleText) els.titleText.textContent = editing ? `Modifier le point ${code}` : 'Nouveau point';
     if (els.saveText) els.saveText.textContent = editing ? 'Enregistrer les modifications' : 'Enregistrer le point';
-    els.cancel?.classList.toggle('hidden-field', !editing);
+    const cancelText = $('pt-cancel-text');
+    if (cancelText) cancelText.textContent = editing ? 'Annuler la modification' : 'Fermer';
+    $('pt-form-help')?.classList.toggle('hidden-field', editing);
     els.actifGroup?.classList.toggle('hidden-field', !editing);
     // Al corregir, el código no cambia: los reemplazos ya registrados apuntan a él
     [els.etage, els.zone, els.num].forEach(input => { if (input) input.disabled = editing; });
@@ -147,6 +149,18 @@ function resetForm(keepPlace = true) {
     fillArticleOptions();
     refreshFormLists();
     updateCodeHint();
+}
+
+// La tarjeta del formulario está oculta: aparece para corregir un punto o para crear uno sin plano
+function showForm() {
+    $('point-form-card')?.classList.remove('hidden-field');
+    openSection('point-form-card', { scroll: true });
+}
+
+function closeForm() {
+    resetForm(false);
+    $('point-form-card')?.classList.add('hidden-field');
+    openSection('points-list-card');
 }
 
 export function editPoint(code) {
@@ -169,7 +183,7 @@ export function editPoint(code) {
     if (els.actif) els.actif.value = isPointActive(point) ? 'Oui' : 'Non';
     if (els.note) els.note.value = point.note;
     updateCodeHint();
-    openSection('point-form-card', { scroll: true });
+    showForm();
 }
 
 async function onSubmit(event) {
@@ -217,7 +231,9 @@ async function onSubmit(event) {
     });
     if (navigator.vibrate) navigator.vibrate([120]);
     openCode = code;
-    resetForm(!editingCode);
+    // Tras corregir, el formulario se cierra; tras crear, sigue abierto para el siguiente punto
+    if (editingCode) closeForm();
+    else resetForm(true);
     refreshPointViews();
 }
 
@@ -257,7 +273,7 @@ export async function confirmDeletePoint(code) {
     const ok = await ui.showConfirm(`Supprimer le point ${point.point}${point.emplacement ? ` (${point.emplacement})` : ''} ? Il sera retiré de la feuille Points et du plan.`);
     if (!ok) return false;
     store.deletePoint(point.point);
-    if (editingCode === point.point) resetForm(false);
+    if (editingCode === point.point) closeForm();
     if (openCode === point.point) openCode = '';
     ui.showToast(`Point ${point.point} supprimé.`, 'success');
     refreshPointViews();
@@ -471,7 +487,8 @@ export function initPoints() {
         }
     });
     els.openExisting?.addEventListener('click', () => editPoint(currentCode()));
-    els.cancel?.addEventListener('click', () => resetForm(false));
+    els.cancel?.addEventListener('click', closeForm);
+    $('pt-add-btn')?.addEventListener('click', () => { resetForm(false); showForm(); });
     els.search?.addEventListener('input', renderPointsList);
     els.filterEtage?.addEventListener('change', () => {
         if (els.filterZone) els.filterZone.value = 'all';
