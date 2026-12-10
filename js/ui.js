@@ -827,6 +827,74 @@ function historyDescription(record) {
     return (foundOpt && foundOpt.description) ? foundOpt.description : (record.description || record.id_item || 'N/A');
 }
 
+// Llena Saisie con los datos de una línea del historial (al modificarla o al duplicarla)
+function fillFormFromRecord(record, { keepDate = true } = {}) {
+    // La fecha de la línea, o la de hoy al duplicar
+    const targetDate = keepDate ? (record.fecha || record.date) : localDateString(new Date());
+    const parsedDate = targetDate ? parseRecordDate(targetDate) : null;
+    if (elements.dateInput && parsedDate && !isNaN(parsedDate)) {
+        elements.dateInput.value = localDateString(parsedDate);
+        updateDateDisplay();
+    }
+    setLocataireAndEtage(record.locataire, record.etage);
+    if (elements.tacheSelect) {
+        elements.tacheSelect.value = record.tache;
+        elements.tacheSelect.dispatchEvent(new Event('change'));
+    }
+    if (elements.numTacheInput) elements.numTacheInput.value = record.num_tache || "";
+    if (elements.numBonInput) elements.numBonInput.value = record.num_bon || "";
+    if (elements.numSoumissionInput) elements.numSoumissionInput.value = record.num_soumission || "";
+    refreshNumberHints();
+    setPoint(record.zone, record.num_point);
+    
+    let recordCat = record.categorie || "";
+    let recordDesc = record.description || "";
+    
+    if (record.id_item) {
+        const foundOpt = store.appOptions.opciones.find(opt => opt.id === record.id_item);
+        if (foundOpt) {
+            recordCat = foundOpt.categorie || recordCat;
+            recordDesc = foundOpt.description || recordDesc;
+        }
+    }
+
+    if (elements.catSelect) {
+        elements.catSelect.value = recordCat;
+        elements.catSelect.dispatchEvent(new Event('change'));
+    }
+    if (elements.descSelect) {
+        selectDescription(recordDesc, record.id_item || "");
+        elements.descSelect.dispatchEvent(new Event('change'));
+
+        // Set ID explicitly after description triggers
+        if (elements.idInput) {
+            elements.idInput.value = record.id_item || "";
+        }
+    } else if (elements.idInput) {
+        elements.idInput.value = record.id_item || "";
+    }
+
+    if (elements.quantiteInput) elements.quantiteInput.value = record.quantite || 1;
+    if (elements.noteInput) elements.noteInput.value = record.note || "";
+}
+
+// Duplicar: Saisie se abre con los datos de la línea y la fecha de hoy; se guarda como una línea nueva
+export function duplicateRecord(uuid) {
+    const record = store.getAllRecords().find(r => r.uuid === uuid);
+    if (!record || !elements.form) return false;
+    if (store.editingRecordUuid) {
+        setActiveView('view-registro');
+        showToast("Terminez ou annulez la modification en cours avant de dupliquer une ligne.", 'error');
+        return false;
+    }
+    setActiveView('view-registro');
+    fillFormFromRecord(record, { keepDate: false });
+    scheduleDraftSave();
+    showToast("Copie prête, avec la date d'aujourd'hui. Vérifiez puis enregistrez.", 'success');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return true;
+}
+
 function historyActionsHtml(r) {
     const pendingLabel = r.isPending ? 'En attente de synchronisation' : 'Synchronisé';
     const syncStyle = r.isPending
@@ -838,6 +906,9 @@ function historyActionsHtml(r) {
                 <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1rem;">${r.isPending ? 'cloud_upload' : 'cloud_done'}</span>
             </div>
             ${r.uuid ? `
+            <button type="button" class="icon-btn duplicate-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); color: var(--primary); padding: 0; display: flex; align-items: center; justify-content: center;" title="Dupliquer" aria-label="Dupliquer cet enregistrement">
+                <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.15rem;">content_copy</span>
+            </button>
             <button type="button" class="icon-btn edit-btn" data-uuid="${escapeHtml(r.uuid)}" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); color: var(--primary); padding: 0; display: flex; align-items: center; justify-content: center;" title="Modifier" aria-label="Modifier cet enregistrement">
                 <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.15rem;">edit</span>
             </button>
@@ -1147,6 +1218,10 @@ export function renderHistory() {
         });
     });
 
+    elements.historyContainer.querySelectorAll('.duplicate-btn').forEach(btn => {
+        btn.addEventListener('click', () => duplicateRecord(btn.getAttribute('data-uuid')));
+    });
+
     // Agregar eventos a botones de editar
     const editBtns = elements.historyContainer.querySelectorAll('.edit-btn');
     editBtns.forEach(btn => {
@@ -1159,53 +1234,7 @@ export function renderHistory() {
                 // Switch view to saisie (registro)
                 setActiveView('view-registro');
                 
-                // Populate form
-                const targetDate = record.fecha || record.date;
-                const parsedDate = targetDate ? parseRecordDate(targetDate) : null;
-                if (elements.dateInput && parsedDate && !isNaN(parsedDate)) {
-                    elements.dateInput.value = localDateString(parsedDate);
-                    updateDateDisplay();
-                }
-                setLocataireAndEtage(record.locataire, record.etage);
-                if (elements.tacheSelect) {
-                    elements.tacheSelect.value = record.tache;
-                    elements.tacheSelect.dispatchEvent(new Event('change'));
-                }
-                if (elements.numTacheInput) elements.numTacheInput.value = record.num_tache || "";
-                if (elements.numBonInput) elements.numBonInput.value = record.num_bon || "";
-                if (elements.numSoumissionInput) elements.numSoumissionInput.value = record.num_soumission || "";
-                refreshNumberHints();
-                setPoint(record.zone, record.num_point);
-                
-                let recordCat = record.categorie || "";
-                let recordDesc = record.description || "";
-                
-                if (record.id_item) {
-                    const foundOpt = store.appOptions.opciones.find(opt => opt.id === record.id_item);
-                    if (foundOpt) {
-                        recordCat = foundOpt.categorie || recordCat;
-                        recordDesc = foundOpt.description || recordDesc;
-                    }
-                }
-
-                if (elements.catSelect) {
-                    elements.catSelect.value = recordCat;
-                    elements.catSelect.dispatchEvent(new Event('change'));
-                }
-                if (elements.descSelect) {
-                    selectDescription(recordDesc, record.id_item || "");
-                    elements.descSelect.dispatchEvent(new Event('change'));
-
-                    // Set ID explicitly after description triggers
-                    if (elements.idInput) {
-                        elements.idInput.value = record.id_item || "";
-                    }
-                } else if (elements.idInput) {
-                    elements.idInput.value = record.id_item || "";
-                }
-
-                if (elements.quantiteInput) elements.quantiteInput.value = record.quantite || 1;
-                if (elements.noteInput) elements.noteInput.value = record.note || "";
+                fillFormFromRecord(record);
                 
                 // Change submit button text
                 const submitBtn = elements.form.querySelector('button[type="submit"]');
