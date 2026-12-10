@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -532,7 +532,8 @@ function showNewPointForm() {
             hint.textContent = `${code}${existing.emplacement ? ` · ${existing.emplacement}` : ''} existe déjà (pas encore sur le plan) : il sera placé ici.`;
             hint.classList.add('is-code');
         } else {
-            hint.textContent = `Nouveau point : ${code}${num.dataset.auto === '1' ? ' (numéro suivant)' : ''}`;
+            const from = article.dataset.auto === '1' ? article.dataset.from : '';
+            hint.textContent = `Nouveau point : ${code}${num.dataset.auto === '1' ? ' (numéro suivant)' : ''}${from ? ` · article de ${from} proposé` : ''}`;
             hint.classList.add('is-code');
         }
         // Un punto ya registrado conserva sus datos (se corrigen con Modifier)
@@ -567,8 +568,34 @@ function showNewPointForm() {
         num.value = next;
         num.dataset.auto = next ? '1' : '';
     };
-    zone.addEventListener('input', () => { suggestNumber(); refresh(); });
-    zone.addEventListener('change', () => { zone.value = normalizeZone(zone.value); suggestNumber(); refresh(); });
+    // Artículo propuesto: el del punto anterior de la zona (categoría, artículo y cantidad); si se elige otro, se respeta
+    const quantityInput = $('plan-quantite');
+    const suggestArticle = () => {
+        if (article.value && article.dataset.auto !== '1') return;
+        const template = zoneArticleTemplate(store.getPoints(), etage, zone.value);
+        if (!template) {
+            if (article.dataset.auto === '1') {
+                article.value = '';
+                if (quantityInput) quantityInput.value = '';
+            }
+            article.dataset.auto = '';
+            article.dataset.from = '';
+            return;
+        }
+        if (template.categorie && [...category.options].some(opt => opt.value === template.categorie)) category.value = template.categorie;
+        fillArticles();
+        const match = [...article.options].find(opt => template.id_item && opt.dataset.id === template.id_item)
+            || [...article.options].find(opt => template.description && opt.dataset.description === template.description);
+        if (!match) return;
+        match.selected = true;
+        if (quantityInput && template.quantite !== '') quantityInput.value = template.quantite;
+        article.dataset.auto = '1';
+        article.dataset.from = template.point;
+    };
+    category.addEventListener('change', () => { article.dataset.auto = ''; refresh(); });
+    article.addEventListener('change', () => { article.dataset.auto = ''; refresh(); });
+    zone.addEventListener('input', () => { suggestNumber(); suggestArticle(); refresh(); });
+    zone.addEventListener('change', () => { zone.value = normalizeZone(zone.value); suggestNumber(); suggestArticle(); refresh(); });
     num.addEventListener('input', () => { num.dataset.auto = ''; refresh(); });
     num.addEventListener('change', () => { num.value = normalizePointNumber(num.value); refresh(); });
     $('plan-new-form').addEventListener('submit', async (event) => {
@@ -592,6 +619,7 @@ function showNewPointForm() {
     });
     if (lastNewZone[etage]) zone.value = lastNewZone[etage];
     suggestNumber();
+    suggestArticle();
     refresh();
     zone.focus({ preventScroll: true });
     revealPanel();

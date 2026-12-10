@@ -311,6 +311,30 @@ export async function deleteRecord(uuid) {
 }
 
 // [FIX G-2] Se verifica la respuesta del servidor — antes se asumía éxito siempre
+// Cambia la zona o el número de los reemplazos de un punto (al renombrarlo): cada línea pasa al código
+// nuevo con todos sus otros datos intactos. Devuelve cuántas líneas se movieron; si una falla, se detiene
+// y lanza el error con las movidas hasta ahí en error.moved.
+export async function moveRecordsToPoint(oldCode, { zone, num_point, point }) {
+    const target = String(oldCode ?? '').trim().toUpperCase();
+    const lines = store.getAllRecords().filter(r => String(r.point ?? '').trim().toUpperCase() === target);
+    let moved = 0;
+    for (const line of lines) {
+        const { isPending, ...rest } = line;
+        const updated = { ...rest, fecha: rest.fecha || rest.date, zone, num_point, point };
+        try {
+            if (store.apiUrl && !isPending && !store.isPendingRecord(line.uuid)) {
+                await postToApi({ action: 'editRecord', uuid: line.uuid, record: updated });
+            }
+            store.editRecordLocally(line.uuid, updated);
+            moved += 1;
+        } catch (error) {
+            error.moved = moved;
+            throw error;
+        }
+    }
+    return moved;
+}
+
 export async function editRecord(uuid, updatedRecord) {
     // Un registro pendiente o del modo de prueba solo existe en este dispositivo
     if (!store.apiUrl || store.isPendingRecord(uuid)) {

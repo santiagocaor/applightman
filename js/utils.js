@@ -315,6 +315,20 @@ export function nextPointNumber(records, etage, zone) {
     return normalizePointNumber(String((used.length ? Math.max(...used) : 0) + 1));
 }
 
+// Artículo del punto anterior de la zona (el de número más alto que tenga artículo): al crear
+// varios puntos seguidos en una zona suelen llevar la misma categoría, artículo y cantidad.
+// null si la zona aún no tiene ninguno.
+export function zoneArticleTemplate(points, etage, zone) {
+    const floor = String(etage ?? '').trim();
+    const z = normalizeZone(zone);
+    if (!floor || !z) return null;
+    const candidates = (points || []).filter(point => String(point.etage ?? '').trim() === floor
+        && normalizeZone(point.zone) === z && (point.id_item || point.description));
+    if (candidates.length === 0) return null;
+    const last = candidates.sort((a, b) => naturalCompare(normalizePointNumber(b.num_point), normalizePointNumber(a.num_point)))[0];
+    return { point: last.point, categorie: last.categorie || '', id_item: last.id_item || '', description: last.description || '', quantite: last.quantite ?? '' };
+}
+
 // Fecha (AAAA-MM-DD) del primer registro con zona o punto: desde ahí se empezó a ubicar los cambios.
 // Vacío si todavía no hay ninguno.
 export function locationTrackingStart(records) {

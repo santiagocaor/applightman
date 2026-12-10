@@ -2,8 +2,9 @@
 import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
+import * as api from './api.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,7 +44,8 @@ function allLocated() {
 }
 
 function currentCode() {
-    return pointCode(els.etage?.value, els.zone?.value, els.num?.value);
+    const etage = editingCode ? (store.findPoint(editingCode)?.etage ?? els.etage?.value) : els.etage?.value;
+    return pointCode(etage, els.zone?.value, els.num?.value);
 }
 
 function fillDatalist(list, values) {
@@ -115,8 +117,51 @@ function suggestNumber() {
     els.num.dataset.auto = next ? '1' : '';
 }
 
+// Artículo propuesto: el del punto anterior de la zona; si se elige otro, se respeta
+function suggestArticle() {
+    if (!els.description || editingCode) return;
+    if (els.description.value && els.description.dataset.auto !== '1') return;
+    const template = zoneArticleTemplate(store.getPoints(), els.etage ? els.etage.value : '', els.zone ? els.zone.value : '');
+    if (!template) {
+        if (els.description.dataset.auto === '1') {
+            els.description.value = '';
+            if (els.quantite) els.quantite.value = '';
+        }
+        els.description.dataset.auto = '';
+        els.description.dataset.from = '';
+        return;
+    }
+    if (els.categorie && template.categorie && [...els.categorie.options].some(opt => opt.value === template.categorie)) els.categorie.value = template.categorie;
+    fillArticleOptions();
+    selectArticle(template.id_item, template.description);
+    if (!els.description.value) return;
+    if (els.quantite && template.quantite !== '') els.quantite.value = template.quantite;
+    els.description.dataset.auto = '1';
+    els.description.dataset.from = template.point;
+}
+
 function updateCodeHint() {
     if (!els.hint) return;
+    if (editingCode) {
+        const renamed = currentCode();
+        const taken = renamed && renamed !== editingCode ? store.findPoint(renamed) : null;
+        els.hint.classList.remove('is-code', 'field-warning');
+        if (!renamed) {
+            els.hint.textContent = 'Indiquez la zone et le numéro.';
+            els.hint.classList.add('field-warning');
+        } else if (taken) {
+            els.hint.textContent = `Le point ${renamed} existe déjà : choisissez un autre numéro.`;
+            els.hint.classList.add('field-warning');
+        } else if (renamed !== editingCode) {
+            els.hint.textContent = `Nouveau code : ${editingCode} → ${renamed} (l'historique suit)`;
+            els.hint.classList.add('is-code');
+        } else {
+            els.hint.textContent = `Point : ${editingCode}`;
+            els.hint.classList.add('is-code');
+        }
+        els.openExisting?.classList.add('hidden-field');
+        return;
+    }
     const code = currentCode();
     const existing = code && !editingCode ? store.findPoint(code) : null;
     els.hint.classList.remove('is-code', 'field-warning');
@@ -124,7 +169,8 @@ function updateCodeHint() {
         els.hint.textContent = `Le point ${code} existe déjà${existing.emplacement ? ` (${existing.emplacement})` : ''}.`;
         els.hint.classList.add('field-warning');
     } else if (code) {
-        els.hint.textContent = `Point : ${code}${els.num?.dataset.auto === '1' ? ' (numéro suivant)' : ''}`;
+        const from = els.description?.dataset.auto === '1' ? els.description.dataset.from : '';
+        els.hint.textContent = `Point : ${code}${els.num?.dataset.auto === '1' ? ' (numéro suivant)' : ''}${from ? ` · article de ${from} proposé` : ''}`;
         els.hint.classList.add('is-code');
     } else {
         els.hint.textContent = '';
@@ -141,8 +187,8 @@ function setMode(code) {
     if (cancelText) cancelText.textContent = editing ? 'Annuler la modification' : 'Fermer';
     $('pt-form-help')?.classList.toggle('hidden-field', editing);
     els.actifGroup?.classList.toggle('hidden-field', !editing);
-    // Al corregir, el código no cambia: los reemplazos ya registrados apuntan a él
-    [els.etage, els.zone, els.num].forEach(input => { if (input) input.disabled = editing; });
+    // Al corregir, el piso no cambia; la zona y el número sí (renombra el punto y mueve su historial)
+    if (els.etage) els.etage.disabled = editing;
 }
 
 function resetForm(keepPlace = true) {
@@ -156,8 +202,10 @@ function resetForm(keepPlace = true) {
         if (els.zone) els.zone.value = zone;
     }
     if (els.num) els.num.dataset.auto = '';
+    if (els.description) els.description.dataset.auto = '';
     fillArticleOptions();
     suggestNumber();
+    suggestArticle();
     refreshFormLists();
     updateCodeHint();
 }
@@ -189,6 +237,7 @@ export function editPoint(code) {
         els.num.value = point.num_point;
         els.num.dataset.auto = '';
     }
+    if (els.description) els.description.dataset.auto = '';
     if (els.emplacement) els.emplacement.value = point.emplacement;
     if (els.categorie) els.categorie.value = point.categorie;
     fillArticleOptions();
@@ -200,11 +249,74 @@ export function editPoint(code) {
     showForm();
 }
 
+// Cambiar la zona o el número de un punto: el punto pasa al código nuevo con sus datos y su posición,
+// y sus reemplazos se mueven con él. Al final se borra el código antiguo (la hoja solo lo borra si
+// ya no le quedan reemplazos).
+async function renamePoint(oldCode, newCode) {
+    const previous = store.findPoint(oldCode);
+    if (!previous) return;
+    if (!newCode) {
+        ui.showToast('Indiquez la zone et le numéro du point.', 'warning');
+        return;
+    }
+    if (store.findPoint(newCode)) {
+        ui.showToast(`Le point ${newCode} existe déjà : choisissez un autre numéro.`, 'warning');
+        return;
+    }
+    const lines = pointHistory(store.getAllRecords(), oldCode).length;
+    if (lines > 0 && store.apiUrl && !navigator.onLine) {
+        ui.showToast('Connectez-vous pour changer le code : ses remplacements doivent être déplacés dans la feuille.', 'warning');
+        return;
+    }
+    const ok = await ui.showConfirm(
+        `Changer ${oldCode} en ${newCode} ?${lines ? ` ${lines > 1 ? `Ses ${lines} remplacements suivront` : 'Son remplacement suivra'} le nouveau code.` : ''}`,
+        { confirmLabel: 'Changer le code', cancelLabel: 'Annuler', icon: 'edit' }
+    );
+    if (!ok) return;
+    const zone = normalizeZone(els.zone?.value);
+    const num = normalizePointNumber(els.num?.value);
+    const article = els.description?.selectedOptions[0];
+    const quantity = Number(els.quantite?.value);
+    const point = {
+        ...previous,
+        point: newCode,
+        zone,
+        num_point: num,
+        emplacement: String(els.emplacement?.value ?? '').trim(),
+        categorie: article?.dataset.categorie || (els.categorie ? els.categorie.value : ''),
+        id_item: article?.dataset.id || '',
+        description: article?.dataset.description || '',
+        quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : '',
+        actif: els.actif ? els.actif.value : 'Oui',
+        note: String(els.note?.value ?? '').trim()
+    };
+    delete point.isPending;
+    ui.showLoader(`Changement de ${oldCode} en ${newCode}...`);
+    try {
+        await api.moveRecordsToPoint(oldCode, { zone, num_point: num, point: newCode });
+    } catch (error) {
+        ui.hideLoader();
+        ui.showToast(`Changement interrompu (${error.message}) : ${error.moved || 0} remplacement(s) déplacé(s) sur ${lines}. Réessayez plus tard.`, 'error', { duration: 8000 });
+        api.refreshViews();
+        return;
+    }
+    ui.hideLoader();
+    store.savePoint(point);
+    store.deletePoint(oldCode);
+    if (openCode === oldCode) openCode = newCode;
+    ui.showToast(`Point ${oldCode} renommé en ${newCode}.`, 'success');
+    if (navigator.vibrate) navigator.vibrate([120]);
+    closeForm();
+    refreshPointViews();
+    plan.renderPlanMarkers();
+}
+
 async function onSubmit(event) {
     event.preventDefault();
     const etage = els.etage ? els.etage.value : '';
     const zone = normalizeZone(els.zone?.value);
     const num = normalizePointNumber(els.num?.value);
+    const renamed = editingCode ? currentCode() : '';
     const code = editingCode || pointCode(etage, zone, num);
     const emplacement = String(els.emplacement?.value ?? '').trim();
 
@@ -214,6 +326,10 @@ async function onSubmit(event) {
     }
     if (!editingCode && store.findPoint(code)) {
         ui.showToast(`Le point ${code} existe déjà : ouvrez-le pour le modifier.`, 'warning');
+        return;
+    }
+    if (editingCode && renamed !== editingCode) {
+        await renamePoint(editingCode, renamed);
         return;
     }
     const article = els.description?.selectedOptions[0];
@@ -488,13 +604,19 @@ export function setPointsSupport(supported) {
 export function initPoints() {
     if (!els.form) return;
     els.form.addEventListener('submit', onSubmit);
-    els.etage?.addEventListener('change', () => { suggestNumber(); refreshFormLists(); updateCodeHint(); });
-    els.zone?.addEventListener('input', () => { suggestNumber(); refreshFormLists(); updateCodeHint(); });
-    els.zone?.addEventListener('change', () => { els.zone.value = normalizeZone(els.zone.value); suggestNumber(); refreshFormLists(); updateCodeHint(); });
+    els.etage?.addEventListener('change', () => { suggestNumber(); suggestArticle(); refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('input', () => { suggestNumber(); suggestArticle(); refreshFormLists(); updateCodeHint(); });
+    els.zone?.addEventListener('change', () => { els.zone.value = normalizeZone(els.zone.value); suggestNumber(); suggestArticle(); refreshFormLists(); updateCodeHint(); });
     els.num?.addEventListener('input', () => { els.num.dataset.auto = ''; updateCodeHint(); });
     els.num?.addEventListener('change', () => { els.num.value = normalizePointNumber(els.num.value); updateCodeHint(); });
-    els.categorie?.addEventListener('change', fillArticleOptions);
+    els.categorie?.addEventListener('change', () => {
+        if (els.description) els.description.dataset.auto = '';
+        fillArticleOptions();
+        updateCodeHint();
+    });
     els.description?.addEventListener('change', () => {
+        els.description.dataset.auto = '';
+        updateCodeHint();
         const category = els.description.selectedOptions[0]?.dataset.categorie;
         if (category && els.categorie && els.categorie.value !== category) {
             els.categorie.value = category;

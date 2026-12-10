@@ -16,6 +16,7 @@ import {
     pointCategoryColor,
     pointAfterReferenceChange,
     nextPointNumber,
+    zoneArticleTemplate,
     normalizePointRow,
     isPointActive,
     pointHistory,
@@ -1023,4 +1024,16 @@ test('nextPointNumber propone el número que sigue al mayor de la zona', () => {
     assert.equal(nextPointNumber(rows, '9', 'Z99'), '01');
     assert.equal(nextPointNumber(rows, '9', ''), '');
     assert.equal(nextPointNumber(rows, '', 'Z36'), '');
+});
+
+test('zoneArticleTemplate propone el artículo del punto anterior de la zona', () => {
+    const pts = [
+        { point: '9-Z36-02', etage: '9', zone: 'Z36', num_point: '02', categorie: 'PL', id_item: 'PL-02', description: 'PL-S 9W', quantite: 2 },
+        { point: '9-Z36-10', etage: '9', zone: 'Z36', num_point: '10', categorie: 'LED', id_item: 'LD-15', description: 'LED A19', quantite: 1 },
+        { point: '9-Z36-11', etage: '9', zone: 'Z36', num_point: '11', categorie: '', id_item: '', description: '', quantite: '' },
+        { point: '8-Z36-20', etage: '8', zone: 'Z36', num_point: '20', categorie: 'PL', id_item: 'PL-30', description: 'PL26', quantite: 4 }
+    ];
+    assert.deepEqual(zoneArticleTemplate(pts, '9', 'z36'), { point: '9-Z36-10', categorie: 'LED', id_item: 'LD-15', description: 'LED A19', quantite: 1 });
+    assert.equal(zoneArticleTemplate(pts, '9', 'Z99'), null);
+    assert.equal(zoneArticleTemplate(pts, '', 'Z36'), null);
 });
