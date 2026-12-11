@@ -76,6 +76,9 @@ let imageUrl = '';
 let zoom = 1;
 let pinch = null;
 let lastPinchEnd = 0;
+// Mouse: arrastrar el plano para desplazarlo (la « manito » de Acrobat)
+let pan = null;
+let lastPanEnd = 0;
 // null; { type: 'new' } para colocar un punto; { type: 'move', code } para mover uno
 let mode = null;
 let pendingPosition = null;
@@ -352,6 +355,7 @@ export function renderPlanMarkers() {
     renderProjection();
     placeHandle();
     updatePlanGrid();
+    updatePanCursor();
     renderLoupeDots();
     renderLoupe();
     renderUnplaced();
@@ -1029,6 +1033,8 @@ function onCanvasClick(event) {
     if (Date.now() - lastPinchEnd < 400) return;
     // Tocar o soltar el punto en espera no lo cambia de lugar
     if (event.target.closest('#plan-pending, #plan-handle') || Date.now() - lastDragEnd < 400) return;
+    // Soltar el mouse después de arrastrar el plano no coloca ni abre nada
+    if (Date.now() - lastPanEnd < 300) return;
     const marker = event.target.closest('.plan-marker[data-code]');
     if (!mode) {
         if (marker) showDetail(marker.dataset.code);
@@ -1271,6 +1277,15 @@ function setZoom(next, anchor = null) {
     if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
     updatePlanGrid();
     renderLoupe();
+    updatePanCursor();
+}
+
+// La manito solo aparece cuando hay plano escondido que recorrer
+function updatePanCursor() {
+    const viewport = els.viewport;
+    if (!viewport) return;
+    const pannable = viewport.scrollWidth > viewport.clientWidth + 1 || viewport.scrollHeight > viewport.clientHeight + 1;
+    viewport.classList.toggle('can-pan', pannable);
 }
 
 const touchDistance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
@@ -1299,6 +1314,38 @@ function initGestures() {
     };
     viewport.addEventListener('touchend', endPinch);
     viewport.addEventListener('touchcancel', endPinch);
+    // Computadora: arrastrar con el botón izquierdo desplaza el plano; un clic sin mover sigue colocando o abriendo el punto
+    viewport.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        if (event.target.closest('#plan-pending, #plan-handle, button, input, select, textarea, a')) return;
+        if (!viewport.classList.contains('can-pan')) return;
+        // Sin esto el navegador arrastra la imagen o selecciona texto
+        event.preventDefault();
+        pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
+    });
+    viewport.addEventListener('pointermove', (event) => {
+        if (!pan || event.pointerId !== pan.id) return;
+        const dx = event.clientX - pan.x;
+        const dy = event.clientY - pan.y;
+        if (!pan.moved) {
+            if (Math.abs(dx) + Math.abs(dy) < 5) return;
+            pan.moved = true;
+            viewport.setPointerCapture?.(event.pointerId);
+            viewport.classList.add('panning');
+        }
+        viewport.scrollLeft = pan.left - dx;
+        viewport.scrollTop = pan.top - dy;
+    });
+    const endPan = (event) => {
+        if (!pan || event.pointerId !== pan.id) return;
+        if (pan.moved) lastPanEnd = Date.now();
+        pan = null;
+        viewport.classList.remove('panning');
+    };
+    viewport.addEventListener('pointerup', endPan);
+    viewport.addEventListener('pointercancel', endPan);
+    window.addEventListener('resize', updatePanCursor);
+    els.image?.addEventListener('load', updatePanCursor);
     // Computadora: Ctrl + rueda (o pellizco en el trackpad)
     viewport.addEventListener('wheel', (event) => {
         if (!event.ctrlKey) return;

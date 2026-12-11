@@ -2602,6 +2602,18 @@ input.input-warning {
     cursor: crosshair;
 }
 
+/* Mouse: la manito indica que se puede arrastrar el plano; al arrastrar se cierra */
+.plan-viewport.can-pan .plan-canvas:not(.placing) {
+    cursor: grab;
+}
+
+.plan-viewport.panning,
+.plan-viewport.panning .plan-canvas,
+.plan-viewport.panning .plan-marker {
+    cursor: grabbing !important;
+    user-select: none;
+}
+
 .plan-canvas img {
     display: block;
     width: 100%;
@@ -3312,12 +3324,13 @@ input.input-warning {
     100% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(219, 39, 119, 0); }
 }
 
-/* Sin animaciones: un anillo fijo */
+/* Aunque el sistema tenga las animaciones desactivadas (Windows/macOS), los puntos cambiados siguen latiendo:
+   es información, no decoración, y el ojo de la leyenda permite apagarlo */
 @media (prefers-reduced-motion: reduce) {
     .plan-marker.recent,
     .plan-legend-pulse {
-        animation: none;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(219, 39, 119, 0.6);
+        animation-duration: 1.6s !important;
+        animation-iteration-count: infinite !important;
     }
 }
 
