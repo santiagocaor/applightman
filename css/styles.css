@@ -4108,3 +4108,168 @@ body.plan-expanded #view-points.active {
     margin: 0 0 0.75rem;
     min-height: 44px;
 }
+
+/* --- Inventaire par étage --- */
+.inv-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.inv-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+}
+
+.inv-tile-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.inv-tile-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-tile-sub {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.inv-selection {
+    margin: 0.6rem 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+#inv-plan-status:empty {
+    display: none;
+}
+
+.inv-plan {
+    position: relative;
+    margin-top: 0.9rem;
+}
+
+.inv-viewport {
+    max-height: 60vh;
+}
+
+.inv-zoom {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    gap: 0.35rem;
+}
+
+.inv-zoom .pc-tool {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+    background: var(--bg-card);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.inv-zoom .pc-tool:disabled {
+    opacity: 0.45;
+}
+
+#inv-plan-note:empty {
+    display: none;
+}
+
+.inv-table-title {
+    margin: 1.2rem 0 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-table th,
+.inv-table td {
+    padding: 0.45rem 0.25rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    text-align: right;
+    font-weight: 400;
+    color: var(--text-primary);
+}
+
+.inv-table th:first-child {
+    text-align: left;
+    width: 100%;
+}
+
+.inv-table thead th {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.inv-table td {
+    padding-left: 0.9rem;
+    white-space: nowrap;
+}
+
+.inv-table tfoot th,
+.inv-table tfoot td {
+    font-weight: 700;
+    border-bottom: none;
+}
+
+.inv-row-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.inv-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.inv-dot {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.inv-table tbody tr.active th,
+.inv-table tbody tr.active td {
+    font-weight: 700;
+    background: color-mix(in srgb, var(--border-color) 35%, transparent);
+}

@@ -3,7 +3,8 @@ import * as store from './store.js';
 import * as ui from './ui.js';
 import * as plan from './plan.js';
 import * as api from './api.js';
-import { openSection } from './accordion.js';
+import { openSection, isSectionOpen } from './accordion.js';
+import * as inventory from './inventory.js';
 import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -595,6 +596,7 @@ export function refreshPointViews() {
     updateCodeHint();
     renderPointsList();
     renderProblems();
+    if (isSectionOpen('inventory-card')) inventory.renderInventory();
 }
 
 export function setPointsSupport(supported) {

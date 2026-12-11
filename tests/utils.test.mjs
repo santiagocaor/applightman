@@ -1037,3 +1037,26 @@ test('zoneArticleTemplate propone el artículo del punto anterior de la zona', (
     assert.equal(zoneArticleTemplate(pts, '9', 'Z99'), null);
     assert.equal(zoneArticleTemplate(pts, '', 'Z36'), null);
 });
+
+test('floorInventory : totaux par étage, catégorie et description', async () => {
+    const { floorInventory } = await import('../js/utils.js');
+    const pts = [
+        { point: '9-Z1-01', etage: '9', categorie: 'LED', description: 'A19', quantite: '4' },
+        { point: '9-Z1-02', etage: '9', categorie: 'LED', description: 'A19', quantite: 2 },
+        { point: '9-Z1-03', etage: '9', categorie: 'LED', description: 'PAR30', quantite: '1' },
+        { point: '9-Z2-01', etage: '9', categorie: 'PL', description: 'PL-C', quantite: '' },
+        { point: '9-Z2-02', etage: '9', categorie: 'PL', description: 'PL-C', quantite: '3', actif: 'Non' },
+        { point: '10-Z1-01', etage: '10', categorie: 'LED', description: 'A19', quantite: '9' }
+    ];
+    const all = floorInventory(pts, '9');
+    assert.deepEqual(all.total, { points: 4, lights: 7 });
+    assert.deepEqual(all.byCategory.map(r => [r.name, r.points, r.lights]), [['LED', 3, 7], ['PL', 1, 0]]);
+    assert.equal(all.missingQuantity, 1);
+    const led = floorInventory(pts, '9', { category: 'LED' });
+    assert.deepEqual(led.selection, { points: 3, lights: 7 });
+    assert.deepEqual(led.byDescription.map(r => [r.name, r.points, r.lights]), [['A19', 2, 6], ['PAR30', 1, 1]]);
+    const a19 = floorInventory(pts, '9', { category: 'LED', description: 'A19' });
+    assert.deepEqual(a19.selection, { points: 2, lights: 6 });
+    assert.deepEqual(a19.items.map(p => p.point), ['9-Z1-01', '9-Z1-02']);
+    assert.deepEqual(floorInventory(pts, '').total, { points: 0, lights: 0 });
+});
