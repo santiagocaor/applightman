@@ -1169,3 +1169,13 @@ export function floorInventory(points, etage, { category = '', description = '' 
         descriptionOf: descOf
     };
 }
+
+// Documento de un reemplazo en las fichas: el tipo (« Bon de travail ») y debajo su número
+export function docHtml(doc, fallbackText = '') {
+    const icon = '<span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>';
+    if (doc && doc.number) {
+        return `<span class="pc-doc">${icon}<span class="pc-doc-text"><span class="pc-doc-kind">${escapeHtml(DOC_LABELS[doc.kind])}</span><span class="pc-doc-num">${escapeHtml(doc.number)}</span></span></span>`;
+    }
+    const text = doc ? DOC_LABELS[doc.kind] : fallbackText;
+    return text ? `<span class="pc-doc">${icon}<span class="pc-doc-text">${escapeHtml(text)}</span></span>` : '';
+}

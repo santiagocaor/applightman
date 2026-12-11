@@ -1,5 +1,5 @@
 // js/ui.js
-import { pointCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
+import { pointCategoryColor, docHtml, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -960,7 +960,7 @@ function historyRowHtml(r, inGroup) {
     const top = inGroup ? '' : `
             <div class="hr-top">
                 <span class="hr-date">${escapeHtml(formatHistoryDate(r.fecha || r.date))}</span>
-                ${docText ? `<span class="pc-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}
+                ${docHtml(doc, docText)}
             </div>`;
 
     return `

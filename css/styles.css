@@ -2596,15 +2596,6 @@ input.input-warning {
     cursor: crosshair;
 }
 
-/* Con zoom, cada punto muestra su zona además del número (« Z24-05 ») */
-.plan-marker .mk-zone {
-    display: none;
-}
-
-.plan-canvas.zoom-labels .plan-marker .mk-zone {
-    display: inline;
-}
-
 /* Computadora: resumen del punto al pasar el mouse */
 .plan-tip {
     position: fixed;
@@ -3159,10 +3150,23 @@ input.input-warning {
 
 .pc-doc {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.3rem;
     font-size: 0.75rem;
     color: var(--text-secondary);
+}
+
+/* Tipo de documento arriba y su número debajo */
+.pc-doc-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+}
+
+.pc-doc-num {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .pc-doc .material-symbols-rounded {
