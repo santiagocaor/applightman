@@ -2602,6 +2602,18 @@ input.input-warning {
     cursor: crosshair;
 }
 
+/* Mouse: la manito indica que se puede arrastrar el plano; al arrastrar se cierra */
+.plan-viewport.can-pan .plan-canvas:not(.placing) {
+    cursor: grab;
+}
+
+.plan-viewport.panning,
+.plan-viewport.panning .plan-canvas,
+.plan-viewport.panning .plan-marker {
+    cursor: grabbing !important;
+    user-select: none;
+}
+
 .plan-canvas img {
     display: block;
     width: 100%;
