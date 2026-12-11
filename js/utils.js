@@ -1135,15 +1135,18 @@ export function pointAfterReferenceChange(point, record) {
 
 // Inventario de un piso: puntos activos, luces (suma de « Quantité ») y totales por categoría y descripción.
 // category / description vacíos = todas. byDescription se limita a la categoría elegida.
+// etage ALL_ETAGES = todo el edificio (byEtage da el total de cada piso).
+export const ALL_ETAGES = '*';
 export function floorInventory(points, etage, { category = '', description = '' } = {}) {
-    const floor = pointFloor(etage);
+    const all = etage === ALL_ETAGES;
+    const floor = all ? '' : pointFloor(etage);
     const catOf = point => String(point.categorie ?? '').trim() || 'Sans catégorie';
     const descOf = point => String(point.description ?? '').trim() || String(point.id_item ?? '').trim() || 'Sans description';
     const lightsOf = point => {
         const n = Number(String(point.quantite ?? '').replace(',', '.'));
         return Number.isFinite(n) && n > 0 ? n : 0;
     };
-    const onFloor = (points || []).filter(point => floor && pointFloor(point.etage) === floor && isPointActive(point));
+    const onFloor = (points || []).filter(point => (all ? pointFloor(point.etage) : floor && pointFloor(point.etage) === floor) && isPointActive(point));
     const group = (list, keyOf, extra = () => ({})) => {
         const map = new Map();
         list.forEach(point => {
@@ -1163,6 +1166,8 @@ export function floorInventory(points, etage, { category = '', description = '' 
         selection: { points: selected.length, lights: sum(selected) },
         byCategory: group(onFloor, catOf),
         byDescription: group(inCategory, descOf, point => ({ category: catOf(point) })),
+        byEtage: group(selected, point => String(point.etage ?? '').trim())
+            .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })),
         items: selected,
         missingQuantity: selected.filter(point => lightsOf(point) === 0).length,
         categoryOf: catOf,
