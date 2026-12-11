@@ -4277,3 +4277,15 @@ body.plan-expanded #view-points.active {
     font-weight: 700;
     background: color-mix(in srgb, var(--border-color) 35%, transparent);
 }
+
+/* « Par description » agrupado: fila de categoría con subtotal, descripciones debajo con sangría */
+.inv-table tr.inv-group th,
+.inv-table tr.inv-group td {
+    padding-top: 0.8rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--border-color) 22%, transparent);
+}
+
+.inv-table tr.inv-sub th .inv-row-btn {
+    padding-left: 1.1rem;
+}

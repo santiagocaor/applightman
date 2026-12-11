@@ -107,7 +107,7 @@ function renderSummary(inv) {
         ${inv.missingQuantity ? `<p class="field-warning">${plural(inv.missingQuantity, 'point')} sans quantité : ${inv.missingQuantity > 1 ? 'ils ne comptent' : 'il ne compte'} pas dans les lumières.</p>` : ''}`;
 }
 
-function tableHtml(title, rows, kind, total) {
+function tableHtml(title, rows, kind, total, groups = null) {
     if (!rows.length) return '';
     const selected = { category: filters.category, description: filters.description }[kind] ?? '';
     const header = { category: 'Catégorie', description: 'Description', etage: 'Étage' }[kind];
@@ -115,7 +115,7 @@ function tableHtml(title, rows, kind, total) {
         <h3 class="inv-table-title">${escapeHtml(title)}</h3>
         <table class="inv-table">
             <thead><tr><th scope="col">${header}</th><th scope="col">Points</th><th scope="col">Lumières</th></tr></thead>
-            <tbody>${rows.map(r => {
+            <tbody>${groups ? groupedRowsHtml(rows, groups, selected) : rows.map(r => {
                 const dot = kind === 'etage' ? '' : `<span class="inv-dot" style="background: ${pointCategoryColor(kind === 'category' ? r.name : r.category)};" aria-hidden="true"></span>`;
                 const label = kind === 'etage' ? `Étage ${r.name}` : r.name;
                 const active = r.name === selected ? ' class="active"' : '';
@@ -125,13 +125,27 @@ function tableHtml(title, rows, kind, total) {
         </table>`;
 }
 
+// Descripciones agrupadas por categoría: una fila de categoría (con su subtotal) y debajo sus descripciones
+function groupedRowsHtml(rows, groups, selected) {
+    return groups.map(group => {
+        const items = rows.filter(r => r.category === group.name);
+        if (!items.length) return '';
+        const dot = `<span class="inv-dot" style="background: ${pointCategoryColor(group.name)};" aria-hidden="true"></span>`;
+        const head = `<tr class="inv-group"><th scope="rowgroup"><button type="button" class="inv-row-btn" data-inv-category="${escapeHtml(group.name)}">${dot}<span class="inv-name">${escapeHtml(group.name)}</span></button></th><td>${format(group.points)}</td><td>${format(group.lights)}</td></tr>`;
+        return head + items.map(r => {
+            const active = r.name === selected ? ' active' : '';
+            return `<tr class="inv-sub${active}"><th scope="row"><button type="button" class="inv-row-btn" data-inv-description="${escapeHtml(r.name)}" data-inv-cat="${escapeHtml(r.category)}"><span class="inv-name">${escapeHtml(r.name)}</span></button></th><td>${format(r.points)}</td><td>${format(r.lights)}</td></tr>`;
+        }).join('');
+    }).join('');
+}
+
 function renderTables(inv, inCategory) {
     const descTitle = filters.category ? `Par description — ${filters.category}` : 'Par description';
     const descTotal = { points: inCategory.selection.points, lights: inCategory.selection.lights };
     // Todo el edificio: además, cuánto hay en cada piso (de la selección); tocar un piso lo abre
     const etageTitle = filters.category || filters.description ? `Par étage — ${[filters.category, filters.description].filter(Boolean).join(' · ')}` : 'Par étage';
     const byEtage = els.etage.value ? '' : tableHtml(etageTitle, inv.byEtage, 'etage', inv.selection);
-    els.tables.innerHTML = tableHtml('Par catégorie', inv.byCategory, 'category', inv.total) + tableHtml(descTitle, inv.byDescription, 'description', descTotal) + byEtage;
+    els.tables.innerHTML = tableHtml('Par catégorie', inv.byCategory, 'category', inv.total) + tableHtml(descTitle, inv.byDescription, 'description', descTotal, filters.category ? null : inv.byCategory) + byEtage;
 }
 
 function renderMarkers(inv) {
