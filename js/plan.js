@@ -327,8 +327,10 @@ export function renderPlanMarkers() {
     const problems = new Map(points.currentProblemPoints().map(item => [item.code, item]));
     const showProblems = problemsEnabled();
     const placed = planPoints().filter(isPointPlaced);
-    // Filtro « solo remplazados »: al colocar o mover un punto se ven todos, para no encimar uno nuevo
-    const filterReplaced = onlyReplaced() && !mode;
+    // Filtro « solo remplazados »: al colocar o mover un punto se ven todos, para no encimar uno nuevo.
+    // En un piso sin ningún punto remplazado no se filtra (si no, el plano quedaría vacío y sin el ojo
+    // en la leyenda para volver a mostrarlos).
+    const filterReplaced = onlyReplaced() && !mode && placed.some(point => counts.has(point.point.toUpperCase()));
     const markers = placed.map(point => {
         const recent = counts.get(point.point.toUpperCase()) || 0;
         const problem = problems.get(point.point.toUpperCase());
