@@ -775,6 +775,42 @@
                 <p id="points-count" class="chart-note" aria-live="polite"></p>
                 <div id="points-list-container"></div>
             </div>
+
+            <div class="card acc-card collapsed" id="inventory-card">
+                <h2 class="acc-header"><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">inventory_2</span> <span class="acc-title">Inventaire par étage</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
+                <div class="form-group" style="margin-bottom: 0.75rem;">
+                    <label for="inv-etage">Étage</label>
+                    <select id="inv-etage"></select>
+                </div>
+                <div id="inv-body" class="hidden-field">
+                    <div class="form-group point-fields" style="margin-bottom: 0.75rem;">
+                        <div class="point-field">
+                            <label for="inv-category">Catégorie</label>
+                            <select id="inv-category"><option value="">Toutes</option></select>
+                        </div>
+                        <div class="point-field">
+                            <label for="inv-description">Description</label>
+                            <select id="inv-description"><option value="">Toutes</option></select>
+                        </div>
+                    </div>
+                    <div id="inv-summary" aria-live="polite"></div>
+                    <p id="inv-plan-status" class="chart-note" aria-live="polite"></p>
+                    <div id="inv-plan" class="inv-plan hidden-field">
+                        <div id="inv-viewport" class="plan-viewport inv-viewport">
+                            <div id="inv-canvas" class="plan-canvas">
+                                <img id="inv-image" alt="Plan de l'étage, points de la sélection" draggable="false">
+                                <div id="inv-markers" class="plan-markers"></div>
+                            </div>
+                        </div>
+                        <div class="inv-zoom">
+                            <button type="button" id="inv-zoom-out" class="pc-tool" aria-label="Dézoomer"><span aria-hidden="true" class="material-symbols-rounded">remove</span></button>
+                            <button type="button" id="inv-zoom-in" class="pc-tool" aria-label="Zoomer"><span aria-hidden="true" class="material-symbols-rounded">add</span></button>
+                        </div>
+                        <p id="inv-plan-note" class="chart-note"></p>
+                    </div>
+                    <div id="inv-tables"></div>
+                </div>
+            </div>
         </section>
 
         <!-- VIEW: NOTES -->

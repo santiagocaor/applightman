@@ -1132,3 +1132,40 @@ export function pointAfterReferenceChange(point, record) {
         quantite: Number.isFinite(quantity) && quantity > 0 ? quantity : point.quantite
     };
 }
+
+// Inventario de un piso: puntos activos, luces (suma de « Quantité ») y totales por categoría y descripción.
+// category / description vacíos = todas. byDescription se limita a la categoría elegida.
+export function floorInventory(points, etage, { category = '', description = '' } = {}) {
+    const floor = pointFloor(etage);
+    const catOf = point => String(point.categorie ?? '').trim() || 'Sans catégorie';
+    const descOf = point => String(point.description ?? '').trim() || String(point.id_item ?? '').trim() || 'Sans description';
+    const lightsOf = point => {
+        const n = Number(String(point.quantite ?? '').replace(',', '.'));
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const onFloor = (points || []).filter(point => floor && pointFloor(point.etage) === floor && isPointActive(point));
+    const group = (list, keyOf, extra = () => ({})) => {
+        const map = new Map();
+        list.forEach(point => {
+            const key = keyOf(point);
+            const row = map.get(key) || { name: key, points: 0, lights: 0, ...extra(point) };
+            row.points += 1;
+            row.lights += lightsOf(point);
+            map.set(key, row);
+        });
+        return [...map.values()].sort((a, b) => b.lights - a.lights || b.points - a.points || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+    };
+    const inCategory = category ? onFloor.filter(point => catOf(point) === category) : onFloor;
+    const selected = description ? inCategory.filter(point => descOf(point) === description) : inCategory;
+    const sum = list => list.reduce((total, point) => total + lightsOf(point), 0);
+    return {
+        total: { points: onFloor.length, lights: sum(onFloor) },
+        selection: { points: selected.length, lights: sum(selected) },
+        byCategory: group(onFloor, catOf),
+        byDescription: group(inCategory, descOf, point => ({ category: catOf(point) })),
+        items: selected,
+        missingQuantity: selected.filter(point => lightsOf(point) === 0).length,
+        categoryOf: catOf,
+        descriptionOf: descOf
+    };
+}

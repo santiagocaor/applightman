@@ -1128,6 +1128,13 @@ export async function placePointOnPlan(code) {
 }
 
 // ¿Hay plano para el piso de este punto? (según la última lista recibida)
+// Imagen del plano de un piso para otras secciones (Inventaire): la misma copia guardada en el aparato
+export async function planImageFor(etage) {
+    if (!plansFetched) await loadPlanList();
+    const plan = planForEtage(plans, etage);
+    return plan ? planBlob(plan) : null;
+}
+
 export function hasPlanFor(etage) {
     return Boolean(planForEtage(plans, etage));
 }
