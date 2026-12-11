@@ -331,10 +331,14 @@ export function renderPlanMarkers() {
     // En un piso sin ningún punto remplazado no se filtra (si no, el plano quedaría vacío y sin el ojo
     // en la leyenda para volver a mostrarlos).
     const filterReplaced = onlyReplaced() && !mode && placed.some(point => counts.has(point.point.toUpperCase()));
+    let hiddenCount = 0;
     const markers = placed.map(point => {
         const recent = counts.get(point.point.toUpperCase()) || 0;
         const problem = problems.get(point.point.toUpperCase());
-        if (filterReplaced && !recent && point.point !== selectedCode) return '';
+        if (filterReplaced && !recent && point.point !== selectedCode) {
+            hiddenCount++;
+            return '';
+        }
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
@@ -343,7 +347,7 @@ export function renderPlanMarkers() {
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
         return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge}${HOVER_TIPS ? '' : ` title="${escapeHtml(title)}"`} aria-label="Point ${escapeHtml(title)}">${label}</button>`;
     });
-    renderLegend(counts, placed, problems);
+    renderLegend(counts, placed, problems, hiddenCount);
     if (pendingPosition) {
         // En espera, el punto es una cruz fina: su centro es el lugar exacto. Al validar vuelve a ser su número.
         const moving = mode && mode.type === 'move' ? store.findPoint(mode.code) : null;
@@ -376,7 +380,7 @@ export function renderPlanMarkers() {
 
 // Leyenda: los puntos con reemplazos (laten) y los reemplazados 2 veces o más (llevan su número),
 // cada uno con su botón para mostrarlo u ocultarlo
-function renderLegend(counts, placed, problems) {
+function renderLegend(counts, placed, problems, hidden = 0) {
     if (!els.legend) return;
     const recent = placed.filter(point => counts.has(point.point.toUpperCase())).length;
     const repeated = placed.filter(point => problems.has(point.point.toUpperCase())).length;
@@ -387,7 +391,6 @@ function renderLegend(counts, placed, problems) {
     const parts = [];
     if (recent) {
         const on = onlyReplaced();
-        const hidden = placed.length - recent;
         const label = on ? 'Afficher tous les points' : 'Afficher seulement les points remplacés';
         parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)}${on && hidden ? ` <span class="plan-legend-note">(${hidden} autre${plural(hidden)} masqué${plural(hidden)})</span>` : ''}</span>
            <button type="button" class="plan-legend-toggle icon-only" data-replaced-toggle aria-pressed="${on}" title="${label}" aria-label="${label}">
@@ -424,6 +427,7 @@ function hidePanel() {
 function showDetail(code, scroll = true) {
     const point = store.findPoint(code);
     if (!point || !els.panel) return hidePanel();
+    const changed = selectedCode !== point.point;
     selectedCode = point.point;
     const history = pointHistory(store.getAllRecords(), point.point);
     const article = point.description || point.id_item;
@@ -455,7 +459,10 @@ function showDetail(code, scroll = true) {
             </div>
         </article>`;
     els.panel.classList.remove('hidden-field');
-    renderMarkerSelection();
+    // Con el filtro del ojo, el punto abierto se dibuja aunque no tenga reemplazos.
+    // Solo si cambió: renderPlanMarkers vuelve a llamar showDetail con el mismo punto
+    if (onlyReplaced() && changed) renderPlanMarkers();
+    else renderMarkerSelection();
     if (scroll) revealPanel();
 }
 
@@ -667,8 +674,11 @@ function finishPlacement(code) {
     pendingPosition = null;
     updatePlaceButton();
     els.canvas?.classList.remove('placing');
-    points.renderPointsList();
+    // Todas las secciones abiertas (lista, Inventaire, Non localisés) ven el punto recién colocado
+    points.refreshPointViews();
     if (series && continueSeries(code)) return;
+    // Seleccionado antes de dibujar: con el filtro del ojo, un punto sin reemplazos igual se ve
+    selectedCode = code;
     renderPlanMarkers();
     showDetail(code);
 }
@@ -1075,7 +1085,9 @@ async function onPanelClick(event) {
     if (action === 'close') {
         selectedCode = '';
         hidePanel();
-        renderMarkerSelection();
+        // Con el filtro del ojo, el punto sin reemplazos que estaba abierto vuelve a ocultarse
+        if (onlyReplaced()) renderPlanMarkers();
+        else renderMarkerSelection();
     } else if (action === 'cancel') {
         cancelMode();
         updateIdleStatus();
@@ -1106,7 +1118,7 @@ async function onPanelClick(event) {
         store.savePoint({ ...point, x: '', y: '' });
         selectedCode = '';
         hidePanel();
-        points.renderPointsList();
+        points.refreshPointViews();
         renderPlanMarkers();
     }
 }

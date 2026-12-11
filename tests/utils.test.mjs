@@ -1087,3 +1087,14 @@ test('unlocatedRecords : lignes sans point et points pas encore placés', async 
     const recent = unlocatedRecords(recs, pts, { since: '2026-11-01' });
     assert.deepEqual(recent.missing.map(r => r.uuid), ['d']);
 });
+
+test('floorInventory : une même description dans deux catégories donne deux lignes', async () => {
+    const { floorInventory } = await import('../js/utils.js');
+    const pts = [
+        { point: '9-Z1-01', etage: '9', categorie: 'LED', description: 'Tube', quantite: 2 },
+        { point: '9-Z1-02', etage: '9', categorie: 'Fluorescent', description: 'Tube', quantite: 3 },
+        { point: '9-Z1-03', etage: '9', categorie: 'LED', description: 'Tube', quantite: 1 }
+    ];
+    const inv = floorInventory(pts, '9');
+    assert.deepEqual(inv.byDescription.map(r => [r.category, r.name, r.points, r.lights]), [['LED', 'Tube', 2, 3], ['Fluorescent', 'Tube', 1, 3]]);
+});

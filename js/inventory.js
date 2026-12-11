@@ -72,7 +72,10 @@ export function renderInventory() {
     const base = floorInventory(store.getPoints(), etage);
     filters.category = fillSelect(els.category, base.byCategory.map(r => ({ value: r.name, label: `${r.name} (${format(r.lights)})` })), filters.category, 'Toutes');
     const inCategory = floorInventory(store.getPoints(), etage, { category: filters.category });
-    filters.description = fillSelect(els.description, inCategory.byDescription.map(r => ({ value: r.name, label: `${r.name} (${format(r.lights)})` })), filters.description, 'Toutes');
+    // Una descripción presente en varias categorías es una sola opción del filtro
+    const descLights = new Map();
+    inCategory.byDescription.forEach(r => descLights.set(r.name, (descLights.get(r.name) || 0) + r.lights));
+    filters.description = fillSelect(els.description, [...descLights].map(([name, lights]) => ({ value: name, label: `${name} (${format(lights)})` })), filters.description, 'Toutes');
     const inv = floorInventory(store.getPoints(), etage, filters);
     renderSummary(inv);
     renderTables(inv, inCategory);
@@ -162,6 +165,9 @@ function renderMarkers(inv) {
 
 async function loadImage(etage) {
     if (pointFloor(etage) === pointFloor(imageEtage) && imageUrl) {
+        // Cancela una carga de otro piso que siga en curso, y borra su mensaje
+        imageLoad++;
+        els.planStatus.textContent = '';
         els.plan.classList.remove('hidden-field');
         updatePanCursor();
         return;

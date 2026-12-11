@@ -1147,11 +1147,12 @@ export function floorInventory(points, etage, { category = '', description = '' 
         return Number.isFinite(n) && n > 0 ? n : 0;
     };
     const onFloor = (points || []).filter(point => (all ? pointFloor(point.etage) : floor && pointFloor(point.etage) === floor) && isPointActive(point));
-    const group = (list, keyOf, extra = () => ({})) => {
+    // nameOf: el nombre mostrado, si la clave agrupa por algo más (descripción dentro de su categoría)
+    const group = (list, keyOf, extra = () => ({}), nameOf = keyOf) => {
         const map = new Map();
         list.forEach(point => {
             const key = keyOf(point);
-            const row = map.get(key) || { name: key, points: 0, lights: 0, ...extra(point) };
+            const row = map.get(key) || { name: nameOf(point), points: 0, lights: 0, ...extra(point) };
             row.points += 1;
             row.lights += lightsOf(point);
             map.set(key, row);
@@ -1165,7 +1166,8 @@ export function floorInventory(points, etage, { category = '', description = '' 
         total: { points: onFloor.length, lights: sum(onFloor) },
         selection: { points: selected.length, lights: sum(selected) },
         byCategory: group(onFloor, catOf),
-        byDescription: group(inCategory, descOf, point => ({ category: catOf(point) })),
+        // Una misma descripción en dos categorías son dos filas (una en cada categoría)
+        byDescription: group(inCategory, point => `${catOf(point)}\u0000${descOf(point)}`, point => ({ category: catOf(point) }), descOf),
         byEtage: group(selected, point => String(point.etage ?? '').trim())
             .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })),
         items: selected,
