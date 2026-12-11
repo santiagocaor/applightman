@@ -3188,6 +3188,115 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
+/* Ficha de un punto (plano y « Points enregistrés »): sobria. Solo la categoría lleva color;
+   tres tamaños de letra: código, texto (0.9rem) y detalles (0.8rem). */
+.point-card:not(.history-row) {
+    background: var(--bg-card);
+}
+
+.point-card:not(.history-row)::before {
+    display: none;
+}
+
+.point-card:not(.history-row) .pc-code {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.point-card:not(.history-row) .pc-cat {
+    margin-top: 0.6rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+}
+
+.point-card:not(.history-row) .pc-article {
+    margin-top: 0.25rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.point-card:not(.history-row) .pc-mult {
+    color: inherit;
+    font-weight: inherit;
+}
+
+.point-card:not(.history-row) .pc-meta {
+    font-size: 0.8rem;
+}
+
+.point-card:not(.history-row) .pc-note {
+    font-style: normal;
+}
+
+.point-card:not(.history-row) .pc-section {
+    margin: 1rem 0 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.point-card:not(.history-row) .pc-count {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.point-card:not(.history-row) .pc-count::before {
+    content: '(';
+}
+
+.point-card:not(.history-row) .pc-count::after {
+    content: ')';
+}
+
+/* Historial: una lista simple, sin viñetas ni hilo; cada reemplazo separado por una línea */
+.point-card:not(.history-row) .pc-event {
+    gap: 0.15rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+}
+
+.point-card:not(.history-row) .pc-event:last-child {
+    padding-bottom: 0;
+}
+
+.point-card:not(.history-row) .pc-event::before,
+.point-card:not(.history-row) .pc-event::after {
+    display: none;
+}
+
+.point-card:not(.history-row) .pc-date {
+    padding-bottom: 0;
+    border-bottom: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.point-card:not(.history-row) .pc-doc {
+    font-size: 0.8rem;
+}
+
+.point-card:not(.history-row) .pc-doc .material-symbols-rounded {
+    color: var(--text-secondary);
+}
+
+.point-card:not(.history-row) .pc-line {
+    font-size: 0.9rem;
+}
+
+.point-card:not(.history-row) .pc-empty {
+    padding-top: 0.6rem;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    font-size: 0.8rem;
+}
+
 /* Lista «Points enregistrés»: la misma ficha, que se abre para ver el historial */
 .point-card.point-item {
     display: block;
