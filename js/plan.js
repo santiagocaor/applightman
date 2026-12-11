@@ -8,12 +8,11 @@ import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, po
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
-// Todo punto con al menos un reemplazo registrado late en el plano, sin importar cuándo fue
-const PLAN_PULSE_KEY = 'lightman_plan_pulse';
-
-// Parpadeo de los puntos cambiados hace poco: se puede apagar (se recuerda en el aparato)
-function pulseEnabled() {
-    try { return localStorage.getItem(PLAN_PULSE_KEY) !== '0'; } catch { return true; }
+// Todo punto con al menos un reemplazo registrado late siempre en el plano, sin importar cuándo fue.
+// El ojo de la leyenda filtra: solo los puntos remplazados, o todos (se recuerda en el aparato).
+const PLAN_ONLY_REPLACED_KEY = 'lightman_plan_only_replaced';
+function onlyReplaced() {
+    try { return localStorage.getItem(PLAN_ONLY_REPLACED_KEY) === '1'; } catch { return false; }
 }
 // Pannes répétées: cada punto a vigilar lleva su número de fallas (mismo período que "Points à surveiller")
 const PLAN_PROBLEMS_KEY = 'lightman_plan_problems';
@@ -328,12 +327,15 @@ export function renderPlanMarkers() {
     const problems = new Map(points.currentProblemPoints().map(item => [item.code, item]));
     const showProblems = problemsEnabled();
     const placed = planPoints().filter(isPointPlaced);
+    // Filtro « solo remplazados »: al colocar o mover un punto se ven todos, para no encimar uno nuevo
+    const filterReplaced = onlyReplaced() && !mode;
     const markers = placed.map(point => {
         const recent = counts.get(point.point.toUpperCase()) || 0;
         const problem = problems.get(point.point.toUpperCase());
+        if (filterReplaced && !recent && point.point !== selectedCode) return '';
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
-        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
+        const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
         const label = escapeHtml(point.num_point || '•');
         const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : ''].filter(Boolean).join(' · ');
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
@@ -382,9 +384,13 @@ function renderLegend(counts, placed, problems) {
            </button>`;
     const parts = [];
     if (recent) {
-        const on = pulseEnabled();
-        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse${on ? '' : ' off'}" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)}</span>
-           ${toggle('data-pulse-toggle', on, on ? 'Désactiver le clignotement' : 'Activer le clignotement')}</span>`);
+        const on = onlyReplaced();
+        const hidden = placed.length - recent;
+        const label = on ? 'Afficher tous les points' : 'Afficher seulement les points remplacés';
+        parts.push(`<span class="plan-legend-group"><span class="plan-legend-item"><span class="plan-legend-pulse" aria-hidden="true"></span>${recent} point${plural(recent)} remplacé${plural(recent)}${on && hidden ? ` <span class="plan-legend-note">(${hidden} autre${plural(hidden)} masqué${plural(hidden)})</span>` : ''}</span>
+           <button type="button" class="plan-legend-toggle icon-only" data-replaced-toggle aria-pressed="${on}" title="${label}" aria-label="${label}">
+               <span aria-hidden="true" class="material-symbols-rounded">${on ? 'visibility_off' : 'visibility'}</span>
+           </button></span>`);
     }
     if (repeated) {
         const on = problemsEnabled();
@@ -1508,8 +1514,8 @@ export function initPlan() {
     syncGridButton();
     els.gridBtn?.addEventListener('click', () => setGridOn(!gridOn));
     els.legend?.addEventListener('click', (event) => {
-        if (event.target.closest('[data-pulse-toggle]')) {
-            remember(PLAN_PULSE_KEY, pulseEnabled() ? '0' : '1');
+        if (event.target.closest('[data-replaced-toggle]')) {
+            remember(PLAN_ONLY_REPLACED_KEY, onlyReplaced() ? '0' : '1');
             renderPlanMarkers();
         } else if (event.target.closest('[data-problems-toggle]')) {
             remember(PLAN_PROBLEMS_KEY, problemsEnabled() ? '0' : '1');
