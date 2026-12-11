@@ -1184,3 +1184,33 @@ export function docHtml(doc, fallbackText = '') {
     const text = doc ? DOC_LABELS[doc.kind] : fallbackText;
     return text ? `<span class="pc-doc">${icon}<span class="pc-doc-text">${escapeHtml(text)}</span></span>` : '';
 }
+
+// Reemplazos del Historique que todavía no se ven en un plano (las recepciones de material no cuentan):
+// - missing: líneas sin código de punto → hay que indicar el emplacement en la línea;
+// - unplaced: puntos con reemplazos que aún no están ubicados en el plano (un punto agrupa sus líneas).
+export function unlocatedRecords(records, points, { since = '' } = {}) {
+    const byCode = new Map((points || []).map(point => [String(point.point ?? '').trim().toUpperCase(), point]));
+    const missing = [];
+    const unplaced = new Map();
+    (records || []).forEach(record => {
+        if (isReceptionTask(record.tache)) return;
+        const day = toDateOnly(record.fecha || record.date);
+        if (since && (!day || day < since)) return;
+        const code = String(record.point ?? '').trim().toUpperCase();
+        if (!code) {
+            missing.push(record);
+            return;
+        }
+        const point = byCode.get(code);
+        if (point && isPointPlaced(point)) return;
+        const entry = unplaced.get(code) || { code, etage: String(point?.etage ?? record.etage ?? '').trim() || etageKey(record), point: point || null, records: [] };
+        entry.records.push(record);
+        unplaced.set(code, entry);
+    });
+    const newestFirst = (a, b) => String(toDateOnly(b.fecha || b.date)).localeCompare(String(toDateOnly(a.fecha || a.date)));
+    missing.sort(newestFirst);
+    const list = [...unplaced.values()];
+    list.forEach(entry => entry.records.sort(newestFirst));
+    list.sort((a, b) => a.code.localeCompare(b.code, 'fr', { numeric: true }));
+    return { missing, unplaced: list };
+}

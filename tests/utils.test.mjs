@@ -1065,3 +1065,25 @@ test('floorInventory : totaux par étage, catégorie et description', async () =
     assert.deepEqual(building.selection, { points: 4, lights: 16 });
     assert.deepEqual(building.byEtage.map(r => [r.name, r.points, r.lights]), [['9', 3, 7], ['10', 1, 9]]);
 });
+
+test('unlocatedRecords : lignes sans point et points pas encore placés', async () => {
+    const { unlocatedRecords } = await import('../js/utils.js');
+    const pts = [
+        { point: '9-Z1-01', etage: '9', x: 10, y: 20 },
+        { point: '9-Z1-02', etage: '9', x: '', y: '' }
+    ];
+    const recs = [
+        { uuid: 'a', fecha: '2026-11-01', etage: '9', point: '9-Z1-01', tache: 'Tournée 1' },
+        { uuid: 'b', fecha: '2026-11-02', etage: '9', point: '9-Z1-02', tache: 'Tournée 1' },
+        { uuid: 'c', fecha: '2026-11-05', etage: '9', point: '9-z1-02', tache: 'Tournée 2' },
+        { uuid: 'd', fecha: '2026-11-03', etage: '10', point: '', tache: 'Tournée 1' },
+        { uuid: 'e', fecha: '2026-11-04', etage: '10', point: '10-Z9-01', tache: 'Tournée 1' },
+        { uuid: 'f', fecha: '2026-10-01', etage: '9', point: '', tache: 'Tournée 0' },
+        { uuid: 'g', fecha: '2026-11-06', etage: '9', point: '', tache: 'Réception de matériel' }
+    ];
+    const all = unlocatedRecords(recs, pts);
+    assert.deepEqual(all.missing.map(r => r.uuid), ['d', 'f']);
+    assert.deepEqual(all.unplaced.map(e => [e.code, e.etage, e.records.map(r => r.uuid).join('')]), [['9-Z1-02', '9', 'cb'], ['10-Z9-01', '10', 'e']]);
+    const recent = unlocatedRecords(recs, pts, { since: '2026-11-01' });
+    assert.deepEqual(recent.missing.map(r => r.uuid), ['d']);
+});

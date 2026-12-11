@@ -4289,3 +4289,120 @@ body.plan-expanded #view-points.active {
 .inv-table tr.inv-sub th .inv-row-btn {
     padding-left: 1.1rem;
 }
+
+/* --- Non localisés sur les plans --- */
+.ul-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+.ul-summary strong {
+    color: var(--text-primary);
+}
+
+.ul-summary:empty {
+    display: none;
+}
+
+.ul-group + .ul-group {
+    margin-top: 0.75rem;
+}
+
+.ul-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.9rem 0 0.2rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.ul-group-title span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.ul-group-title span::before { content: '('; }
+.ul-group-title span::after { content: ')'; }
+
+.ul-sub {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.ul-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ul-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0 0.6rem 0.7rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+    border-left: 3px solid var(--ul-accent, var(--border-color));
+}
+
+.ul-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ul-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.ul-line {
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.ul-muted {
+    color: var(--text-secondary);
+}
+
+.ul-action {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 40px;
+    padding: 0 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+    border-radius: 999px;
+    background: var(--bg-card);
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ul-action .material-symbols-rounded {
+    font-size: 1.1rem;
+}
+
+.ul-note {
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}

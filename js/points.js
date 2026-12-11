@@ -5,6 +5,7 @@ import * as plan from './plan.js';
 import * as api from './api.js';
 import { openSection, isSectionOpen } from './accordion.js';
 import * as inventory from './inventory.js';
+import * as unlocated from './unlocated.js';
 import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, docHtml, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -597,6 +598,7 @@ export function refreshPointViews() {
     renderPointsList();
     renderProblems();
     if (isSectionOpen('inventory-card')) inventory.renderInventory();
+    if (isSectionOpen('unlocated-card')) unlocated.renderUnlocated();
 }
 
 export function setPointsSupport(supported) {

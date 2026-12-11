@@ -811,6 +811,16 @@
                     <div id="inv-tables"></div>
                 </div>
             </div>
+            <div class="card acc-card collapsed" id="unlocated-card">
+                <h2 class="acc-header"><button type="button" class="acc-toggle" aria-expanded="false"><span aria-hidden="true" class="material-symbols-rounded">location_off</span> <span class="acc-title">Non localisés sur les plans</span> <span aria-hidden="true" class="material-symbols-rounded acc-chevron">expand_more</span></button></h2>
+                <p class="help-text" style="margin-top: 0;">Remplacements depuis le 1er décembre 2026 qu'on ne voit pas encore sur un plan : lignes sans emplacement, et points pas encore placés. Les mois précédents et les réceptions de matériel ne comptent pas.</p>
+                <div class="form-group" style="margin-bottom: 0.75rem;">
+                    <label for="ul-etage">Étage</label>
+                    <select id="ul-etage"><option value="">Tous les étages</option></select>
+                </div>
+                <p id="ul-summary" class="ul-summary" aria-live="polite"></p>
+                <div id="ul-list"></div>
+            </div>
         </section>
 
         <!-- VIEW: NOTES -->
