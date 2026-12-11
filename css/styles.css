@@ -2602,6 +2602,51 @@ input.input-warning {
     cursor: crosshair;
 }
 
+/* Con zoom, cada punto muestra su zona además del número (« Z24-05 ») */
+.plan-marker .mk-zone {
+    display: none;
+}
+
+.plan-canvas.zoom-labels .plan-marker .mk-zone {
+    display: inline;
+}
+
+/* Computadora: resumen del punto al pasar el mouse */
+.plan-tip {
+    position: fixed;
+    z-index: 1000;
+    max-width: 260px;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius-sm);
+    background: #111827;
+    color: #f9fafb;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.plan-tip[hidden] {
+    display: none;
+}
+
+.plan-tip-code {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-tip-muted {
+    color: #cbd5e1;
+}
+
+.plan-tip-alert {
+    color: #fca5a5;
+    font-weight: 600;
+}
+
 /* Mouse: la manito indica que se puede arrastrar el plano; al arrastrar se cierra */
 .plan-viewport.can-pan .plan-canvas:not(.placing) {
     cursor: grab;

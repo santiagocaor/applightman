@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, parseRecordDate, toDateOnly } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -79,6 +79,13 @@ let lastPinchEnd = 0;
 // Mouse: arrastrar el plano para desplazarlo (la « manito » de Acrobat)
 let pan = null;
 let lastPanEnd = 0;
+// Doble clic / doble toque: acerca donde se tocó; con zoom, vuelve al plano completo
+let lastTap = null;
+const TAP_ZOOM = 3;
+// Con zoom, cada punto muestra su zona además del número
+const ZONE_LABEL_ZOOM = 2;
+// Computadora con mouse: al pasar sobre un punto aparece su resumen (en vez del title del navegador)
+const HOVER_TIPS = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 // null; { type: 'new' } para colocar un punto; { type: 'move', code } para mover uno
 let mode = null;
 let pendingPosition = null;
@@ -329,10 +336,12 @@ export function renderPlanMarkers() {
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
-        const label = point.num_point || '•';
+        const label = point.num_point
+            ? `${point.zone ? `<span class="mk-zone">${escapeHtml(point.zone)}-</span>` : ''}${escapeHtml(point.num_point)}`
+            : '•';
         const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : ''].filter(Boolean).join(' · ');
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
-        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge} title="${escapeHtml(title)}" aria-label="Point ${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+        return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge}${HOVER_TIPS ? '' : ` title="${escapeHtml(title)}"`} aria-label="Point ${escapeHtml(title)}">${label}</button>`;
     });
     renderLegend(counts, placed, problems);
     if (pendingPosition) {
@@ -1275,9 +1284,73 @@ function setZoom(next, anchor = null) {
     if (els.zoomIn) els.zoomIn.disabled = zoom >= ZOOM_MAX;
     if (els.zoomFit) els.zoomFit.disabled = zoom <= ZOOM_MIN;
     if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
+    els.canvas.classList.toggle('zoom-labels', zoom >= ZONE_LABEL_ZOOM);
+    hideTip();
     updatePlanGrid();
     renderLoupe();
     updatePanCursor();
+}
+
+// ---------- Resumen al pasar el mouse ----------
+
+let tipEl = null;
+function hideTip() {
+    if (tipEl) tipEl.hidden = true;
+}
+
+function formatTipDate(value) {
+    const date = parseRecordDate(toDateOnly(value));
+    return isNaN(date) ? '' : date.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function showTip(marker) {
+    const point = store.findPoint(marker.dataset.code);
+    if (!point) return hideTip();
+    if (!tipEl) {
+        tipEl = document.createElement('div');
+        tipEl.className = 'plan-tip';
+        tipEl.setAttribute('role', 'tooltip');
+        document.body.appendChild(tipEl);
+    }
+    const history = pointHistory(store.getAllRecords(), point.point);
+    const article = point.description || point.id_item;
+    const problem = marker.dataset.failures;
+    const last = history.length ? formatTipDate(history[0].fecha || history[0].date) : '';
+    tipEl.innerHTML = `
+        <strong class="plan-tip-code">${escapeHtml(point.point)}</strong>
+        ${point.emplacement ? `<span class="plan-tip-line">${escapeHtml(point.emplacement)}</span>` : ''}
+        ${article ? `<span class="plan-tip-line">${point.quantite !== '' && point.quantite !== undefined ? `${escapeHtml(point.quantite)} × ` : ''}${escapeHtml(article)}</span>` : ''}
+        <span class="plan-tip-line plan-tip-muted">${history.length
+            ? `${history.length} remplacement${history.length > 1 ? 's' : ''}${last ? ` · dernier le ${escapeHtml(last)}` : ''}`
+            : 'Aucun remplacement enregistré'}</span>
+        ${problem ? `<span class="plan-tip-line plan-tip-alert">${escapeHtml(problem)} pannes sur la période</span>` : ''}
+        ${isPointActive(point) ? '' : '<span class="plan-tip-line plan-tip-muted">Inactif</span>'}`;
+    tipEl.hidden = false;
+    // Encima del punto; si no cabe arriba, debajo. Nunca fuera de la pantalla.
+    const r = marker.getBoundingClientRect();
+    const t = tipEl.getBoundingClientRect();
+    const margin = 8;
+    let left = r.left + r.width / 2 - t.width / 2;
+    left = Math.max(margin, Math.min(window.innerWidth - t.width - margin, left));
+    let top = r.top - t.height - 10;
+    if (top < margin) top = r.bottom + 10;
+    tipEl.style.left = `${Math.round(left)}px`;
+    tipEl.style.top = `${Math.round(top)}px`;
+}
+
+function initTips() {
+    if (!HOVER_TIPS || !els.markers) return;
+    els.markers.addEventListener('pointerover', (event) => {
+        if (event.pointerType !== 'mouse' || pan?.moved || mode) return;
+        const marker = event.target.closest('.plan-marker[data-code]');
+        if (marker) showTip(marker);
+    });
+    els.markers.addEventListener('pointerout', (event) => {
+        const marker = event.target.closest('.plan-marker[data-code]');
+        if (marker && !marker.contains(event.relatedTarget)) hideTip();
+    });
+    els.viewport?.addEventListener('scroll', hideTip, { passive: true });
+    els.markers.addEventListener('click', hideTip);
 }
 
 // La manito solo aparece cuando hay plano escondido que recorrer
@@ -1286,6 +1359,34 @@ function updatePanCursor() {
     if (!viewport) return;
     const pannable = viewport.scrollWidth > viewport.clientWidth + 1 || viewport.scrollHeight > viewport.clientHeight + 1;
     viewport.classList.toggle('can-pan', pannable);
+}
+
+// Dos toques/clics seguidos en el mismo lugar: acerca ahí, o vuelve al plano completo si ya hay zoom.
+// No actúa sobre un punto (eso abre su ficha), al colocar un punto, ni justo después de un pellizco.
+function handleTap(event) {
+    const target = event.target;
+    if (mode || target.closest?.('.plan-marker, .plan-handle, button, input, select, textarea, a') || Date.now() - lastPinchEnd < 400) {
+        lastTap = null;
+        return;
+    }
+    const now = Date.now();
+    const isDouble = lastTap && now - lastTap.time < 350 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30;
+    if (!isDouble) {
+        lastTap = { time: now, x: event.clientX, y: event.clientY };
+        return;
+    }
+    lastTap = null;
+    const anchor = { x: event.clientX, y: event.clientY };
+    if (zoom > ZOOM_MIN + 0.01) {
+        userZoom(ZOOM_MIN);
+    } else {
+        userZoom(TAP_ZOOM, anchor);
+        // El lugar tocado queda al centro de lo que se ve
+        const viewport = els.viewport;
+        const rect = viewport.getBoundingClientRect();
+        viewport.scrollLeft += anchor.x - (rect.left + viewport.clientWidth / 2);
+        viewport.scrollTop += anchor.y - (rect.top + viewport.clientHeight / 2);
+    }
 }
 
 const touchDistance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
@@ -1314,17 +1415,33 @@ function initGestures() {
     };
     viewport.addEventListener('touchend', endPinch);
     viewport.addEventListener('touchcancel', endPinch);
+    // Doble toque con el dedo (el mouse pasa por la manito de abajo)
+    let touchTap = null;
+    viewport.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        touchTap = event.isPrimary ? { id: event.pointerId, x: event.clientX, y: event.clientY, time: Date.now() } : null;
+    });
+    viewport.addEventListener('pointerup', (event) => {
+        if (event.pointerType === 'mouse' || !touchTap || touchTap.id !== event.pointerId) return;
+        const still = Math.hypot(event.clientX - touchTap.x, event.clientY - touchTap.y) < 12 && Date.now() - touchTap.time < 350;
+        touchTap = null;
+        if (still) handleTap(event);
+    });
     // Computadora: arrastrar con el botón izquierdo desplaza el plano; un clic sin mover sigue colocando o abriendo el punto
     viewport.addEventListener('pointerdown', (event) => {
         if (event.pointerType !== 'mouse' || event.button !== 0) return;
         if (event.target.closest('#plan-pending, #plan-handle, button, input, select, textarea, a')) return;
-        if (!viewport.classList.contains('can-pan')) return;
+        if (!viewport.classList.contains('can-pan')) {
+            // Sin plano que recorrer, un clic simple igual puede ser la mitad de un doble clic
+            pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, moved: false, fixed: true };
+            return;
+        }
         // Sin esto el navegador arrastra la imagen o selecciona texto
         event.preventDefault();
         pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, moved: false };
     });
     viewport.addEventListener('pointermove', (event) => {
-        if (!pan || event.pointerId !== pan.id) return;
+        if (!pan || event.pointerId !== pan.id || pan.fixed) return;
         const dx = event.clientX - pan.x;
         const dy = event.clientY - pan.y;
         if (!pan.moved) {
@@ -1338,9 +1455,11 @@ function initGestures() {
     });
     const endPan = (event) => {
         if (!pan || event.pointerId !== pan.id) return;
-        if (pan.moved) lastPanEnd = Date.now();
+        const moved = pan.moved;
+        if (moved) lastPanEnd = Date.now();
         pan = null;
         viewport.classList.remove('panning');
+        if (!moved) handleTap(event);
     };
     viewport.addEventListener('pointerup', endPan);
     viewport.addEventListener('pointercancel', endPan);
@@ -1379,6 +1498,7 @@ export function initPlan() {
     els.zoomOut?.addEventListener('click', () => userZoom(zoom / ZOOM_STEP));
     els.zoomFit?.addEventListener('click', () => userZoom(1));
     initGestures();
+    initTips();
     initNudge();
     // La ficha se pliega, se cierra o cambia de alto: el plano aprovecha el espacio
     if (els.viewport && 'ResizeObserver' in window) new ResizeObserver(() => followViewport()).observe(els.viewport);
