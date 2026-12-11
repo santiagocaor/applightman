@@ -828,9 +828,9 @@ function historyDescription(record) {
 }
 
 // Llena Saisie con los datos de una línea del historial (al modificarla o al duplicarla)
-function fillFormFromRecord(record, { keepDate = true } = {}) {
-    // La fecha de la línea, o la de hoy al duplicar
-    const targetDate = keepDate ? (record.fecha || record.date) : localDateString(new Date());
+function fillFormFromRecord(record) {
+    // La fecha de la línea (también al duplicar)
+    const targetDate = record.fecha || record.date;
     const parsedDate = targetDate ? parseRecordDate(targetDate) : null;
     if (elements.dateInput && parsedDate && !isNaN(parsedDate)) {
         elements.dateInput.value = localDateString(parsedDate);
@@ -888,9 +888,9 @@ export function duplicateRecord(uuid) {
         return false;
     }
     setActiveView('view-registro');
-    fillFormFromRecord(record, { keepDate: false });
+    fillFormFromRecord(record);
     scheduleDraftSave();
-    showToast("Copie prête, avec la date d'aujourd'hui. Vérifiez puis enregistrez.", 'success');
+    showToast("Copie prête, avec la même date. Vérifiez puis enregistrez.", 'success');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return true;
 }
