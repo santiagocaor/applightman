@@ -1225,48 +1225,51 @@ export function renderHistory() {
     // Agregar eventos a botones de editar
     const editBtns = elements.historyContainer.querySelectorAll('.edit-btn');
     editBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const uuid = btn.getAttribute('data-uuid');
-            const record = store.getAllRecords().find(r => r.uuid === uuid);
-
-            if (record) {
-                store.setEditingRecordUuid(uuid);
-                // Switch view to saisie (registro)
-                setActiveView('view-registro');
-                
-                fillFormFromRecord(record);
-                
-                // Change submit button text
-                const submitBtn = elements.form.querySelector('button[type="submit"]');
-                if (submitBtn) {
-                    submitBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-rounded">save</span> Modifier';
-                }
-                
-                // Show cancel button
-                let cancelBtn = document.getElementById('cancel-edit-btn');
-                if (!cancelBtn) {
-                    cancelBtn = document.createElement('button');
-                    cancelBtn.id = 'cancel-edit-btn';
-                    cancelBtn.type = 'button';
-                    cancelBtn.className = 'btn-secondary';
-                    cancelBtn.style.marginTop = '10px';
-                    cancelBtn.style.width = '100%';
-                    cancelBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler la modification';
-                    cancelBtn.addEventListener('click', () => {
-                        resetFormAndRefresh();
-                        // Volver a historique
-                        setActiveView('view-historique');
-                    });
-                    if (submitBtn && submitBtn.parentNode) {
-                        submitBtn.parentNode.insertBefore(cancelBtn, submitBtn.nextSibling);
-                    }
-                }
-                if (cancelBtn) cancelBtn.style.display = 'block';
-                
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        });
+        btn.addEventListener('click', () => editRecord(btn.getAttribute('data-uuid')));
     });
+}
+
+// Abrir una línea del Historique en Saisie para modificarla (botón ✎ y « Non localisés »)
+export function editRecord(uuid) {
+    const record = store.getAllRecords().find(r => r.uuid === uuid);
+
+    if (record) {
+        store.setEditingRecordUuid(uuid);
+        // Switch view to saisie (registro)
+        setActiveView('view-registro');
+
+        fillFormFromRecord(record);
+
+        // Change submit button text
+        const submitBtn = elements.form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-rounded">save</span> Modifier';
+        }
+
+        // Show cancel button
+        let cancelBtn = document.getElementById('cancel-edit-btn');
+        if (!cancelBtn) {
+            cancelBtn = document.createElement('button');
+            cancelBtn.id = 'cancel-edit-btn';
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn-secondary';
+            cancelBtn.style.marginTop = '10px';
+            cancelBtn.style.width = '100%';
+            cancelBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-rounded">close</span> Annuler la modification';
+            cancelBtn.addEventListener('click', () => {
+                resetFormAndRefresh();
+                // Volver a historique
+                setActiveView('view-historique');
+            });
+            if (submitBtn && submitBtn.parentNode) {
+                submitBtn.parentNode.insertBefore(cancelBtn, submitBtn.nextSibling);
+            }
+        }
+        if (cancelBtn) cancelBtn.style.display = 'block';
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    return Boolean(record);
 }
 
 export function renderNotes() {

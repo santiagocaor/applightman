@@ -6,6 +6,7 @@ import * as api from './api.js';
 import * as points from './points.js';
 import * as plan from './plan.js';
 import * as inventory from './inventory.js';
+import * as unlocated from './unlocated.js';
 import { initAccordion, initStatsBlocks } from './accordion.js';
 import { generateUUID, debounce, localDateString, parsePrice, docNumberWarnings, findPossibleDuplicates, describeRecordLine, normalizeZone, normalizePointNumber, pointCode, pointAfterReferenceChange } from './utils.js';
 
@@ -85,6 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
     points.initPoints();
     plan.initPlan();
     inventory.initInventory();
+    unlocated.initUnlocated();
     window.addEventListener('online', () => {
         ui.updateSyncBadge();
         api.syncOfflineQueue();
