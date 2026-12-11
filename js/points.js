@@ -5,7 +5,7 @@ import * as plan from './plan.js';
 import * as api from './api.js';
 import { openSection, isSectionOpen } from './accordion.js';
 import * as inventory from './inventory.js';
-import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
+import { escapeHtml, pointCategoryColor, docReference, DOC_LABELS, docHtml, normalizeZone, normalizePointNumber, pointCode, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, filterPoints, sortPoints, pointHistory, pointHistories, isPointActive, isPointPlaced, naturalCompare, parseRecordDate, problemPoints, monthsSince } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -385,7 +385,7 @@ export function historyTimelineHtml(records) {
         const docText = doc ? `${DOC_LABELS[doc.kind]}${doc.number ? ` ${doc.number}` : ''}` : String(r.tache ?? '').trim();
         return `<li class="pc-event">
             <span class="pc-date">${escapeHtml(formatDay(r.fecha || r.date))}</span>
-            ${docText ? `<span class="pc-doc"><span aria-hidden="true" class="material-symbols-rounded">receipt_long</span>${escapeHtml(docText)}</span>` : ''}
+            ${docHtml(doc, docText)}
             <span class="pc-line"><span class="pc-mult">${escapeHtml(r.quantite)} ×</span> ${escapeHtml(article)}</span>
         </li>`;
     }).join('')}</ol>`;

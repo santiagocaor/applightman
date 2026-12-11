@@ -133,6 +133,7 @@ function renderMarkers(inv) {
 async function loadImage(etage) {
     if (pointFloor(etage) === pointFloor(imageEtage) && imageUrl) {
         els.plan.classList.remove('hidden-field');
+        updatePanCursor();
         return;
     }
     const ticket = ++imageLoad;
@@ -155,6 +156,7 @@ async function loadImage(etage) {
         setZoom(0);
         els.planStatus.textContent = '';
         els.plan.classList.remove('hidden-field');
+        updatePanCursor();
     } catch (error) {
         if (ticket !== imageLoad) return;
         console.error('Inventaire, plan :', error);
@@ -162,16 +164,90 @@ async function loadImage(etage) {
     }
 }
 
-function setZoom(index) {
+// Cambia el zoom; anchor (punto de la pantalla) queda al centro de lo que se ve, si no el centro actual
+function setZoom(index, anchor = null) {
     zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
     const viewport = els.viewport;
-    const ratioX = viewport.scrollWidth ? (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth : 0.5;
-    const ratioY = viewport.scrollHeight ? (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight : 0.5;
+    const rect = viewport.getBoundingClientRect();
+    const ax = anchor ? anchor.x - rect.left : viewport.clientWidth / 2;
+    const ay = anchor ? anchor.y - rect.top : viewport.clientHeight / 2;
+    const ratioX = viewport.scrollWidth ? (viewport.scrollLeft + ax) / viewport.scrollWidth : 0.5;
+    const ratioY = viewport.scrollHeight ? (viewport.scrollTop + ay) / viewport.scrollHeight : 0.5;
     els.canvas.style.width = `${ZOOM_STEPS[zoomIndex] * 100}%`;
     viewport.scrollLeft = ratioX * viewport.scrollWidth - viewport.clientWidth / 2;
     viewport.scrollTop = ratioY * viewport.scrollHeight - viewport.clientHeight / 2;
     els.zoomOut.disabled = zoomIndex === 0;
     els.zoomIn.disabled = zoomIndex === ZOOM_STEPS.length - 1;
+    updatePanCursor();
+}
+
+// ---------- Mano (mouse) y doble clic / doble toque, como en « Plan de l'étage » ----------
+
+const TAP_ZOOM_INDEX = 3;
+let pan = null;
+let lastPanEnd = 0;
+let lastTap = null;
+
+function updatePanCursor() {
+    const v = els.viewport;
+    v.classList.toggle('can-pan', v.scrollWidth > v.clientWidth + 1 || v.scrollHeight > v.clientHeight + 1);
+}
+
+// Dos clics/toques seguidos en el mismo lugar: acerca ahí; con zoom, vuelve al plano entero
+function handleTap(event) {
+    if (event.target.closest?.('.plan-marker, button')) {
+        lastTap = null;
+        return;
+    }
+    const now = Date.now();
+    const isDouble = lastTap && now - lastTap.time < 350 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30;
+    if (!isDouble) {
+        lastTap = { time: now, x: event.clientX, y: event.clientY };
+        return;
+    }
+    lastTap = null;
+    if (zoomIndex > 0) setZoom(0);
+    else setZoom(TAP_ZOOM_INDEX, { x: event.clientX, y: event.clientY });
+}
+
+function initGestures() {
+    const viewport = els.viewport;
+    viewport.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const isMouse = event.pointerType === 'mouse';
+        // El dedo desplaza solo (scroll nativo); el mouse arrastra con la mano si hay plano escondido
+        const canDrag = isMouse && viewport.classList.contains('can-pan') && !event.target.closest('button');
+        if (canDrag) event.preventDefault();
+        pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop, time: Date.now(), moved: false, drag: canDrag };
+    });
+    viewport.addEventListener('pointermove', (event) => {
+        if (!pan || event.pointerId !== pan.id) return;
+        const dx = event.clientX - pan.x;
+        const dy = event.clientY - pan.y;
+        if (!pan.moved) {
+            if (Math.abs(dx) + Math.abs(dy) < 6) return;
+            pan.moved = true;
+            if (pan.drag) {
+                viewport.setPointerCapture?.(event.pointerId);
+                viewport.classList.add('panning');
+            }
+        }
+        if (pan.drag) {
+            viewport.scrollLeft = pan.left - dx;
+            viewport.scrollTop = pan.top - dy;
+        }
+    });
+    const endPan = (event) => {
+        if (!pan || event.pointerId !== pan.id) return;
+        const { moved, time } = pan;
+        if (moved) lastPanEnd = Date.now();
+        pan = null;
+        viewport.classList.remove('panning');
+        if (!moved && event.type === 'pointerup' && Date.now() - time < 500) handleTap(event);
+    };
+    viewport.addEventListener('pointerup', endPan);
+    viewport.addEventListener('pointercancel', endPan);
+    window.addEventListener('resize', () => els.viewport && updatePanCursor());
 }
 
 export function initInventory() {
@@ -226,8 +302,10 @@ export function initInventory() {
     // Un punto del plano abre su ficha en « Plan de l'étage »
     els.markers.addEventListener('click', (event) => {
         const marker = event.target.closest('.plan-marker[data-code]');
-        if (marker) plan.goToPoint(marker.dataset.code);
+        // Soltar el mouse después de arrastrar el plano no abre el punto
+        if (marker && Date.now() - lastPanEnd > 300) plan.goToPoint(marker.dataset.code);
     });
+    initGestures();
     els.zoomIn.addEventListener('click', () => setZoom(zoomIndex + 1));
     els.zoomOut.addEventListener('click', () => setZoom(zoomIndex - 1));
 }

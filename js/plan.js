@@ -82,8 +82,6 @@ let lastPanEnd = 0;
 // Doble clic / doble toque: acerca donde se tocó; con zoom, vuelve al plano completo
 let lastTap = null;
 const TAP_ZOOM = 3;
-// Con zoom, cada punto muestra su zona además del número
-const ZONE_LABEL_ZOOM = 2;
 // Computadora con mouse: al pasar sobre un punto aparece su resumen (en vez del title del navegador)
 const HOVER_TIPS = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 // null; { type: 'new' } para colocar un punto; { type: 'move', code } para mover uno
@@ -336,9 +334,7 @@ export function renderPlanMarkers() {
         // El punto que se está moviendo solo se ve en su posición en espera
         if (pendingPosition && mode && mode.type === 'move' && point.point === mode.code) return '';
         const classes = ['plan-marker', point.point === selectedCode ? 'selected' : '', isPointActive(point) ? '' : 'inactive', point.isPending ? 'pending' : '', recent && pulseEnabled() ? 'recent' : '', problem && showProblems ? 'problem' : ''].filter(Boolean).join(' ');
-        const label = point.num_point
-            ? `${point.zone ? `<span class="mk-zone">${escapeHtml(point.zone)}-</span>` : ''}${escapeHtml(point.num_point)}`
-            : '•';
+        const label = escapeHtml(point.num_point || '•');
         const title = [point.point, point.emplacement, recent ? `remplacé ${recent > 1 ? `${recent} fois` : 'une fois'}` : ''].filter(Boolean).join(' · ');
         const badge = problem && showProblems ? ` data-failures="${problem.failures}"` : '';
         return `<button type="button" class="${classes}" style="left: ${point.x}%; top: ${point.y}%; --marker-color: ${pointCategoryColor(point.categorie)};" data-code="${escapeHtml(point.point)}"${badge}${HOVER_TIPS ? '' : ` title="${escapeHtml(title)}"`} aria-label="Point ${escapeHtml(title)}">${label}</button>`;
@@ -1291,7 +1287,6 @@ function setZoom(next, anchor = null) {
     if (els.zoomIn) els.zoomIn.disabled = zoom >= ZOOM_MAX;
     if (els.zoomFit) els.zoomFit.disabled = zoom <= ZOOM_MIN;
     if (els.zoomLevel) els.zoomLevel.textContent = `${Math.round(zoom * 100)} %`;
-    els.canvas.classList.toggle('zoom-labels', zoom >= ZONE_LABEL_ZOOM);
     hideTip();
     updatePlanGrid();
     renderLoupe();
