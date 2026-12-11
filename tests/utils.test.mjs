@@ -1059,4 +1059,9 @@ test('floorInventory : totaux par étage, catégorie et description', async () =
     assert.deepEqual(a19.selection, { points: 2, lights: 6 });
     assert.deepEqual(a19.items.map(p => p.point), ['9-Z1-01', '9-Z1-02']);
     assert.deepEqual(floorInventory(pts, '').total, { points: 0, lights: 0 });
+    const { ALL_ETAGES } = await import('../js/utils.js');
+    const building = floorInventory(pts, ALL_ETAGES, { category: 'LED' });
+    assert.deepEqual(building.total, { points: 5, lights: 16 });
+    assert.deepEqual(building.selection, { points: 4, lights: 16 });
+    assert.deepEqual(building.byEtage.map(r => [r.name, r.points, r.lights]), [['9', 3, 7], ['10', 1, 9]]);
 });

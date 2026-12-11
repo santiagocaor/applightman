@@ -2,7 +2,7 @@
 // filtradas por categoría y descripción, con su plano mostrando solo los puntos elegidos.
 import * as store from './store.js';
 import * as plan from './plan.js';
-import { escapeHtml, pointCategoryColor, pointFloor, isPointPlaced, floorInventory } from './utils.js';
+import { escapeHtml, pointCategoryColor, pointFloor, isPointPlaced, floorInventory, ALL_ETAGES } from './utils.js';
 
 const INV_ETAGE_KEY = 'lightman_inventory_etage';
 const ZOOM_STEPS = [1, 1.5, 2.25, 3.4, 5];
@@ -19,9 +19,11 @@ function remember(value) {
     try { localStorage.setItem(INV_ETAGE_KEY, value); } catch { /* sin espacio: no se recuerda */ }
 }
 
+// Sin elección guardada: todos los pisos
 function savedEtage() {
     try { return localStorage.getItem(INV_ETAGE_KEY) || ''; } catch { return ''; }
 }
+let chosenEtage = null;
 
 const format = (n) => Number(n || 0).toLocaleString('fr-CA', { maximumFractionDigits: 1 });
 const plural = (n, word) => `${format(n)} ${word}${Number(n) > 1 ? 's' : ''}`;
@@ -46,21 +48,23 @@ function fillSelect(select, options, value, allLabel) {
 
 function fillEtages() {
     const list = etages();
-    const previous = els.etage.value || savedEtage();
+    if (chosenEtage === null) chosenEtage = savedEtage();
     els.etage.replaceChildren(
-        new Option(list.length ? 'Choisissez un étage' : 'Aucun point enregistré', ''),
+        new Option(list.length ? 'Tous les étages' : 'Aucun point enregistré', ''),
         ...list.map(etage => new Option(`Étage ${etage}`, etage))
     );
-    const keep = list.find(etage => pointFloor(etage) === pointFloor(previous)) || (list.length === 1 ? list[0] : '');
+    const keep = chosenEtage ? list.find(etage => pointFloor(etage) === pointFloor(chosenEtage)) : '';
     els.etage.value = keep || '';
 }
 
 export function renderInventory() {
     if (!els.card) return;
     fillEtages();
-    const etage = els.etage.value;
-    els.body.classList.toggle('hidden-field', !etage);
-    if (!etage) {
+    // Sin piso elegido: todo el edificio (sin plano, con el total de cada piso)
+    const etage = els.etage.value || ALL_ETAGES;
+    const hasPoints = els.etage.options.length > 1;
+    els.body.classList.toggle('hidden-field', !hasPoints);
+    if (!hasPoints) {
         els.summary.innerHTML = '';
         els.tables.innerHTML = '';
         return;
@@ -72,11 +76,18 @@ export function renderInventory() {
     const inv = floorInventory(store.getPoints(), etage, filters);
     renderSummary(inv);
     renderTables(inv, inCategory);
+    if (etage === ALL_ETAGES) {
+        imageLoad++;
+        els.plan.classList.add('hidden-field');
+        els.planStatus.textContent = 'Choisissez un étage pour voir ses points sur le plan.';
+        return;
+    }
     renderMarkers(inv);
     loadImage(etage);
 }
 
 function renderSummary(inv) {
+    const scope = els.etage.value ? 'à l\'étage' : 'tous étages';
     const filtered = Boolean(filters.category || filters.description);
     const what = [filters.category, filters.description].filter(Boolean).join(' · ');
     els.summary.innerHTML = `
@@ -84,7 +95,7 @@ function renderSummary(inv) {
             <div class="inv-tile">
                 <span class="inv-tile-label">Lumières</span>
                 <span class="inv-tile-value">${format(inv.selection.lights)}</span>
-                <span class="inv-tile-sub">${filtered ? `sur ${format(inv.total.lights)} à l'étage` : 'à l\'étage'}</span>
+                <span class="inv-tile-sub">${filtered ? `sur ${format(inv.total.lights)} ${scope}` : scope}</span>
             </div>
             <div class="inv-tile">
                 <span class="inv-tile-label">Points</span>
@@ -98,15 +109,17 @@ function renderSummary(inv) {
 
 function tableHtml(title, rows, kind, total) {
     if (!rows.length) return '';
-    const selected = kind === 'category' ? filters.category : filters.description;
+    const selected = { category: filters.category, description: filters.description }[kind] ?? '';
+    const header = { category: 'Catégorie', description: 'Description', etage: 'Étage' }[kind];
     return `
         <h3 class="inv-table-title">${escapeHtml(title)}</h3>
         <table class="inv-table">
-            <thead><tr><th scope="col">${kind === 'category' ? 'Catégorie' : 'Description'}</th><th scope="col">Points</th><th scope="col">Lumières</th></tr></thead>
+            <thead><tr><th scope="col">${header}</th><th scope="col">Points</th><th scope="col">Lumières</th></tr></thead>
             <tbody>${rows.map(r => {
-                const color = pointCategoryColor(kind === 'category' ? r.name : r.category);
+                const dot = kind === 'etage' ? '' : `<span class="inv-dot" style="background: ${pointCategoryColor(kind === 'category' ? r.name : r.category)};" aria-hidden="true"></span>`;
+                const label = kind === 'etage' ? `Étage ${r.name}` : r.name;
                 const active = r.name === selected ? ' class="active"' : '';
-                return `<tr${active}><th scope="row"><button type="button" class="inv-row-btn" data-inv-${kind}="${escapeHtml(r.name)}"${kind === 'description' ? ` data-inv-cat="${escapeHtml(r.category)}"` : ''}><span class="inv-dot" style="background: ${color};" aria-hidden="true"></span><span class="inv-name">${escapeHtml(r.name)}</span></button></th><td>${format(r.points)}</td><td>${format(r.lights)}</td></tr>`;
+                return `<tr${active}><th scope="row"><button type="button" class="inv-row-btn" data-inv-${kind}="${escapeHtml(r.name)}"${kind === 'description' ? ` data-inv-cat="${escapeHtml(r.category)}"` : ''}>${dot}<span class="inv-name">${escapeHtml(label)}</span></button></th><td>${format(r.points)}</td><td>${format(r.lights)}</td></tr>`;
             }).join('')}</tbody>
             <tfoot><tr><th scope="row">Total</th><td>${format(total.points)}</td><td>${format(total.lights)}</td></tr></tfoot>
         </table>`;
@@ -115,7 +128,10 @@ function tableHtml(title, rows, kind, total) {
 function renderTables(inv, inCategory) {
     const descTitle = filters.category ? `Par description — ${filters.category}` : 'Par description';
     const descTotal = { points: inCategory.selection.points, lights: inCategory.selection.lights };
-    els.tables.innerHTML = tableHtml('Par catégorie', inv.byCategory, 'category', inv.total) + tableHtml(descTitle, inv.byDescription, 'description', descTotal);
+    // Todo el edificio: además, cuánto hay en cada piso (de la selección); tocar un piso lo abre
+    const etageTitle = filters.category || filters.description ? `Par étage — ${[filters.category, filters.description].filter(Boolean).join(' · ')}` : 'Par étage';
+    const byEtage = els.etage.value ? '' : tableHtml(etageTitle, inv.byEtage, 'etage', inv.selection);
+    els.tables.innerHTML = tableHtml('Par catégorie', inv.byCategory, 'category', inv.total) + tableHtml(descTitle, inv.byDescription, 'description', descTotal) + byEtage;
 }
 
 function renderMarkers(inv) {
@@ -272,6 +288,7 @@ export function initInventory() {
     });
     els.card.addEventListener('section-open', renderInventory);
     els.etage.addEventListener('change', () => {
+        chosenEtage = els.etage.value;
         remember(els.etage.value);
         filters = { category: '', description: '' };
         renderInventory();
@@ -288,6 +305,15 @@ export function initInventory() {
     els.tables.addEventListener('click', (event) => {
         const cat = event.target.closest('[data-inv-category]');
         const desc = event.target.closest('[data-inv-description]');
+        const floor = event.target.closest('[data-inv-etage]');
+        if (floor) {
+            // Los filtros se mantienen: se ve en el plano dónde están esas luces en ese piso
+            chosenEtage = floor.dataset.invEtage;
+            remember(chosenEtage);
+            renderInventory();
+            els.card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
         if (cat) {
             const name = cat.dataset.invCategory;
             filters = { category: filters.category === name ? '' : name, description: '' };
