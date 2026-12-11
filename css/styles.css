@@ -2081,8 +2081,8 @@ input.input-warning {
 }
 
 .history-row .hr-date {
-    font-size: 0.92rem;
-    font-weight: 700;
+    font-size: 0.9rem;
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -2091,7 +2091,7 @@ input.input-warning {
 }
 
 .history-row .pc-article {
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     padding-bottom: 0.5rem;
 }
 
@@ -2161,7 +2161,6 @@ input.input-warning {
     min-width: 0;
     margin: 0;
     font-size: 0.8rem;
-    font-style: italic;
     line-height: 1.3;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
@@ -2182,8 +2181,9 @@ input.input-warning {
     height: 2rem;
     padding: 0 0.5rem;
     border-radius: 999px;
-    background: var(--primary);
-    color: var(--bg-card);
+    background: color-mix(in srgb, var(--border-color) 55%, transparent);
+    color: var(--text-primary);
+    font-size: 0.9rem;
     font-weight: 700;
 }
 
@@ -2198,20 +2198,14 @@ input.input-warning {
     position: relative;
     overflow: hidden;
     margin-bottom: 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-color));
+    border: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
     border-radius: 20px;
-    background:
-        radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 70%),
-        var(--bg-card);
+    background: var(--bg-card);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.18);
 }
 
 .history-group::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 25%, transparent));
+    display: none;
 }
 
 .history-group > summary {
@@ -2237,8 +2231,8 @@ input.input-warning {
 }
 
 .history-group .hg-title {
-    font-size: 1.02rem;
-    font-weight: 800;
+    font-size: 1rem;
+    font-weight: 700;
     color: var(--text-primary);
 }
 
@@ -3188,48 +3182,48 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-/* Ficha de un punto (plano y « Points enregistrés »): sobria. Solo la categoría lleva color;
+/* Fichas (plano, « Points enregistrés » e Historique): sobrias. Solo la categoría lleva color;
    tres tamaños de letra: código, texto (0.9rem) y detalles (0.8rem). */
-.point-card:not(.history-row) {
+.point-card {
     background: var(--bg-card);
 }
 
-.point-card:not(.history-row)::before {
+.point-card::before {
     display: none;
 }
 
-.point-card:not(.history-row) .pc-code {
+.point-card .pc-code {
     font-size: 1.15rem;
     font-weight: 700;
     letter-spacing: 0.01em;
 }
 
-.point-card:not(.history-row) .pc-cat {
+.point-card .pc-cat {
     margin-top: 0.6rem;
     font-size: 0.8rem;
     letter-spacing: 0.06em;
 }
 
-.point-card:not(.history-row) .pc-article {
+.point-card .pc-article {
     margin-top: 0.25rem;
     font-size: 0.9rem;
     font-weight: 600;
 }
 
-.point-card:not(.history-row) .pc-mult {
+.point-card .pc-mult {
     color: inherit;
     font-weight: inherit;
 }
 
-.point-card:not(.history-row) .pc-meta {
+.point-card .pc-meta {
     font-size: 0.8rem;
 }
 
-.point-card:not(.history-row) .pc-note {
+.point-card .pc-note {
     font-style: normal;
 }
 
-.point-card:not(.history-row) .pc-section {
+.point-card .pc-section {
     margin: 1rem 0 0.25rem;
     font-size: 0.8rem;
     font-weight: 600;
@@ -3239,7 +3233,7 @@ input.input-warning {
     color: var(--text-secondary);
 }
 
-.point-card:not(.history-row) .pc-count {
+.point-card .pc-count {
     min-width: 0;
     padding: 0;
     background: none;
@@ -3248,50 +3242,50 @@ input.input-warning {
     line-height: inherit;
 }
 
-.point-card:not(.history-row) .pc-count::before {
+.point-card .pc-count::before {
     content: '(';
 }
 
-.point-card:not(.history-row) .pc-count::after {
+.point-card .pc-count::after {
     content: ')';
 }
 
 /* Historial: una lista simple, sin viñetas ni hilo; cada reemplazo separado por una línea */
-.point-card:not(.history-row) .pc-event {
+.point-card .pc-event {
     gap: 0.15rem;
     padding: 0.6rem 0;
     border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
 }
 
-.point-card:not(.history-row) .pc-event:last-child {
+.point-card .pc-event:last-child {
     padding-bottom: 0;
 }
 
-.point-card:not(.history-row) .pc-event::before,
-.point-card:not(.history-row) .pc-event::after {
+.point-card .pc-event::before,
+.point-card .pc-event::after {
     display: none;
 }
 
-.point-card:not(.history-row) .pc-date {
+.point-card .pc-date {
     padding-bottom: 0;
     border-bottom: none;
     font-size: 0.9rem;
     font-weight: 600;
 }
 
-.point-card:not(.history-row) .pc-doc {
+.point-card .pc-doc {
     font-size: 0.8rem;
 }
 
-.point-card:not(.history-row) .pc-doc .material-symbols-rounded {
+.point-card .pc-doc .material-symbols-rounded {
     color: var(--text-secondary);
 }
 
-.point-card:not(.history-row) .pc-line {
+.point-card .pc-line {
     font-size: 0.9rem;
 }
 
-.point-card:not(.history-row) .pc-empty {
+.point-card .pc-empty {
     padding-top: 0.6rem;
     border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
     font-size: 0.8rem;

@@ -1,5 +1,5 @@
 // js/ui.js
-import { getCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
+import { pointCategoryColor, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -964,7 +964,7 @@ function historyRowHtml(r, inGroup) {
             </div>`;
 
     return `
-        <article class="point-card history-row${inGroup ? ' in-group' : ''}" style="--pc-accent: ${getCategoryColor(r.categorie)};">${top}
+        <article class="point-card history-row${inGroup ? ' in-group' : ''}" style="--pc-accent: ${pointCategoryColor(r.categorie)};">${top}
             ${category ? `<p class="pc-cat"><span aria-hidden="true" class="material-symbols-rounded">sell</span>${escapeHtml(category)}</p>` : ''}
             <p class="pc-article"><span class="pc-mult" aria-label="${qty} ampoule${qty > 1 ? 's' : ''}">${escapeHtml(r.quantite)} ×</span> ${escapeHtml(historyDescription(r))}</p>
             <ul class="hr-facts">${facts.join('')}</ul>
