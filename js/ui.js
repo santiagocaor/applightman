@@ -878,7 +878,7 @@ function fillFormFromRecord(record) {
     if (elements.noteInput) elements.noteInput.value = record.note || "";
 }
 
-// Duplicar: Saisie se abre con los datos de la línea y la fecha de hoy; se guarda como una línea nueva
+// Duplicar: Saisie se abre con los datos y la fecha de la línea; se guarda como una línea nueva
 export function duplicateRecord(uuid) {
     const record = store.getAllRecords().find(r => r.uuid === uuid);
     if (!record || !elements.form) return false;
