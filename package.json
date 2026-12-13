@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test",
     "lint": "eslint .",
+    "e2e": "node --test --test-concurrency=1 \"e2e/*.e2e.mjs\"",
     "script:login": "npx @google/clasp@3.4.1 login",
     "script:push": "npx @google/clasp@3.4.1 push",
     "script:deploy": "npx @google/clasp@3.4.1 redeploy",
@@ -12,7 +13,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "chart.js": "4.6.1",
+    "chartjs-plugin-datalabels": "2.2.0",
     "eslint": "^10.14.0",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "playwright": "1.63.0"
   }
 }
