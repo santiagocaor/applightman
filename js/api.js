@@ -155,8 +155,18 @@ export async function saveRecordToCloud(record) {
     }
 }
 
+// Almacenamiento del teléfono lleno: lo escrito no se guardó. Se dice claramente y el formulario
+// se queda como está para volver a intentarlo (nunca se anuncia un guardado que no existe).
+export function notifyStorageFull(what = "la ligne n'a pas été enregistrée") {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+    ui.showToast(`Mémoire de l'appareil pleine : ${what}. Le formulaire est conservé pour réessayer.`, "error", { duration: 12000 });
+}
+
 function addToOfflineQueue(record) {
-    store.addToSyncQueue(record);
+    if (!store.addToSyncQueue(record)) {
+        notifyStorageFull();
+        return;
+    }
     ui.updateSyncBadge();
     store.addToHistory(record);
     ui.resetFormAndRefresh(ui.shouldKeepVisit());
@@ -197,6 +207,15 @@ export async function syncOfflineQueue() {
         isSyncing = false;
         ui.hideLoader();
     }
+}
+
+// Al abrir la app y al volver internet: primero los registros pendientes, después los datos de la hoja.
+// Pedir los datos también confirma si el Apps Script acepta notas y puntos, y envía sus colas:
+// así lo pendiente sale aunque la app haya arrancado sin conexión.
+export async function resumeCloudSync(showBlockingLoader = false) {
+    if (!store.apiUrl) return;
+    const synced = store.syncQueue.length > 0 && await syncOfflineQueue();
+    if (!synced) await fetchDataFromCloud(showBlockingLoader);
 }
 
 let notesSupported = false;
@@ -325,7 +344,7 @@ export async function moveRecordsToPoint(oldCode, { zone, num_point, point }) {
             if (store.apiUrl && !isPending && !store.isPendingRecord(line.uuid)) {
                 await postToApi({ action: 'editRecord', uuid: line.uuid, record: updated });
             }
-            store.editRecordLocally(line.uuid, updated);
+            if (!store.editRecordLocally(line.uuid, updated)) throw new Error("Mémoire de l'appareil pleine");
             moved += 1;
         } catch (error) {
             error.moved = moved;
@@ -338,7 +357,10 @@ export async function moveRecordsToPoint(oldCode, { zone, num_point, point }) {
 export async function editRecord(uuid, updatedRecord) {
     // Un registro pendiente o del modo de prueba solo existe en este dispositivo
     if (!store.apiUrl || store.isPendingRecord(uuid)) {
-        store.editRecordLocally(uuid, updatedRecord);
+        if (!store.editRecordLocally(uuid, updatedRecord)) {
+            notifyStorageFull("la modification n'a pas été enregistrée");
+            return;
+        }
         store.setEditingRecordUuid(null);
         ui.resetFormAndRefresh();
         refreshViews();

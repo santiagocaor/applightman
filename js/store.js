@@ -99,6 +99,59 @@ export const TOKEN_KEY = "lightman_api_token";
 export let apiUrl = localStorage.getItem(CONFIG_KEY) || "";
 export let apiToken = localStorage.getItem(TOKEN_KEY) || "";
 
+// Cada hoja guarda sus datos aparte: pendientes, caché, historial, notas, puntos y planos de una URL
+// nunca se envían ni se muestran con otra, y el modo de prueba (sin URL) tiene los suyos.
+// Los datos guardados antes de esta separación son de la primera hoja que se abre después
+// (la configurada en ese momento) y conservan su nombre: nada se copia ni se mueve.
+const LEGACY_SCOPE_KEY = 'lightman_legacy_scope';
+const TEST_SCOPE = 'test';
+
+export function sheetScope(url) {
+    const text = toText(url);
+    if (!text) return TEST_SCOPE;
+    // FNV-1a: un nombre corto y estable para cada URL, sin guardar la URL en los nombres
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+    }
+    return `sheet-${(hash >>> 0).toString(36)}`;
+}
+
+function readLegacyOwner() {
+    try {
+        return localStorage.getItem(LEGACY_SCOPE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+let currentScope = TEST_SCOPE;
+let legacyOwner = null;
+
+function selectScope() {
+    currentScope = sheetScope(apiUrl);
+    legacyOwner = readLegacyOwner();
+    if (legacyOwner) return;
+    legacyOwner = currentScope;
+    try {
+        localStorage.setItem(LEGACY_SCOPE_KEY, currentScope);
+    } catch {
+        // Sin espacio: se vuelve a decidir en el próximo arranque
+    }
+}
+
+function keyFor(name, scope) {
+    return scope === legacyOwner ? name : `${name}::${scope}`;
+}
+
+// Nombre en localStorage de un dato de la hoja actual (o del modo de prueba)
+export function scopedKey(name) {
+    return keyFor(name, currentScope);
+}
+
+selectScope();
+
 // Mock Data (solo para el modo de prueba sin URL configurada)
 export const mockOptions = {
     opciones: [
@@ -119,21 +172,45 @@ export let appOptions = {
 };
 
 export let records = [];
-export let syncQueue = readArray('lightman_sync_queue');
+export let syncQueue = readArray(scopedKey('lightman_sync_queue'));
 export let editingRecordUuid = null;
-export let dataInfo = readJson('lightman_data_info', { loaded: 0, total: 0 });
+export let dataInfo = readJson(scopedKey('lightman_data_info'), { loaded: 0, total: 0 });
 
 export function setEditingRecordUuid(uuid) {
     editingRecordUuid = uuid;
 }
 
 export function setApiUrl(url) {
-    apiUrl = url;
-    if (url) {
-        localStorage.setItem(CONFIG_KEY, url);
-    } else {
-        localStorage.removeItem(CONFIG_KEY);
+    apiUrl = toText(url);
+    try {
+        if (apiUrl) {
+            localStorage.setItem(CONFIG_KEY, apiUrl);
+        } else {
+            localStorage.removeItem(CONFIG_KEY);
+        }
+    } catch (error) {
+        console.warn("Adresse non mémorisée :", error);
     }
+    loadScopeState();
+}
+
+// Al cambiar de hoja, la app trabaja solo con los datos de la nueva; los de la anterior quedan guardados
+function loadScopeState() {
+    selectScope();
+    syncQueue = readArray(scopedKey('lightman_sync_queue'));
+    dataInfo = readJson(scopedKey('lightman_data_info'), { loaded: 0, total: 0 });
+    notesQueue = readArray(scopedKey(NOTES_QUEUE_KEY));
+    pointsQueue = readArray(scopedKey(POINTS_QUEUE_KEY));
+    records = [];
+    appOptions = { opciones: [], etage: [], tache: [], locataire: [] };
+    editingRecordUuid = null;
+}
+
+// Registros, notas y puntos que esperan su envío a la hoja de esa URL
+export function pendingCountFor(url) {
+    const scope = sheetScope(url);
+    return ['lightman_sync_queue', NOTES_QUEUE_KEY, POINTS_QUEUE_KEY]
+        .reduce((total, name) => total + readArray(keyFor(name, scope)).length, 0);
 }
 
 export function setApiToken(token) {
@@ -146,12 +223,13 @@ export function setApiToken(token) {
 }
 
 // Los registros del modo de prueba no deben mezclarse con la caché de Google Sheets
+// Devuelven false si el teléfono no pudo guardarlo (almacenamiento lleno)
 function persistRecords() {
-    writeJson(apiUrl ? 'lightman_cloud_records' : 'lightman_local_records', records);
+    return writeJson(apiUrl ? scopedKey('lightman_cloud_records') : 'lightman_local_records', records);
 }
 
 function persistSyncQueue() {
-    writeJson('lightman_sync_queue', syncQueue);
+    return writeJson(scopedKey('lightman_sync_queue'), syncQueue);
 }
 
 // Orden de las categorías para sus colores: de la más usada (tono más oscuro) a la menos usada,
@@ -172,7 +250,7 @@ export function setAppOptions(options) {
     appOptions = normalizeOptions(options);
     refreshCategoryOrder();
     // El catálogo de prueba nunca se guarda: solo se conserva el catálogo real
-    if (apiUrl) writeJson('lightman_app_options', appOptions);
+    if (apiUrl) writeJson(scopedKey('lightman_app_options'), appOptions);
 }
 
 export function setRecords(newRecords) {
@@ -183,13 +261,13 @@ export function setRecords(newRecords) {
 
 export function setDataInfo(loaded, total) {
     dataInfo = { loaded, total: total || loaded };
-    writeJson('lightman_data_info', dataInfo);
+    writeJson(scopedKey('lightman_data_info'), dataInfo);
 }
 
 // Carga el catálogo y los registros guardados; devuelve false si no hay datos válidos
 export function loadCachedData() {
-    const cachedOptions = readJson('lightman_app_options', null);
-    const cachedRecords = readJson('lightman_cloud_records', null);
+    const cachedOptions = readJson(scopedKey('lightman_app_options'), null);
+    const cachedRecords = readJson(scopedKey('lightman_cloud_records'), null);
     if (!cachedOptions || !Array.isArray(cachedRecords)) return false;
     appOptions = normalizeOptions(cachedOptions);
     records = cachedRecords.map(normalizeRecord);
@@ -216,9 +294,12 @@ export function updateSyncQueue(queue) {
     persistSyncQueue();
 }
 
+// false si no se pudo guardar en el teléfono: entonces la línea no queda pendiente (se perdería al cerrar)
 export function addToSyncQueue(record) {
-    syncQueue.push(record);
-    persistSyncQueue();
+    syncQueue = [...syncQueue, record];
+    if (persistSyncQueue()) return true;
+    syncQueue = syncQueue.filter(item => item !== record);
+    return false;
 }
 
 export function isPendingRecord(uuid) {
@@ -246,17 +327,24 @@ export function removeSyncedFromQueue() {
     }
 }
 
+// Modo de prueba: false si el teléfono no pudo guardarlo; entonces la línea no se agrega
 export function addRecordLocally(record) {
+    const previous = records;
     records = [normalizeRecord(record), ...records];
-    persistRecords();
+    if (!persistRecords()) {
+        records = previous;
+        return false;
+    }
+    addTestModePoint(record);
+    return true;
 }
 
 export function getHistory() {
-    return readArray('lightman_history');
+    return readArray(scopedKey('lightman_history'));
 }
 
 export function setHistory(history) {
-    writeJson('lightman_history', history);
+    writeJson(scopedKey('lightman_history'), history);
 }
 
 export function addToHistory(record) {
@@ -281,8 +369,13 @@ export function deleteRecordLocally(uuid) {
     setHistory(history);
 }
 
+// false si el cambio de una línea que solo existe en el teléfono (pendiente o del modo de prueba)
+// no se pudo guardar: entonces nada cambia. Una línea ya en la hoja solo actualiza su caché.
 export function editRecordLocally(uuid, updatedRecord) {
     const updatedLocalRecord = { ...updatedRecord, date: updatedRecord.fecha, uuid: uuid };
+    const previousRecords = records;
+    const previousQueue = syncQueue;
+    const queued = syncQueue.some(r => toText(r.uuid) === uuid);
 
     // Conserva los campos que el formulario no maneja; el precio guardado solo vale para el mismo artículo
     records = records.map(r => {
@@ -291,14 +384,22 @@ export function editRecordLocally(uuid, updatedRecord) {
         if (r.id_item !== merged.id_item && updatedRecord.prix === undefined) delete merged.prix;
         return merged;
     });
-    persistRecords();
+    const recordsSaved = persistRecords();
 
     syncQueue = syncQueue.map(r => toText(r.uuid) === uuid ? updatedLocalRecord : r);
-    persistSyncQueue();
+    const queueSaved = persistSyncQueue();
+
+    if ((!apiUrl && !recordsSaved) || (queued && !queueSaved)) {
+        records = previousRecords;
+        syncQueue = previousQueue;
+        return false;
+    }
 
     let history = getHistory();
     history = history.map(r => r.uuid === uuid ? updatedLocalRecord : r);
     setHistory(history);
+    addTestModePoint(updatedLocalRecord);
+    return true;
 }
 
 // Última comparación elegida en cada gráfica de Stats ("refs", "locataires"): se conserva para no volver a buscarla
@@ -364,7 +465,7 @@ const NOTES_KEY = 'lightman_notes';
 const NOTES_QUEUE_KEY = 'lightman_notes_queue';
 const NOTES_UPLOADED_KEY = 'lightman_notes_uploaded';
 
-export let notesQueue = readArray(NOTES_QUEUE_KEY);
+export let notesQueue = readArray(scopedKey(NOTES_QUEUE_KEY));
 let notesListener = null;
 
 // app.js se suscribe para enviar la cola en cuanto cambia una nota
@@ -373,14 +474,14 @@ export function onNotesChanged(listener) {
 }
 
 function writeNotes(notes) {
-    writeJson(NOTES_KEY, notes);
+    writeJson(scopedKey(NOTES_KEY), notes);
 }
 
 // Solo queda la última operación de cada nota; seq ordena las operaciones para saber cuáles ya se enviaron
 function queueNoteOperation(operation) {
     const seq = notesQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
     notesQueue = [...notesQueue.filter(item => item.id !== operation.id), { ...operation, seq }];
-    writeJson(NOTES_QUEUE_KEY, notesQueue);
+    writeJson(scopedKey(NOTES_QUEUE_KEY), notesQueue);
     if (notesListener) notesListener();
 }
 
@@ -391,7 +492,7 @@ function queueNoteSave(note) {
 // Lo enviado y confirmado sale de la cola; lo que se cambió mientras tanto (seq mayor) sigue pendiente
 export function markNotesSynced(lastSeq) {
     notesQueue = notesQueue.filter(item => (item.seq || 0) > lastSeq);
-    writeJson(NOTES_QUEUE_KEY, notesQueue);
+    writeJson(scopedKey(NOTES_QUEUE_KEY), notesQueue);
 }
 
 function applyNoteOperations(notes, operations) {
@@ -417,14 +518,14 @@ function normalizeNote(note) {
 // La primera vez, las notas que solo estaban en este teléfono se ponen en la cola para subirlas.
 export function applyServerNotes(serverNotes) {
     const fromSheet = (Array.isArray(serverNotes) ? serverNotes : []).map(normalizeNote).filter(note => note.id);
-    if (!readJson(NOTES_UPLOADED_KEY, false)) {
+    if (!readJson(scopedKey(NOTES_UPLOADED_KEY), false)) {
         const known = new Set(fromSheet.map(note => note.id));
         getNotes().filter(note => !known.has(note.id)).forEach(note => {
             const seq = notesQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
             if (!notesQueue.some(item => item.id === note.id)) notesQueue.push({ op: 'save', id: note.id, note, seq });
         });
-        writeJson(NOTES_QUEUE_KEY, notesQueue);
-        writeJson(NOTES_UPLOADED_KEY, true);
+        writeJson(scopedKey(NOTES_QUEUE_KEY), notesQueue);
+        writeJson(scopedKey(NOTES_UPLOADED_KEY), true);
     }
     const merged = applyNoteOperations(fromSheet, notesQueue)
         .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
@@ -433,7 +534,7 @@ export function applyServerNotes(serverNotes) {
 }
 
 export function getNotes() {
-    return readArray(NOTES_KEY);
+    return readArray(scopedKey(NOTES_KEY));
 }
 
 export function addNote(noteText, color = 'note-blue') {
@@ -494,7 +595,7 @@ export function clearCompletedNotes() {
 const POINTS_KEY = 'lightman_points';
 const POINTS_QUEUE_KEY = 'lightman_points_queue';
 
-export let pointsQueue = readArray(POINTS_QUEUE_KEY);
+export let pointsQueue = readArray(scopedKey(POINTS_QUEUE_KEY));
 let pointsListener = null;
 
 export function onPointsChanged(listener) {
@@ -517,7 +618,7 @@ function mergePointOperations(points, operations) {
 
 // Puntos de la hoja con los cambios pendientes aplicados encima
 export function getPoints() {
-    const fromSheet = readArray(POINTS_KEY).map(normalizePointRow).filter(point => point.point);
+    const fromSheet = readArray(scopedKey(POINTS_KEY)).map(normalizePointRow).filter(point => point.point);
     return mergePointOperations(fromSheet, pointsQueue);
 }
 
@@ -536,7 +637,7 @@ export function savePoint(point) {
     // Dos cambios seguidos del mismo punto salen como uno solo, con todos los campos
     const merged = previous ? { ...previous.point, ...normalized } : normalized;
     pointsQueue = [...pointsQueue.filter(item => item.code !== code), { op: 'save', code, point: merged, seq }];
-    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+    writeJson(scopedKey(POINTS_QUEUE_KEY), pointsQueue);
     if (pointsListener) pointsListener();
     return code;
 }
@@ -547,19 +648,41 @@ export function deletePoint(code) {
     if (!target) return false;
     const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
     pointsQueue = [...pointsQueue.filter(item => item.code !== target), { op: 'delete', code: target, seq }];
-    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+    writeJson(scopedKey(POINTS_QUEUE_KEY), pointsQueue);
     if (pointsListener) pointsListener();
     return true;
 }
 
 export function markPointsSynced(lastSeq) {
     pointsQueue = pointsQueue.filter(item => (item.seq || 0) > lastSeq);
-    writeJson(POINTS_QUEUE_KEY, pointsQueue);
+    writeJson(scopedKey(POINTS_QUEUE_KEY), pointsQueue);
+}
+
+// Modo de prueba: sin hoja, nadie crea el punto de un reemplazo con zona y número (en la nube lo hace
+// el Apps Script). Se crea aquí con los datos de la línea, directamente en la lista de puntos del teléfono:
+// no queda « en attente d'envoi », porque en modo de prueba nada se envía.
+function addTestModePoint(record) {
+    if (apiUrl || !record) return;
+    const line = normalizeRecord(record);
+    const code = line.point.toUpperCase();
+    if (!code || findPoint(code)) return;
+    const point = normalizePointRow({
+        point: code,
+        etage: line.etage,
+        zone: line.zone,
+        num_point: line.num_point,
+        categorie: line.categorie,
+        id_item: line.id_item,
+        description: line.description,
+        quantite: line.quantite,
+        actif: 'Oui'
+    });
+    writeJson(scopedKey(POINTS_KEY), [...readArray(scopedKey(POINTS_KEY)), point]);
 }
 
 export function applyServerPoints(serverPoints) {
     const list = (Array.isArray(serverPoints) ? serverPoints : []).map(normalizePointRow).filter(point => point.point);
-    writeJson(POINTS_KEY, list);
+    writeJson(scopedKey(POINTS_KEY), list);
     return getPoints();
 }
 
