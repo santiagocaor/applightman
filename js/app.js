@@ -89,9 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     unlocated.initUnlocated();
     window.addEventListener('online', () => {
         ui.updateSyncBadge();
-        api.syncOfflineQueue();
-        api.syncNotes();
-        api.syncPoints();
+        api.resumeCloudSync();
     });
     window.addEventListener('offline', () => ui.updateSyncBadge());
 
@@ -128,9 +126,8 @@ function loadInitialData() {
 }
 
 // Lo pendiente de una sesión anterior se envía al abrir la app, antes de pedir los datos
-async function startCloudSync(hasCachedData) {
-    const synced = store.syncQueue.length > 0 && await api.syncOfflineQueue();
-    if (!synced) api.fetchDataFromCloud(!hasCachedData);
+function startCloudSync(hasCachedData) {
+    api.resumeCloudSync(!hasCachedData);
 }
 
 function createRipple(event) {
@@ -397,7 +394,10 @@ function setupEventListeners() {
                 } else if (store.apiUrl) {
                     await api.saveRecordToCloud(record);
                 } else {
-                    store.addRecordLocally(record);
+                    if (!store.addRecordLocally(record)) {
+                        api.notifyStorageFull();
+                        return;
+                    }
                     if (navigator.vibrate) navigator.vibrate([200]);
                     ui.showSavedToast("Enregistré localement (Mode test). Configurez Google Sheets pour enregistrer dans le cloud.", "info", record.uuid);
                     store.addToHistory(record);
@@ -452,17 +452,32 @@ function setupEventListeners() {
     }
 
     if (ui.elements.saveConfigBtn) {
-        ui.elements.saveConfigBtn.addEventListener('click', () => {
+        ui.elements.saveConfigBtn.addEventListener('click', async () => {
             const newUrl = ui.elements.configInput.value.trim();
-            store.setApiToken(ui.elements.configTokenInput ? ui.elements.configTokenInput.value.trim() : "");
-            if (newUrl) {
-                store.setApiUrl(newUrl);
-                ui.setConnectionStatus("Configuré. Connexion...", true);
-                api.fetchDataFromCloud();
-            } else {
-                store.setApiUrl("");
-                ui.setConnectionStatus("Non configuré", false);
+            const newToken = ui.elements.configTokenInput ? ui.elements.configTokenInput.value.trim() : "";
+            if (newUrl === store.apiUrl) {
+                store.setApiToken(newToken);
+                if (newUrl) {
+                    ui.setConnectionStatus("Configuré. Connexion...", true);
+                    api.fetchDataFromCloud();
+                } else {
+                    ui.setConnectionStatus("Non configuré", false);
+                }
+                return;
             }
+            // Otra hoja (o el modo de prueba): lo pendiente se queda con la dirección actual, sin enviarse
+            // a la nueva ni borrarse; sale si se vuelve a configurar la dirección actual
+            const pending = store.pendingCountFor(store.apiUrl);
+            if (pending > 0) {
+                const message = pending === 1
+                    ? "Il reste 1 élément en attente d'envoi pour l'adresse actuelle. Il ne sera pas envoyé à la nouvelle adresse : il reste sur l'appareil et partira si vous revenez à l'adresse actuelle. Changer d'adresse ?"
+                    : `Il reste ${pending} éléments en attente d'envoi pour l'adresse actuelle. Ils ne seront pas envoyés à la nouvelle adresse : ils restent sur l'appareil et partiront si vous revenez à l'adresse actuelle. Changer d'adresse ?`;
+                if (!await ui.showConfirm(message)) return;
+            }
+            store.setApiToken(newToken);
+            store.setApiUrl(newUrl);
+            // La app se vuelve a abrir solo con los datos de la otra hoja (listas, planos, inventario…)
+            window.location.reload();
         });
     }
 

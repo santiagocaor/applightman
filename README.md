@@ -44,6 +44,8 @@ Al abrirse, muestra el último mes completo. Si el mes en curso ya pasó del dí
 
 Sin URL configurada, la app funciona en modo de prueba con datos ficticios que no se envían a ninguna parte.
 
+Cada URL guarda sus datos aparte en el dispositivo (pendientes, notas, puntos, historial y caché), y el modo de prueba también. Si cambias de URL con elementos pendientes, la app avisa: esos elementos no se envían a la nueva URL ni se borran, y salen cuando vuelves a configurar la URL anterior.
+
 ## Seguridad
 
 Este repositorio es público. Nunca subas aquí:

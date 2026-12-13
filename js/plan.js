@@ -92,7 +92,7 @@ let statusNote = '';
 let series = false;
 
 function readPlans() {
-    const value = store.readJson(PLANS_KEY, []);
+    const value = store.readJson(store.scopedKey(PLANS_KEY), []);
     return Array.isArray(value) ? value : [];
 }
 
@@ -128,7 +128,7 @@ async function loadPlanList() {
     try {
         plans = await api.fetchPlans();
         plansFetched = true;
-        remember(PLANS_KEY, plans);
+        remember(store.scopedKey(PLANS_KEY), plans);
     } catch (error) {
         // Se reintenta la próxima vez que se abra la pestaña; mientras, se dice por qué no hay planos
         console.error('Plans Error:', error);

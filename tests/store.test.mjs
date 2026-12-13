@@ -366,3 +366,121 @@ test('borrar un punto lo quita de la lista y deja una sola operación en la cola
     assert.equal(store.findPoint('10-Z24-05').emplacement, 'Nuevo');
     assert.deepEqual(store.pointsQueue.map(item => item.op), ['save']);
 });
+
+// ---------- Almacenamiento lleno: nada se da por guardado si el teléfono no lo guardó ----------
+
+test('cola llena: la línea no queda pendiente en memoria (se perdería al cerrar) y se avisa con false', async () => {
+    const store = await openStore(CLOUD);
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    assert.equal(store.addToSyncQueue(record({ uuid: 'p1' })), false);
+    assert.deepEqual(store.syncQueue, []);
+    assert.deepEqual(store.getAllRecords(), []);
+});
+
+test('modo de prueba lleno: addRecordLocally devuelve false y no agrega la línea', async () => {
+    const store = await openStore();
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    assert.equal(store.addRecordLocally(record()), false);
+    assert.deepEqual(store.records, []);
+});
+
+test('modificar con el almacenamiento lleno: una línea pendiente no cambia; una ya en la hoja sí', async () => {
+    const store = await openStore(CLOUD);
+    store.addToSyncQueue(record({ uuid: 'p1', quantite: 2 }));
+    store.setRecords([record({ uuid: 'c1', quantite: 3 })]);
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    assert.equal(store.editRecordLocally('p1', record({ uuid: 'p1', quantite: 9 })), false);
+    assert.equal(store.syncQueue[0].quantite, 2);
+    // La hoja ya tiene el cambio: solo falla la caché, que se vuelve a descargar
+    assert.equal(store.editRecordLocally('c1', record({ uuid: 'c1', quantite: 4 })), true);
+    assert.equal(store.records[0].quantite, 4);
+});
+
+// ---------- Datos separados por hoja y del modo de prueba ----------
+
+const URL_B = 'https://other.invalid/exec';
+
+test('cambiar de URL: los pendientes de la hoja anterior no pasan a la nueva y no se borran', async () => {
+    const store = await openStore(CLOUD);
+    store.addToSyncQueue(record({ uuid: 'p1' }));
+    store.addNote('Note de A');
+    store.savePoint({ etage: '9', zone: 'Z1', num_point: '01' });
+    store.setRecords([record({ uuid: 'c1' })]);
+    store.addToHistory(record({ uuid: 'p1' }));
+
+    store.setApiUrl(URL_B);
+    assert.deepEqual(store.syncQueue, []);
+    assert.deepEqual(store.notesQueue, []);
+    assert.deepEqual(store.pointsQueue, []);
+    assert.deepEqual(store.getNotes(), []);
+    assert.deepEqual(store.getPoints(), []);
+    assert.deepEqual(store.getHistory(), []);
+    assert.deepEqual(store.getAllRecords(), []);
+    assert.equal(store.loadCachedData(), false);
+    assert.equal(store.pendingCountFor(CLOUD.lightman_api_url), 3);
+    assert.equal(store.pendingCountFor(URL_B), 0);
+
+    // Lo de B se queda en B
+    store.addToSyncQueue(record({ uuid: 'pB' }));
+    // Al volver a A, todo lo de A sigue ahí
+    store.setApiUrl(CLOUD.lightman_api_url);
+    assert.deepEqual(store.syncQueue.map(r => r.uuid), ['p1']);
+    assert.equal(store.notesQueue.length, 1);
+    assert.equal(store.pointsQueue.length, 1);
+    assert.deepEqual(store.getHistory().map(r => r.uuid), ['p1']);
+    assert.equal(store.pendingCountFor(URL_B), 1);
+});
+
+test('el modo de prueba tiene sus propios datos, separados de los de la hoja', async () => {
+    const store = await openStore(CLOUD);
+    store.addToSyncQueue(record({ uuid: 'p1' }));
+    store.addNote('Note de A');
+    store.setApiUrl('');
+    assert.deepEqual(store.syncQueue, []);
+    assert.deepEqual(store.getNotes(), []);
+    store.addNote('Note de test');
+    store.setApiUrl(CLOUD.lightman_api_url);
+    assert.deepEqual(store.getNotes().map(n => n.text), ['Note de A']);
+});
+
+test('los datos guardados antes de la separación siguen con la hoja configurada, sin copiarse', async () => {
+    const queue = JSON.stringify([record({ uuid: 'old' })]);
+    const store = await openStore({ ...CLOUD, lightman_sync_queue: queue });
+    assert.deepEqual(store.syncQueue.map(r => r.uuid), ['old']);
+    assert.equal(localStorage.getItem('lightman_sync_queue'), queue);
+    store.setApiUrl(URL_B);
+    assert.deepEqual(store.syncQueue, []);
+    // Al reabrir la app con la hoja B, lo antiguo sigue siendo de A
+    instance += 1;
+    const reopened = await import(`../js/store.js?test=${instance}`);
+    assert.equal(reopened.apiUrl, URL_B);
+    assert.deepEqual(reopened.syncQueue, []);
+    assert.equal(reopened.pendingCountFor(CLOUD.lightman_api_url), 1);
+});
+
+// ---------- Modo de prueba: el reemplazo con zona y número crea su punto ----------
+
+test('modo de prueba: guardar un reemplazo con zona y número crea su punto (sin quedar pendiente de envío)', async () => {
+    const store = await openStore();
+    assert.equal(store.addRecordLocally(record({ zone: 'Z1', num_point: '1', quantite: 3 })), true);
+    const point = store.findPoint('3-Z1-01');
+    assert.ok(point);
+    assert.equal(point.quantite, 3);
+    assert.equal(point.categorie, 'Halogène');
+    assert.equal(point.actif, 'Oui');
+    assert.ok(!point.isPending);
+    assert.deepEqual(store.pointsQueue, []);
+    // Un segundo reemplazo en el mismo punto no lo duplica ni lo cambia
+    store.addRecordLocally(record({ uuid: 'u2', zone: 'Z1', num_point: '01', quantite: 8 }));
+    assert.equal(store.getPoints().length, 1);
+    assert.equal(store.findPoint('3-Z1-01').quantite, 3);
+    // Modificar una línea hacia otro punto también lo crea
+    store.editRecordLocally('u2', record({ uuid: 'u2', zone: 'Z2', num_point: '04' }));
+    assert.ok(store.findPoint('3-Z2-04'));
+});
+
+test('con Google Sheets el punto lo crea la hoja, no el teléfono', async () => {
+    const store = await openStore(CLOUD);
+    store.addRecordLocally(record({ zone: 'Z1', num_point: '01' }));
+    assert.equal(store.findPoint('3-Z1-01'), null);
+});
