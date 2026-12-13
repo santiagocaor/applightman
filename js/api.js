@@ -155,16 +155,9 @@ export async function saveRecordToCloud(record) {
     }
 }
 
-// Almacenamiento del teléfono lleno: lo escrito no se guardó. Se dice claramente y el formulario
-// se queda como está para volver a intentarlo (nunca se anuncia un guardado que no existe).
-export function notifyStorageFull(what = "la ligne n'a pas été enregistrée") {
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
-    ui.showToast(`Mémoire de l'appareil pleine : ${what}. Le formulaire est conservé pour réessayer.`, "error", { duration: 12000 });
-}
-
 function addToOfflineQueue(record) {
     if (!store.addToSyncQueue(record)) {
-        notifyStorageFull();
+        ui.notifyStorageFull();
         return;
     }
     ui.updateSyncBadge();
@@ -358,7 +351,7 @@ export async function editRecord(uuid, updatedRecord) {
     // Un registro pendiente o del modo de prueba solo existe en este dispositivo
     if (!store.apiUrl || store.isPendingRecord(uuid)) {
         if (!store.editRecordLocally(uuid, updatedRecord)) {
-            notifyStorageFull("la modification n'a pas été enregistrée");
+            ui.notifyStorageFull("la modification n'a pas été enregistrée");
             return;
         }
         store.setEditingRecordUuid(null);

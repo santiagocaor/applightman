@@ -138,6 +138,13 @@ export function showToast(message, type = 'success', { actionLabel = '', onActio
     }
 }
 
+// Almacenamiento del teléfono lleno: lo hecho no se guardó. Se dice claramente y lo escrito
+// se queda en pantalla para volver a intentarlo (nunca se anuncia un guardado que no existe).
+export function notifyStorageFull(what = "la ligne n'a pas été enregistrée", after = 'Le formulaire est conservé pour réessayer.') {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+    showToast(`Mémoire de l'appareil pleine : ${what}.${after ? ` ${after}` : ''}`, 'error', { duration: 12000 });
+}
+
 // Aviso tras guardar con "Annuler" unos segundos, que borra la línea recién guardada
 export function showSavedToast(message, type, uuid) {
     showToast(message, type, uuid
@@ -1318,7 +1325,10 @@ export function renderNotes() {
             const id = btn.getAttribute('data-id');
             const confirmed = await showConfirm("Voulez-vous vraiment supprimer cette note ?");
             if (confirmed) {
-                store.deleteNote(id);
+                if (!store.deleteNote(id)) {
+                    notifyStorageFull("la note n'a pas été supprimée", '');
+                    return;
+                }
                 renderNotes();
                 showToast("Note supprimée", "success");
             }

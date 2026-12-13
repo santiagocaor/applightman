@@ -303,8 +303,11 @@ async function renamePoint(oldCode, newCode) {
         return;
     }
     ui.hideLoader();
-    store.savePoint(point);
-    store.deletePoint(oldCode);
+    if (!store.replacePoint(oldCode, point)) {
+        ui.notifyStorageFull(`le point n'a pas été renommé`, lines ? `Ses remplacements sont déjà passés à ${newCode} : enregistrez de nouveau pour terminer.` : 'Le formulaire est conservé pour réessayer.');
+        api.refreshViews();
+        return;
+    }
     if (openCode === oldCode) openCode = newCode;
     ui.showToast(`Point ${oldCode} renommé en ${newCode}.`, 'success');
     if (navigator.vibrate) navigator.vibrate([120]);
@@ -353,7 +356,10 @@ async function onSubmit(event) {
         x: previous ? previous.x : '',
         y: previous ? previous.y : ''
     };
-    store.savePoint(point);
+    if (!store.savePoint(point)) {
+        ui.notifyStorageFull(`le point ${code} n'a pas été enregistré`);
+        return;
+    }
     // Un punto nuevo, o uno que aún no está en el plano, se puede colocar enseguida
     const placed = Boolean(previous) && previous.x !== '' && previous.y !== '';
     ui.showToast(editingCode ? `Point ${code} modifié.` : `Point ${code} enregistré.`, 'success', placed ? {} : {
@@ -404,7 +410,10 @@ export async function confirmDeletePoint(code) {
     }
     const ok = await ui.showConfirm(`Supprimer le point ${point.point}${point.emplacement ? ` (${point.emplacement})` : ''} ? Il sera retiré de la feuille Points et du plan.`);
     if (!ok) return false;
-    store.deletePoint(point.point);
+    if (!store.deletePoint(point.point)) {
+        ui.notifyStorageFull(`le point ${point.point} n'a pas été supprimé`, '');
+        return false;
+    }
     if (editingCode === point.point) closeForm();
     if (openCode === point.point) openCode = '';
     ui.showToast(`Point ${point.point} supprimé.`, 'success');

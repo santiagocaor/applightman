@@ -662,7 +662,10 @@ function placeNewPoint(etage, zoneValue, numValue, details) {
     const point = existing
         ? { ...existing, ...pendingPosition }
         : { point: code, etage, zone, num_point: num, ...details, actif: 'Oui', ...pendingPosition };
-    store.savePoint(point);
+    if (!store.savePoint(point)) {
+        ui.notifyStorageFull(`le point ${code} n'a pas été placé`, 'Réessayez de valider.');
+        return;
+    }
     ui.showToast(existing ? `Point ${code} placé sur le plan.` : `Point ${code} créé et placé sur le plan.`, 'success');
     if (navigator.vibrate) navigator.vibrate([120]);
     finishPlacement(code);
@@ -793,7 +796,10 @@ function confirmMove() {
     const point = store.findPoint(mode.code);
     if (!point) return;
     const wasPlaced = isPointPlaced(point);
-    store.savePoint({ ...point, ...pendingPosition });
+    if (!store.savePoint({ ...point, ...pendingPosition })) {
+        ui.notifyStorageFull(`le point ${point.point} n'a pas été ${wasPlaced ? 'déplacé' : 'placé'}`, 'Réessayez de valider.');
+        return;
+    }
     ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
     if (navigator.vibrate) navigator.vibrate([120]);
     finishPlacement(point.point);
@@ -1115,7 +1121,10 @@ async function onPanelClick(event) {
         if (!point) return;
         const ok = await ui.showConfirm(`Retirer ${point.point} du plan ? Le point et son historique sont conservés.`);
         if (!ok) return;
-        store.savePoint({ ...point, x: '', y: '' });
+        if (!store.savePoint({ ...point, x: '', y: '' })) {
+            ui.notifyStorageFull(`le point ${point.point} n'a pas été retiré du plan`, '');
+            return;
+        }
         selectedCode = '';
         hidePanel();
         points.refreshPointViews();
