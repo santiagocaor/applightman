@@ -104,6 +104,11 @@ npm test
 npm run lint
 ```
 
+```bash
+npm run e2e
+```
+
 - **Tests:** comprueban fechas, precios, filtros, la cola sin conexión y Apps Script con una hoja simulada.
 - **Lint:** ESLint busca errores comunes y código sin uso.
+- **Pruebas de navegador (`e2e/`):** abren la app real en Chromium con un Apps Script simulado y datos inventados; nunca tocan la hoja real. Recorren Saisie (en línea, sin red, almacenamiento lleno, modo de prueba), la sincronización al volver la red, el cambio de URL, notas y puntos, y el filtro del ojo en el plano. La primera vez, instala el navegador con `npx playwright install chromium`.
 - **Probar la app en local:** sirve la carpeta con cualquier servidor estático. Abrir `index.html` directamente no funciona, porque los módulos de JavaScript necesitan un servidor.

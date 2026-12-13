@@ -53,5 +53,11 @@ export default [
         files: ['tests/**/*.mjs', 'eslint.config.mjs'],
         languageOptions: { sourceType: 'module', globals: globals.node },
         rules: { 'no-unused-vars': unusedVars }
+    },
+    {
+        // Pruebas de navegador: corren en Node, y las funciones de page.evaluate corren en la página
+        files: ['e2e/**/*.mjs'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
+        rules: { 'no-unused-vars': unusedVars }
     }
 ];
