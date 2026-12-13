@@ -24,6 +24,37 @@ function writeJson(key, value) {
     }
 }
 
+// Escribe varios datos como uno solo: si uno no cabe, los ya escritos vuelven a su valor anterior
+function writeAllJson(entries) {
+    const written = [];
+    for (const [key, value] of entries) {
+        let before = null;
+        try {
+            before = localStorage.getItem(key);
+        } catch {
+            // Sin lectura posible: se intenta escribir igual
+        }
+        if (!writeJson(key, value)) {
+            written.reverse().forEach(([writtenKey, previous]) => {
+                try {
+                    if (previous === null) localStorage.removeItem(writtenKey);
+                    else localStorage.setItem(writtenKey, previous);
+                } catch (error) {
+                    console.warn(`Retour arrière impossible (${writtenKey}) :`, error);
+                }
+            });
+            return false;
+        }
+        written.push([key, before]);
+    }
+    return true;
+}
+
+// Número siguiente de una cola: mayor que todos los anteriores, también los que se reemplazan
+function nextSeq(queue) {
+    return queue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
+}
+
 function readArray(key) {
     const value = readJson(key, []);
     return Array.isArray(value) ? value : [];
@@ -477,16 +508,19 @@ function writeNotes(notes) {
     writeJson(scopedKey(NOTES_KEY), notes);
 }
 
-// Solo queda la última operación de cada nota; seq ordena las operaciones para saber cuáles ya se enviaron
-function queueNoteOperation(operation) {
-    const seq = notesQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
-    notesQueue = [...notesQueue.filter(item => item.id !== operation.id), { ...operation, seq }];
-    writeJson(scopedKey(NOTES_QUEUE_KEY), notesQueue);
+// Guarda juntas la lista de notas y sus operaciones pendientes. Solo queda la última operación
+// de cada nota; seq ordena las operaciones para saber cuáles ya se enviaron.
+// Devuelve false si el teléfono no pudo guardarlo (almacenamiento lleno): entonces nada cambia.
+function commitNotes(notes, operations) {
+    let queue = notesQueue;
+    operations.forEach(operation => {
+        const seq = nextSeq(queue);
+        queue = [...queue.filter(item => item.id !== operation.id), { ...operation, seq }];
+    });
+    if (!writeAllJson([[scopedKey(NOTES_QUEUE_KEY), queue], [scopedKey(NOTES_KEY), notes]])) return false;
+    notesQueue = queue;
     if (notesListener) notesListener();
-}
-
-function queueNoteSave(note) {
-    queueNoteOperation({ op: 'save', id: note.id, note });
+    return true;
 }
 
 // Lo enviado y confirmado sale de la cola; lo que se cambió mientras tanto (seq mayor) sigue pendiente
@@ -521,7 +555,7 @@ export function applyServerNotes(serverNotes) {
     if (!readJson(scopedKey(NOTES_UPLOADED_KEY), false)) {
         const known = new Set(fromSheet.map(note => note.id));
         getNotes().filter(note => !known.has(note.id)).forEach(note => {
-            const seq = notesQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
+            const seq = nextSeq(notesQueue);
             if (!notesQueue.some(item => item.id === note.id)) notesQueue.push({ op: 'save', id: note.id, note, seq });
         });
         writeJson(scopedKey(NOTES_QUEUE_KEY), notesQueue);
@@ -537,8 +571,8 @@ export function getNotes() {
     return readArray(scopedKey(NOTES_KEY));
 }
 
+// Devuelve la nota, o null si el teléfono no pudo guardarla
 export function addNote(noteText, color = 'note-blue') {
-    const notes = getNotes();
     const newNote = {
         id: crypto.randomUUID ? crypto.randomUUID() : 'note-' + Date.now(),
         text: noteText,
@@ -546,10 +580,7 @@ export function addNote(noteText, color = 'note-blue') {
         color: color,
         completed: false
     };
-    notes.unshift(newNote);
-    writeNotes(notes);
-    queueNoteSave(newNote);
-    return newNote;
+    return commitNotes([newNote, ...getNotes()], [{ op: 'save', id: newNote.id, note: newNote }]) ? newNote : null;
 }
 
 export let editingNoteId = null;
@@ -558,33 +589,35 @@ export function setEditingNoteId(id) {
     editingNoteId = id;
 }
 
+// Los cambios de notas devuelven false si el teléfono no pudo guardarlos: entonces nada cambia
 export function deleteNote(id) {
-    writeNotes(getNotes().filter(n => n.id !== id));
-    queueNoteOperation({ op: 'delete', id });
+    return commitNotes(getNotes().filter(n => n.id !== id), [{ op: 'delete', id }]);
 }
 
 function updateNote(id, change) {
     let changed = null;
-    writeNotes(getNotes().map(n => {
+    const notes = getNotes().map(n => {
         if (n.id !== id) return n;
         changed = { ...n, ...change(n) };
         return changed;
-    }));
-    if (changed) queueNoteSave(changed);
+    });
+    if (!changed) return false;
+    return commitNotes(notes, [{ op: 'save', id, note: changed }]);
 }
 
 export function editNote(id, newText, newColor) {
-    updateNote(id, n => ({ text: newText, color: newColor || n.color }));
+    return updateNote(id, n => ({ text: newText, color: newColor || n.color }));
 }
 
 export function toggleNoteCompletion(id) {
-    updateNote(id, n => ({ completed: !n.completed }));
+    return updateNote(id, n => ({ completed: !n.completed }));
 }
 
 export function clearCompletedNotes() {
-    const completed = getNotes().filter(n => n.completed);
-    writeNotes(getNotes().filter(n => !n.completed));
-    completed.forEach(n => queueNoteOperation({ op: 'delete', id: n.id }));
+    const notes = getNotes();
+    const completed = notes.filter(n => n.completed);
+    if (completed.length === 0) return true;
+    return commitNotes(notes.filter(n => !n.completed), completed.map(n => ({ op: 'delete', id: n.id })));
 }
 
 // ------------------------------------------------------------
@@ -627,30 +660,61 @@ export function findPoint(code) {
     return target ? getPoints().find(point => point.point === target) || null : null;
 }
 
-// Guarda (crea o corrige) un punto: queda en el teléfono y entra en la cola de envío
+// Aplica cambios de puntos como uno solo. Con Google Sheets entran en la cola de envío (solo queda
+// la última operación de cada punto). En modo de prueba nada se envía: van directo a la lista del
+// teléfono, sin quedar « en attente d'envoi ». Devuelve false si el teléfono no pudo guardarlos.
+function commitPointOperations(operations) {
+    let queue = pointsQueue;
+    if (apiUrl) {
+        operations.forEach(operation => {
+            const seq = nextSeq(queue);
+            queue = [...queue.filter(item => item.code !== operation.code), { ...operation, seq }];
+        });
+        if (!writeJson(scopedKey(POINTS_QUEUE_KEY), queue)) return false;
+    } else {
+        const byCode = new Map(readArray(scopedKey(POINTS_KEY)).map(normalizePointRow).filter(point => point.point).map(point => [point.point, point]));
+        operations.forEach(operation => {
+            if (operation.op === 'delete') byCode.delete(operation.code);
+            else byCode.set(operation.code, { ...operation.point, point: operation.code });
+        });
+        // Una cola de antes en modo de prueba no debe tapar el cambio
+        const codes = new Set(operations.map(operation => operation.code));
+        queue = queue.filter(item => !codes.has(item.code));
+        if (!writeAllJson([[scopedKey(POINTS_QUEUE_KEY), queue], [scopedKey(POINTS_KEY), [...byCode.values()]]])) return false;
+    }
+    pointsQueue = queue;
+    if (pointsListener) pointsListener();
+    return true;
+}
+
+// Guarda (crea o corrige) un punto; devuelve su código, o null si no tiene código o no se pudo guardar
 export function savePoint(point) {
     const normalized = normalizePointRow(point);
     if (!normalized.point) return null;
     const code = normalized.point;
-    const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
     const previous = pointsQueue.find(item => item.code === code && item.op === 'save');
     // Dos cambios seguidos del mismo punto salen como uno solo, con todos los campos
     const merged = previous ? { ...previous.point, ...normalized } : normalized;
-    pointsQueue = [...pointsQueue.filter(item => item.code !== code), { op: 'save', code, point: merged, seq }];
-    writeJson(scopedKey(POINTS_QUEUE_KEY), pointsQueue);
-    if (pointsListener) pointsListener();
-    return code;
+    return commitPointOperations([{ op: 'save', code, point: merged }]) ? code : null;
 }
 
-// Borra un punto (la app solo lo permite si no tiene reemplazos); se envía como los demás cambios
+// Borra un punto (la app solo lo permite si no tiene reemplazos); se envía como los demás cambios.
+// false si no tiene código o no se pudo guardar.
 export function deletePoint(code) {
     const target = toText(code).toUpperCase();
     if (!target) return false;
-    const seq = pointsQueue.reduce((max, item) => Math.max(max, item.seq || 0), 0) + 1;
-    pointsQueue = [...pointsQueue.filter(item => item.code !== target), { op: 'delete', code: target, seq }];
-    writeJson(scopedKey(POINTS_QUEUE_KEY), pointsQueue);
-    if (pointsListener) pointsListener();
-    return true;
+    return commitPointOperations([{ op: 'delete', code: target }]);
+}
+
+// Cambio de código: el punto nuevo y el borrado del antiguo se guardan juntos o ninguno.
+// Devuelve el código nuevo, o null si no se pudo guardar.
+export function replacePoint(oldCode, point) {
+    const normalized = normalizePointRow(point);
+    if (!normalized.point) return null;
+    const old = toText(oldCode).toUpperCase();
+    const operations = [{ op: 'save', code: normalized.point, point: normalized }];
+    if (old && old !== normalized.point) operations.push({ op: 'delete', code: old });
+    return commitPointOperations(operations) ? normalized.point : null;
 }
 
 export function markPointsSynced(lastSeq) {
@@ -666,7 +730,7 @@ function addTestModePoint(record) {
     const line = normalizeRecord(record);
     const code = line.point.toUpperCase();
     if (!code || findPoint(code)) return;
-    const point = normalizePointRow({
+    savePoint({
         point: code,
         etage: line.etage,
         zone: line.zone,
@@ -677,7 +741,6 @@ function addTestModePoint(record) {
         quantite: line.quantite,
         actif: 'Oui'
     });
-    writeJson(scopedKey(POINTS_KEY), [...readArray(scopedKey(POINTS_KEY)), point]);
 }
 
 export function applyServerPoints(serverPoints) {

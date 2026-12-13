@@ -395,7 +395,7 @@ function setupEventListeners() {
                     await api.saveRecordToCloud(record);
                 } else {
                     if (!store.addRecordLocally(record)) {
-                        api.notifyStorageFull();
+                        ui.notifyStorageFull();
                         return;
                     }
                     if (navigator.vibrate) navigator.vibrate([200]);
@@ -406,7 +406,7 @@ function setupEventListeners() {
                 }
                 // Sin aviso aparte: no debe tapar el aviso de guardado (con su botón para deshacer)
                 if (pointUpdate) {
-                    store.savePoint(pointUpdate);
+                    if (!store.savePoint(pointUpdate)) ui.notifyStorageFull(`la ligne est enregistrée, mais la fiche du point ${record.point} n'a pas été mise à jour`, '');
                     api.refreshViews();
                 }
             } catch (err) {
@@ -544,14 +544,20 @@ function setupEventListeners() {
                 const color = colorRadio ? colorRadio.value : 'note-blue';
                 
                 if (store.editingNoteId) {
-                    store.editNote(store.editingNoteId, text, color);
+                    if (!store.editNote(store.editingNoteId, text, color)) {
+                        ui.notifyStorageFull("la note n'a pas été modifiée", 'Le texte est conservé pour réessayer.');
+                        return;
+                    }
                     store.setEditingNoteId(null);
                     ui.elements.saveNoteBtn.innerHTML = '<span aria-hidden="true" class="material-symbols-rounded">save</span> Enregistrer la Note';
                     const cancelBtn = document.getElementById('cancel-edit-note-btn');
                     if (cancelBtn) cancelBtn.style.display = 'none';
                     ui.showToast('Note modifiée !', 'success');
                 } else {
-                    store.addNote(text, color);
+                    if (!store.addNote(text, color)) {
+                        ui.notifyStorageFull("la note n'a pas été enregistrée", 'Le texte est conservé pour réessayer.');
+                        return;
+                    }
                     ui.showToast('Note enregistrée !', 'success');
                 }
                 
@@ -571,7 +577,7 @@ function setupEventListeners() {
             const checkbox = e.target.closest('.note-checkbox');
             if (checkbox) {
                 const id = checkbox.getAttribute('data-id');
-                store.toggleNoteCompletion(id);
+                if (!store.toggleNoteCompletion(id)) ui.notifyStorageFull("la note n'a pas été modifiée", '');
                 ui.renderNotes();
             }
         });
@@ -580,7 +586,10 @@ function setupEventListeners() {
     const clearCompletedBtn = document.getElementById('clear-completed-notes-btn');
     if (clearCompletedBtn) {
         clearCompletedBtn.addEventListener('click', () => {
-            store.clearCompletedNotes();
+            if (!store.clearCompletedNotes()) {
+                ui.notifyStorageFull("les notes terminées n'ont pas été supprimées", '');
+                return;
+            }
             ui.renderNotes();
             ui.showToast('Notes nettoyées', 'success');
         });

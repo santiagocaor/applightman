@@ -484,3 +484,91 @@ test('con Google Sheets el punto lo crea la hoja, no el teléfono', async () => 
     store.addRecordLocally(record({ zone: 'Z1', num_point: '01' }));
     assert.equal(store.findPoint('3-Z1-01'), null);
 });
+
+// ---------- Notas y puntos con el almacenamiento lleno: nada cambia si no se pudo guardar ----------
+
+const quotaFull = () => { localStorage.setItem = () => { throw new Error('QuotaExceededError'); }; };
+
+test('notas con el almacenamiento lleno: crear, modificar, marcar y borrar devuelven un fallo y nada cambia', async () => {
+    const store = await openStore(CLOUD);
+    const note = store.addNote('Première note');
+    store.toggleNoteCompletion(note.id);
+    const notesBefore = localStorage.getItem('lightman_notes');
+    const queueBefore = localStorage.getItem('lightman_notes_queue');
+    const memoryBefore = store.notesQueue;
+    quotaFull();
+    assert.equal(store.addNote('Deuxième note'), null);
+    assert.equal(store.editNote(note.id, 'Texte modifié'), false);
+    assert.equal(store.toggleNoteCompletion(note.id), false);
+    assert.equal(store.deleteNote(note.id), false);
+    assert.equal(store.clearCompletedNotes(), false);
+    assert.equal(localStorage.getItem('lightman_notes'), notesBefore);
+    assert.equal(localStorage.getItem('lightman_notes_queue'), queueBefore);
+    assert.equal(store.notesQueue, memoryBefore);
+    assert.deepEqual(store.getNotes().map(n => n.text), ['Première note']);
+});
+
+test('si la lista de notas no cabe después de la cola, la cola vuelve a su estado anterior', async () => {
+    const store = await openStore(CLOUD);
+    store.addNote('Première note');
+    const queueBefore = localStorage.getItem('lightman_notes_queue');
+    const original = localStorage.setItem.bind(localStorage);
+    // La cola se escribe; la lista (más grande) ya no cabe
+    localStorage.setItem = (key, value) => {
+        if (key === 'lightman_notes') throw new Error('QuotaExceededError');
+        original(key, value);
+    };
+    assert.equal(store.addNote('Deuxième note'), null);
+    assert.equal(localStorage.getItem('lightman_notes_queue'), queueBefore);
+    assert.equal(store.notesQueue.length, 1);
+});
+
+test('puntos con el almacenamiento lleno: guardar, borrar y renombrar devuelven un fallo y la cola no cambia', async () => {
+    const store = await openStore(CLOUD);
+    store.savePoint({ etage: '9', zone: 'Z1', num_point: '01' });
+    const queueBefore = localStorage.getItem('lightman_points_queue');
+    quotaFull();
+    assert.equal(store.savePoint({ etage: '9', zone: 'Z1', num_point: '02' }), null);
+    assert.equal(store.deletePoint('9-Z1-01'), false);
+    assert.equal(store.replacePoint('9-Z1-01', { etage: '9', zone: 'Z1', num_point: '03' }), null);
+    assert.equal(localStorage.getItem('lightman_points_queue'), queueBefore);
+    assert.deepEqual(store.getPoints().map(p => p.point), ['9-Z1-01']);
+});
+
+test('renombrar un punto guarda el nuevo y el borrado del antiguo en un solo cambio', async () => {
+    const store = await openStore(CLOUD);
+    store.savePoint({ etage: '9', zone: 'Z1', num_point: '01', emplacement: 'Hall' });
+    assert.equal(store.replacePoint('9-Z1-01', { ...store.findPoint('9-Z1-01'), point: '9-Z1-07', num_point: '07' }), '9-Z1-07');
+    assert.deepEqual(store.pointsQueue.map(item => [item.op, item.code]), [['save', '9-Z1-07'], ['delete', '9-Z1-01']]);
+    assert.deepEqual(store.getPoints().map(p => [p.point, p.emplacement]), [['9-Z1-07', 'Hall']]);
+});
+
+// ---------- Modo de prueba: los puntos hechos a mano no quedan « en attente d'envoi » ----------
+
+test('modo de prueba: crear, corregir y borrar un punto va directo a la lista, sin cola de envío', async () => {
+    const store = await openStore();
+    assert.equal(store.savePoint({ etage: '9', zone: 'Z1', num_point: '01' }), '9-Z1-01');
+    assert.deepEqual(store.pointsQueue, []);
+    assert.ok(!store.findPoint('9-Z1-01').isPending);
+    store.savePoint({ ...store.findPoint('9-Z1-01'), emplacement: 'Hall' });
+    assert.equal(store.findPoint('9-Z1-01').emplacement, 'Hall');
+    assert.equal(store.deletePoint('9-Z1-01'), true);
+    assert.deepEqual(store.getPoints(), []);
+});
+
+test('modo de prueba: una cola antigua del mismo punto no tapa el cambio', async () => {
+    const queue = JSON.stringify([{ op: 'save', code: '9-Z1-01', point: { point: '9-Z1-01', etage: '9', emplacement: 'Ancien' }, seq: 1 }]);
+    const store = await openStore({ lightman_points_queue: queue });
+    assert.ok(store.findPoint('9-Z1-01').isPending);
+    store.savePoint({ ...store.findPoint('9-Z1-01'), emplacement: 'Nouveau' });
+    assert.equal(store.findPoint('9-Z1-01').emplacement, 'Nouveau');
+    assert.ok(!store.findPoint('9-Z1-01').isPending);
+    assert.deepEqual(store.pointsQueue, []);
+});
+
+test('modo de prueba con el almacenamiento lleno: el punto no se guarda', async () => {
+    const store = await openStore();
+    quotaFull();
+    assert.equal(store.savePoint({ etage: '9', zone: 'Z1', num_point: '01' }), null);
+    assert.deepEqual(store.getPoints(), []);
+});
