@@ -13,6 +13,7 @@ import {
     recentSince,
     nudgePosition,
     alignmentGuides,
+    equalSpacingGuides,
     pointCategoryColor,
     pointAfterReferenceChange,
     nextPointNumber,
@@ -965,6 +966,57 @@ test('alignmentGuides propone el punto más cercano en cada eje dentro de la tol
     assert.deepEqual(alignmentGuides({ x: 45, y: 30 }, others, 1, 1), { x: null, y: null });
     assert.deepEqual(alignmentGuides({ x: 40, y: 60 }, others, 0, 0), { x: 40, y: null });
     assert.deepEqual(alignmentGuides(null, others, 1, 1), { x: null, y: null });
+});
+
+test('equalSpacingGuides repite la separación de la fila a partir del último punto', () => {
+    const row = [{ x: 10, y: 50 }, { x: 20, y: 50.2 }, { x: 70, y: 10 }];
+    const result = equalSpacingGuides({ x: 29.5, y: 50 }, row, 1, 1);
+    assert.equal(result.x, 30);
+    assert.equal(result.y, null);
+    // Cotas: la nueva separación (20 → 30) y la de la fila que mide lo mismo (10 → 20)
+    assert.deepEqual(result.gapsX, [{ from: 20, to: 30, at: 50 }, { from: 10, to: 20, at: 50.1 }]);
+    assert.deepEqual(result.gapsY, []);
+    // También hacia el otro lado
+    assert.equal(equalSpacingGuides({ x: 0.4, y: 50 }, row, 1, 1).x, 0);
+});
+
+test('equalSpacingGuides propone el punto medio entre dos vecinos de la fila', () => {
+    const row = [{ x: 10, y: 50 }, { x: 30, y: 50 }];
+    const result = equalSpacingGuides({ x: 20.6, y: 50 }, row, 1, 1);
+    assert.equal(result.x, 20);
+    assert.deepEqual(result.gapsX, [{ from: 10, to: 20, at: 50 }, { from: 20, to: 30, at: 50 }]);
+});
+
+test('equalSpacingGuides trabaja igual en una columna (eje y)', () => {
+    const column = [{ x: 40, y: 10 }, { x: 40, y: 25 }];
+    const result = equalSpacingGuides({ x: 40, y: 39.2 }, column, 1, 1);
+    assert.equal(result.y, 40);
+    assert.equal(result.x, null);
+    assert.deepEqual(result.gapsY, [{ from: 25, to: 40, at: 40 }, { from: 10, to: 25, at: 40 }]);
+});
+
+test('equalSpacingGuides no propone nada fuera de la fila, lejos o saltando otro punto', () => {
+    const row = [{ x: 10, y: 50 }, { x: 20, y: 50 }, { x: 25, y: 50 }];
+    // Fuera de la fila (otro y)
+    assert.equal(equalSpacingGuides({ x: 30, y: 60 }, row, 1, 1).x, null);
+    // Lejos de cualquier separación repetida o punto medio
+    assert.equal(equalSpacingGuides({ x: 40, y: 50 }, row, 1, 1).x, null);
+    // 10 + 10 = 20 ya es un punto; 20 + 10 = 30 salta al 25: solo vale 25 + 10 = 35 o 25 + 5 = 30
+    assert.equal(equalSpacingGuides({ x: 30.4, y: 50 }, row, 1, 1).x, 30);
+    assert.deepEqual(equalSpacingGuides({ x: 30.4, y: 50 }, row, 1, 1).gapsX[0], { from: 25, to: 30, at: 50 });
+    // Un solo punto en la fila: no hay separación que copiar
+    assert.equal(equalSpacingGuides({ x: 20, y: 50 }, [{ x: 10, y: 50 }], 1, 1).x, null);
+    // Puntos sin posición, o sin posición del punto
+    assert.equal(equalSpacingGuides({ x: 20, y: 50 }, [{ x: '', y: '' }, { x: 10, y: 50 }], 1, 1).x, null);
+    assert.deepEqual(equalSpacingGuides(null, row, 1, 1), { x: null, y: null, gapsX: [], gapsY: [] });
+    // Sin salir del plano
+    assert.equal(equalSpacingGuides({ x: 99.8, y: 50 }, [{ x: 50, y: 50 }, { x: 90, y: 50 }], 1, 1).x, null);
+});
+
+test('equalSpacingGuides: la fila se reconoce con su propia tolerancia, aunque la de pegarse sea mínima', () => {
+    const row = [{ x: 10, y: 50 }, { x: 20, y: 50.5 }];
+    assert.equal(equalSpacingGuides({ x: 30, y: 50 }, row, 0.005, 0.005, 1, 1).x, 30);
+    assert.equal(equalSpacingGuides({ x: 30, y: 50 }, row, 0.005, 0.005, 0.1, 0.1).x, null);
 });
 
 test('pointCategoryColor: PL rojo, Flux Compact verde, LED azul, Halogène ámbar', () => {

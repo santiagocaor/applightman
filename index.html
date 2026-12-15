@@ -634,13 +634,15 @@
                         <div id="plan-viewport" class="plan-viewport">
                             <div id="plan-canvas" class="plan-canvas">
                                 <img id="plan-image" alt="Plan de l'étage" draggable="false">
-                                <!-- Al ajustar un punto (o con el botón « Grille »): cuadrícula tenue y guías de alineación con los otros puntos -->
+                                <!-- Al ajustar un punto (o con el botón « Grille »): cuadrícula tenue, guías de alineación y distancias iguales con los otros puntos -->
                                 <div id="plan-grid" class="plan-grid hidden-field" aria-hidden="true">
                                     <!-- Proyección de la cruz: líneas punteadas de borde a borde por el punto en espera -->
                                     <span id="plan-proj-x" class="plan-proj plan-proj-x hidden-field"></span>
                                     <span id="plan-proj-y" class="plan-proj plan-proj-y hidden-field"></span>
                                     <span id="plan-guide-x" class="plan-guide plan-guide-x hidden-field"></span>
                                     <span id="plan-guide-y" class="plan-guide plan-guide-y hidden-field"></span>
+                                    <!-- Cotas: el punto está a la misma distancia que otros puntos de su fila o columna -->
+                                    <span id="plan-gaps" class="plan-gaps"></span>
                                 </div>
                                 <div id="plan-markers" class="plan-markers"></div>
                             </div>

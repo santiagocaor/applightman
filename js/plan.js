@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, alignmentGuides, pointReplacementCounts, parseRecordDate, toDateOnly } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, planCoordinate, alignmentGuides, equalSpacingGuides, pointReplacementCounts, parseRecordDate, toDateOnly } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -61,6 +61,7 @@ const els = {
     projY: $('plan-proj-y'),
     guideX: $('plan-guide-x'),
     guideY: $('plan-guide-y'),
+    gaps: $('plan-gaps'),
     gridBtn: $('plan-grid-btn'),
     expand: $('plan-expand-btn'),
     expandIcon: $('plan-expand-icon'),
@@ -360,8 +361,7 @@ export function renderPlanMarkers() {
     els.nudge?.classList.toggle('hidden-field', !pendingPosition);
     els.grid?.classList.toggle('hidden-field', !pendingPosition && !gridOn);
     if (pendingPosition) {
-        const rect = els.image?.getBoundingClientRect();
-        renderGuides(rect && rect.width ? alignmentGuides(pendingPosition, alignmentTargets(), 0.005, 0.005) : undefined);
+        renderGuides(guidesAt(pendingPosition));
     } else {
         renderGuides();
     }
@@ -821,18 +821,44 @@ function alignmentTargets() {
     return planPoints().filter(point => isPointPlaced(point) && point.point !== moving);
 }
 
-// snap = true al arrastrar: cerca de la línea de otro punto, se pega a ella.
-// Con las flechas no se pega (el ajuste de 1 píxel debe poder alejarse); la guía sale solo si coincide.
-function showPendingAt(position, { snap = false } = {}) {
+// Tolerancias en % del plano: la de "pegarse" (SNAP_PX en pantalla) y la de "coincide" (casi exacta)
+function snapTolerances() {
     const rect = els.image?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return null;
+    // gap: las coordenadas se guardan con 2 decimales; una separación copiada puede diferir en 0,01 al volver
+    return { x: (SNAP_PX / rect.width) * 100, y: (SNAP_PX / rect.height) * 100, exact: 0.005, gap: 0.02 };
+}
+
+// Guías que se ven en una posición: alineada con otro punto (líneas rosas) y separaciones
+// iguales en su fila o columna (cotas). Solo las que coinciden de verdad, sin pegar nada.
+function guidesAt(position) {
+    const tol = snapTolerances();
+    if (!tol || !position) return undefined;
+    const targets = alignmentTargets();
+    const { gapsX, gapsY } = equalSpacingGuides(position, targets, tol.gap, tol.gap, tol.x, tol.y);
+    return { ...alignmentGuides(position, targets, tol.exact, tol.exact), gapsX, gapsY };
+}
+
+// snap = true al arrastrar: cerca de la línea de otro punto, se pega a ella; en una fila o columna
+// de puntos, se pega también a la misma distancia que la de los otros (o al medio entre dos).
+// Si las dos cosas compiten en un eje, gana la más cercana al dedo.
+// Con las flechas no se pega (el ajuste de 1 píxel debe poder alejarse); las guías salen solo si coincide.
+function showPendingAt(position, { snap = false } = {}) {
+    const tol = snapTolerances();
     let next = position;
-    let guides = { x: null, y: null };
-    if (rect && rect.width && rect.height) {
-        const tolX = snap ? (SNAP_PX / rect.width) * 100 : 0.005;
-        const tolY = snap ? (SNAP_PX / rect.height) * 100 : 0.005;
-        guides = alignmentGuides(position, alignmentTargets(), tolX, tolY);
-        if (snap) next = { x: guides.x ?? position.x, y: guides.y ?? position.y };
+    if (tol && snap) {
+        const targets = alignmentTargets();
+        const aligned = alignmentGuides(position, targets, tol.x, tol.y);
+        next = { x: aligned.x ?? position.x, y: aligned.y ?? position.y };
+        const spacing = equalSpacingGuides(next, targets, tol.x, tol.y, tol.x, tol.y);
+        ['x', 'y'].forEach(axis => {
+            if (spacing[axis] === null) return;
+            if (aligned[axis] === null || Math.abs(spacing[axis] - position[axis]) < Math.abs(aligned[axis] - position[axis])) {
+                next[axis] = planCoordinate(spacing[axis]);
+            }
+        });
     }
+    const guides = guidesAt(next);
     renderGuides(guides);
     pendingPosition = next;
     position = next;
@@ -971,6 +997,12 @@ function renderGuides(guides = { x: null, y: null }) {
     if (els.guideY) {
         els.guideY.classList.toggle('hidden-field', guides.y === null);
         if (guides.y !== null) els.guideY.style.top = `${guides.y}%`;
+    }
+    // Cotas de distancias iguales: un tramo por separación, con topes y un pequeño hueco entre tramos seguidos
+    if (els.gaps) {
+        const gapsX = (guides.gapsX || []).map(gap => `<span class="plan-gap plan-gap-x" style="left: calc(${gap.from}% + 2px); width: calc(${gap.to - gap.from}% - 4px); top: ${gap.at}%;"></span>`);
+        const gapsY = (guides.gapsY || []).map(gap => `<span class="plan-gap plan-gap-y" style="top: calc(${gap.from}% + 2px); height: calc(${gap.to - gap.from}% - 4px); left: ${gap.at}%;"></span>`);
+        els.gaps.innerHTML = gapsX.concat(gapsY).join('');
     }
 }
 
