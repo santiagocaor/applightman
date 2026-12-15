@@ -2847,6 +2847,36 @@ input.input-warning {
     transform: translateY(-1px);
 }
 
+/* Cotas de distancias iguales: tramos rosas con topes, desplazados unos píxeles de la fila
+   (o columna) para no quedar bajo la guía de alineación ni bajo los puntos */
+.plan-gaps {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.plan-gap {
+    position: absolute;
+    box-sizing: border-box;
+    border-color: #db2777;
+    border-style: solid;
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
+}
+
+.plan-gap-x {
+    height: 10px;
+    border-width: 0 2px;
+    transform: translateY(12px);
+    background: linear-gradient(#db2777, #db2777) center / 100% 2px no-repeat;
+}
+
+.plan-gap-y {
+    width: 10px;
+    border-width: 2px 0;
+    transform: translateX(12px);
+    background: linear-gradient(#db2777, #db2777) center / 2px 100% no-repeat;
+}
+
 /* Proyección de la cruz en espera: punteado oscuro con borde blanco, visible sobre cualquier fondo.
    Más fina que las guías de alineación (rosa), que se dibujan encima cuando coinciden */
 .plan-proj {

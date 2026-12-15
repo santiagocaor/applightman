@@ -1003,6 +1003,68 @@ export function alignmentGuides(position, others, toleranceX, toleranceY) {
     return result;
 }
 
+// Distancias iguales entre puntos de una misma fila (eje x) o columna (eje y).
+// Fila del punto: los otros puntos a menos de rowTolerance en el otro eje. Posiciones propuestas:
+// - repetir una separación de la fila a partir de un punto (sin otro punto en medio);
+// - el punto medio entre dos vecinos de la fila.
+// Devuelve la más cercana dentro de la tolerancia y las cotas que dibujar: la nueva separación
+// y las de la fila que miden lo mismo (from/to en el eje, at en el otro eje).
+export function equalSpacingGuides(position, others, toleranceX, toleranceY, rowToleranceX = toleranceX, rowToleranceY = toleranceY) {
+    const result = { x: null, y: null, gapsX: [], gapsY: [] };
+    if (!position) return result;
+    const points = (others || [])
+        .filter(other => other && other.x !== '' && other.y !== '')
+        .map(other => ({ x: Number(other.x), y: Number(other.y) }))
+        .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
+    const solve = (main, cross, tolerance, rowTolerance) => {
+        const here = position[main];
+        const line = points
+            .filter(point => Math.abs(point[cross] - position[cross]) <= rowTolerance)
+            .sort((a, b) => a[main] - b[main]);
+        if (line.length < 2) return null;
+        const gaps = [];
+        for (let i = 1; i < line.length; i++) {
+            const gap = line[i][main] - line[i - 1][main];
+            if (gap > 0) gaps.push({ from: line[i - 1], to: line[i], size: gap });
+        }
+        if (!gaps.length) return null;
+        const candidates = [];
+        gaps.forEach(gap => candidates.push({ value: (gap.from[main] + gap.to[main]) / 2, size: gap.size / 2, anchor: gap.from, other: gap.to }));
+        line.forEach((anchor, i) => {
+            const before = line[i - 1]?.[main] ?? -Infinity;
+            const after = line[i + 1]?.[main] ?? Infinity;
+            gaps.forEach(gap => {
+                const right = anchor[main] + gap.size;
+                const left = anchor[main] - gap.size;
+                if (right < after && right <= 100) candidates.push({ value: right, size: gap.size, anchor });
+                if (left > before && left >= 0) candidates.push({ value: left, size: gap.size, anchor });
+            });
+        });
+        let best = null;
+        candidates.forEach(candidate => {
+            const distance = Math.abs(candidate.value - here);
+            if (distance <= tolerance && (!best || distance < best.distance)) best = { ...candidate, distance };
+        });
+        if (!best) return null;
+        const at = position[cross];
+        const segment = (a, b, crossAt) => ({ from: Math.min(a, b), to: Math.max(a, b), at: crossAt });
+        const marks = [segment(best.anchor[main], best.value, at)];
+        if (best.other) {
+            marks.push(segment(best.value, best.other[main], at));
+        } else {
+            // Las separaciones de la fila que miden lo mismo que la nueva (con la misma tolerancia)
+            gaps.filter(gap => Math.abs(gap.size - best.size) <= tolerance)
+                .forEach(gap => marks.push(segment(gap.from[main], gap.to[main], (gap.from[cross] + gap.to[cross]) / 2)));
+        }
+        return { value: best.value, marks };
+    };
+    const alongX = solve('x', 'y', toleranceX, rowToleranceY);
+    const alongY = solve('y', 'x', toleranceY, rowToleranceX);
+    if (alongX) { result.x = alongX.value; result.gapsX = alongX.marks; }
+    if (alongY) { result.y = alongY.value; result.gapsY = alongY.marks; }
+    return result;
+}
+
 // Plano de un piso: el nombre del archivo da el piso ("Étage 9.pdf" -> "9"); se compara sin espacios ni signos
 export function planForEtage(plans, etage) {
     const key = pointFloor(etage);

@@ -85,3 +85,51 @@ test('con el ojo activo, un punto sin reemplazos abierto desde el inventario se 
     assert.deepEqual(app.errors, []);
     await app.close();
 });
+
+// Fila de 3 puntos: 11-Z1-01 (20, 50) y 11-Z1-02 (35, 50) separados 15; 11-Z1-03 está fuera de la fila
+function row() {
+    return fakeSheet({
+        points: [point('11-Z1-01', 20, 50), point('11-Z1-02', 35, 50), point('11-Z1-03', 70, 70)],
+        plans: [imagePlan('11')]
+    });
+}
+
+test('al arrastrar un punto cerca de la misma distancia que los otros de su fila, se pega a ella y lo marca', { timeout: 60000 }, async () => {
+    const app = await openApp(browser, server.url, { seed: { lightman_api_url: SHEET_A }, sheets: { [SHEET_A]: row() } });
+    const { page } = app;
+    await showFloor(page, '11');
+    await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => element.click());
+    await page.waitForSelector('[data-plan-action="move"]', { timeout: 10000 });
+    await page.$eval('[data-plan-action="move"]', element => element.click());
+    await page.waitForSelector('#plan-handle', { timeout: 10000 });
+    const image = await page.$eval('#plan-image', element => {
+        const rect = element.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+    });
+    const handle = await page.$eval('#plan-handle', element => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    // De (70, 70) a unos 3 px de (50, 50): 35 + 15 = 50 en la fila
+    const dx = ((50.25 - 70) / 100) * image.width;
+    const dy = ((50.2 - 70) / 100) * image.height;
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + dx / 2, handle.y + dy / 2, { steps: 4 });
+    await page.mouse.move(handle.x + dx, handle.y + dy, { steps: 4 });
+    const pending = await page.$eval('#plan-pending', element => ({ left: element.style.left, top: element.style.top }));
+    assert.deepEqual(pending, { left: '50%', top: '50%' });
+    // Cotas: la nueva separación (35 → 50) y la de la fila (20 → 35), del mismo tamaño
+    const gaps = await page.$$eval('#plan-gaps .plan-gap-x', elements => elements.map(element => [element.style.left, element.style.width]));
+    assert.deepEqual(gaps.sort(), [['calc(20% + 2px)', 'calc(15% - 4px)'], ['calc(35% + 2px)', 'calc(15% - 4px)']]);
+    // Alineado además con la fila: guía horizontal en 50
+    assert.equal(await page.$eval('#plan-guide-y', element => !element.classList.contains('hidden-field') && element.style.top), '50%');
+    await page.mouse.up();
+    await page.$eval('[data-plan-action="confirm-move"]', element => element.click());
+    await page.waitForTimeout(500);
+    const placed = await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => ({ left: element.style.left, top: element.style.top }));
+    assert.deepEqual(placed, { left: '50%', top: '50%' });
+    assert.equal(await page.$$eval('#plan-gaps .plan-gap', elements => elements.length), 0);
+    assert.deepEqual(app.errors, []);
+    await app.close();
+});
