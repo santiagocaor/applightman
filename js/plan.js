@@ -734,7 +734,8 @@ function updatePlaceButton() {
     const active = Boolean(mode);
     els.place.setAttribute('aria-pressed', String(active));
     els.place.classList.toggle('active', active);
-    if (els.placeText) els.placeText.textContent = active ? 'Annuler le placement' : 'Placer un point';
+    // La segunda palabra se oculta en pantalla completa en un teléfono, donde la fila de arriba es estrecha
+    if (els.placeText) els.placeText.innerHTML = active ? 'Annuler<span class="plan-place-more"> le placement</span>' : 'Placer<span class="plan-place-more"> un point</span>';
 }
 
 function cancelMode() {
