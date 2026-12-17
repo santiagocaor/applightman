@@ -2568,6 +2568,36 @@ input.input-warning {
     font-size: 22px;
 }
 
+/* Teléfono: « Agrandir » es solo su icono, como « Grille » y « Pivoter », para que « Placer un point »
+   se lea entero. El texto queda para los lectores de pantalla. */
+@media (max-width: 479px) {
+    .plan-buttons .plan-expand-btn {
+        flex: 0 0 48px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .plan-buttons .plan-expand-btn .material-symbols-rounded {
+        display: inline-block;
+        font-size: 22px;
+    }
+
+    .plan-expand-btn #plan-expand-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    /* « Annuler le placement » es más largo: pasa a dos líneas en vez de cortarse */
+    .plan-buttons .plan-place-btn {
+        white-space: normal;
+        line-height: 1.15;
+    }
+}
+
 .plan-grid-btn.active {
     border-color: var(--primary);
     background: color-mix(in srgb, var(--primary) 12%, transparent);
@@ -3585,14 +3615,14 @@ body.plan-expanded #view-points.active {
 /* Arriba, una sola fila: piso, "Placer un point" y "Fermer"; debajo, el estado y el plano */
 #plan-card.expanded {
     display: grid;
-    grid-template-columns: minmax(6rem, 1fr) auto auto auto;
+    grid-template-columns: minmax(6rem, 1fr) auto auto auto auto;
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
     grid-template-areas:
-        "etage place grille close"
-        "legend legend legend legend"
-        "status status status status"
-        "unplaced unplaced unplaced unplaced"
-        "layout layout layout layout";
+        "etage place grille rotate close"
+        "legend legend legend legend legend"
+        "status status status status status"
+        "unplaced unplaced unplaced unplaced unplaced"
+        "layout layout layout layout layout";
     column-gap: 0.5rem;
 }
 
@@ -3645,7 +3675,7 @@ body.plan-expanded #view-points.active {
 
 @media (max-width: 359px) {
     #plan-card.expanded {
-        grid-template-columns: minmax(6.6rem, 1fr) auto auto auto;
+        grid-template-columns: minmax(6.6rem, 1fr) auto auto auto auto;
     }
 
     #plan-card.expanded .plan-etage-field select {
@@ -3666,6 +3696,25 @@ body.plan-expanded #view-points.active {
     margin-bottom: 0.35rem;
     padding: 0;
     justify-content: center;
+}
+
+/* « Pivoter » junto a « Grille », con su misma forma */
+#plan-card.expanded .plan-rotate-btn {
+    grid-area: rotate;
+}
+
+/* Teléfono: « Fermer » es solo su icono, como « Grille » y « Pivoter », y « Placer un point » se
+   acorta a « Placer » (« Annuler »): así el piso se lee entero. La línea de estado dice qué hacer. */
+@media (max-width: 479px) {
+    #plan-card.expanded .plan-expand-btn {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    #plan-card.expanded .plan-place-more {
+        display: none;
+    }
 }
 
 #plan-card.expanded .plan-place-btn {
