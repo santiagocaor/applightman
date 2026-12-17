@@ -961,26 +961,64 @@ export function isPointPlaced(point) {
 }
 
 // Toque en el plano -> posición en % de la imagen (rect = getBoundingClientRect de la imagen)
-export function planPosition(clientX, clientY, rect) {
+export function planPosition(clientX, clientY, rect, rotation = 0) {
     if (!rect || !rect.width || !rect.height) return null;
+    const plan = rotateFraction((clientX - rect.left) / rect.width, (clientY - rect.top) / rect.height, 360 - normalizeRotation(rotation));
     return {
-        x: planCoordinate(((clientX - rect.left) / rect.width) * 100),
-        y: planCoordinate(((clientY - rect.top) / rect.height) * 100)
+        x: planCoordinate(plan.u * 100),
+        y: planCoordinate(plan.v * 100)
     };
 }
 
+// Plano girado en la pantalla: 0, 90, 180 o 270° en el sentido de las agujas del reloj
+export function normalizeRotation(value) {
+    const quarter = Math.round(Number(value) / 90);
+    if (!Number.isFinite(quarter)) return 0;
+    return (((quarter % 4) + 4) % 4) * 90;
+}
+
+// Un lugar del plano (fracciones 0–1 de su ancho y alto) visto con el plano girado:
+// sus fracciones dentro del recuadro que ocupa en la pantalla. Girar 360 − r deshace el giro r.
+export function rotateFraction(u, v, rotation) {
+    switch (normalizeRotation(rotation)) {
+    case 90: return { u: 1 - v, v: u };
+    case 180: return { u: 1 - u, v: 1 - v };
+    case 270: return { u: v, v: 1 - u };
+    default: return { u, v };
+    }
+}
+
+// Un desplazamiento en la pantalla (píxeles) expresado en los ejes del plano girado
+export function screenVectorToPlan(dx, dy, rotation) {
+    switch (normalizeRotation(rotation)) {
+    case 90: return { dx: dy, dy: -dx };
+    case 180: return { dx: -dx, dy: -dy };
+    case 270: return { dx: -dy, dy: dx };
+    default: return { dx, dy };
+    }
+}
+
+// Lo que miden en pantalla el ancho y el alto propios del plano (rect = el recuadro girado que ocupa)
+export function planScreenSize(rect, rotation) {
+    if (!rect) return { width: 0, height: 0 };
+    return normalizeRotation(rotation) % 180 ? { width: rect.height, height: rect.width } : { width: rect.width, height: rect.height };
+}
+
 // Ajuste fino: mueve una posición del plano unos píxeles de pantalla (rect = la imagen tal como se ve).
-// Un paso nunca es menor que 0,01 %, para que cada toque de flecha se note.
-export function nudgePosition(position, dxPx, dyPx, rect) {
+// Un paso nunca es menor que 0,01 %, para que cada toque de flecha se note. Con el plano girado,
+// « arriba » sigue siendo arriba en la pantalla.
+export function nudgePosition(position, dxPx, dyPx, rect, rotation = 0) {
     if (!position || !rect || !rect.width || !rect.height) return position;
     const step = (px, size) => {
         if (!px) return 0;
         const value = (px / size) * 100;
         return Math.sign(value) * Math.max(0.01, Math.abs(value));
     };
+    const size = planScreenSize(rect, rotation);
+    const move = screenVectorToPlan(dxPx, dyPx, rotation);
     return {
-        x: planCoordinate(Number(position.x) + step(dxPx, rect.width)),
-        y: planCoordinate(Number(position.y) + step(dyPx, rect.height))
+        x: planCoordinate(Number(position.x) + step(move.dx, size.width)),
+        y: planCoordinate(Number(position.y) + step(move.dy, size.height))
     };
 }
 

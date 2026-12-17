@@ -623,6 +623,9 @@
                     <button type="button" id="plan-grid-btn" class="btn-secondary plan-grid-btn hidden-field" aria-pressed="false" aria-label="Grille" title="Afficher la grille">
                         <span aria-hidden="true" class="material-symbols-rounded">grid_on</span>
                     </button>
+                    <button type="button" id="plan-rotate-btn" class="btn-secondary plan-grid-btn plan-rotate-btn hidden-field" aria-label="Pivoter le plan" title="Pivoter le plan d'un quart de tour">
+                        <span aria-hidden="true" class="material-symbols-rounded">rotate_right</span>
+                    </button>
                     <button type="button" id="plan-expand-btn" class="btn-secondary plan-expand-btn hidden-field" aria-pressed="false">
                         <span aria-hidden="true" class="material-symbols-rounded" id="plan-expand-icon">open_in_full</span> <span id="plan-expand-text">Agrandir</span>
                     </button>
@@ -633,18 +636,21 @@
                     <div id="plan-stage" class="plan-stage hidden-field">
                         <div id="plan-viewport" class="plan-viewport">
                             <div id="plan-canvas" class="plan-canvas">
-                                <img id="plan-image" alt="Plan de l'étage" draggable="false">
-                                <!-- Al ajustar un punto (o con el botón « Grille »): cuadrícula tenue, guías de alineación y distancias iguales con los otros puntos -->
-                                <div id="plan-grid" class="plan-grid hidden-field" aria-hidden="true">
-                                    <!-- Proyección de la cruz: líneas punteadas de borde a borde por el punto en espera -->
-                                    <span id="plan-proj-x" class="plan-proj plan-proj-x hidden-field"></span>
-                                    <span id="plan-proj-y" class="plan-proj plan-proj-y hidden-field"></span>
-                                    <span id="plan-guide-x" class="plan-guide plan-guide-x hidden-field"></span>
-                                    <span id="plan-guide-y" class="plan-guide plan-guide-y hidden-field"></span>
-                                    <!-- Cotas: el punto está a la misma distancia que otros puntos de su fila o columna -->
-                                    <span id="plan-gaps" class="plan-gaps"></span>
+                                <!-- El plano y todo lo que va encima (cuadrícula, puntos) giran juntos con el botón « Pivoter » -->
+                                <div id="plan-rotor" class="plan-rotor">
+                                    <img id="plan-image" alt="Plan de l'étage" draggable="false">
+                                    <!-- Al ajustar un punto (o con el botón « Grille »): cuadrícula tenue, guías de alineación y distancias iguales con los otros puntos -->
+                                    <div id="plan-grid" class="plan-grid hidden-field" aria-hidden="true">
+                                        <!-- Proyección de la cruz: líneas punteadas de borde a borde por el punto en espera -->
+                                        <span id="plan-proj-x" class="plan-proj plan-proj-x hidden-field"></span>
+                                        <span id="plan-proj-y" class="plan-proj plan-proj-y hidden-field"></span>
+                                        <span id="plan-guide-x" class="plan-guide plan-guide-x hidden-field"></span>
+                                        <span id="plan-guide-y" class="plan-guide plan-guide-y hidden-field"></span>
+                                        <!-- Cotas: el punto está a la misma distancia que otros puntos de su fila o columna -->
+                                        <span id="plan-gaps" class="plan-gaps"></span>
+                                    </div>
+                                    <div id="plan-markers" class="plan-markers"></div>
                                 </div>
-                                <div id="plan-markers" class="plan-markers"></div>
                             </div>
                         </div>
                         <!-- Lupa: el entorno del punto en espera, ampliado, en una esquina que no lo tapa -->
