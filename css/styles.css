@@ -2596,6 +2596,20 @@ input.input-warning {
     cursor: crosshair;
 }
 
+/* El plano con todo lo que lleva encima: los puntos se ubican en % de este recuadro */
+.plan-rotor {
+    position: relative;
+}
+
+/* Plano girado (botón « Pivoter »): el lienzo toma la forma del plano ya girado (aspect-ratio desde
+   plan.js) y el plano gira en su centro. Los números de los puntos y la poignée se enderezan. */
+.plan-canvas.rotated .plan-rotor {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+}
+
 /* Computadora: resumen del punto al pasar el mouse */
 .plan-tip {
     position: fixed;
@@ -2661,7 +2675,7 @@ input.input-warning {
 
 .plan-marker {
     position: absolute;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%) rotate(var(--plan-unrotate, 0deg));
     min-width: 26px;
     height: 26px;
     padding: 0 0.3rem;
@@ -2910,8 +2924,8 @@ input.input-warning {
 }
 
 @keyframes plan-found {
-    0%, 100% { transform: translate(-50%, -50%) scale(1); }
-    50% { transform: translate(-50%, -50%) scale(1.7); }
+    0%, 100% { transform: translate(-50%, -50%) rotate(var(--plan-unrotate, 0deg)) scale(1); }
+    50% { transform: translate(-50%, -50%) rotate(var(--plan-unrotate, 0deg)) scale(1.7); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2927,7 +2941,8 @@ input.input-warning {
     position: absolute;
     width: 40px;
     height: 40px;
-    transform: translate(calc(-50% + 34px), calc(-50% + 34px));
+    /* Enderezada antes de apartarse: con el plano girado sigue abajo a la derecha en la pantalla */
+    transform: translate(-50%, -50%) rotate(var(--plan-unrotate, 0deg)) translate(34px, 34px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3003,7 +3018,7 @@ input.input-warning {
 
 /* Punto cerca del borde derecho de lo visible: la poignée pasa a la izquierda */
 .plan-handle.left {
-    transform: translate(calc(-50% - 34px), calc(-50% + 34px));
+    transform: translate(-50%, -50%) rotate(var(--plan-unrotate, 0deg)) translate(-34px, 34px);
 }
 
 .plan-panel {

@@ -4,7 +4,7 @@ import * as ui from './ui.js';
 import * as api from './api.js';
 import * as points from './points.js';
 import { openSection } from './accordion.js';
-import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, planCoordinate, alignmentGuides, equalSpacingGuides, pointReplacementCounts, parseRecordDate, toDateOnly } from './utils.js';
+import { escapeHtml, pointCategoryColor, normalizeZone, normalizePointNumber, pointCode, pointFloor, zonesForEtage, pointNumbersForZone, nextPointNumber, zoneArticleTemplate, pointHistory, isPointActive, isPointPlaced, planPosition, planForEtage, nudgePosition, planCoordinate, normalizeRotation, rotateFraction, planScreenSize, alignmentGuides, equalSpacingGuides, pointReplacementCounts, parseRecordDate, toDateOnly } from './utils.js';
 
 const PLANS_KEY = 'lightman_plans';
 const PLAN_ETAGE_KEY = 'lightman_plan_etage';
@@ -22,6 +22,9 @@ function problemsEnabled() {
 // Cuadrícula siempre visible en el plano (botón « Grille »); se recuerda en el aparato
 const PLAN_GRID_KEY = 'lightman_plan_grid';
 let gridOn = (() => { try { return localStorage.getItem(PLAN_GRID_KEY) === '1'; } catch { return false; } })();
+// Giro del plano (botón « Pivoter »), por piso: para verlo como se está parado en el piso; se recuerda en el aparato
+const PLAN_ROTATION_KEY = 'lightman_plan_rotation';
+let rotation = 0;
 // Los planos ya convertidos se guardan aquí para verlos sin conexión (el service worker no borra esta caché)
 const PLAN_CACHE = 'lightman-plans';
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -48,6 +51,7 @@ const els = {
     status: $('plan-status'),
     viewport: $('plan-viewport'),
     canvas: $('plan-canvas'),
+    rotor: $('plan-rotor'),
     image: $('plan-image'),
     markers: $('plan-markers'),
     panel: $('plan-panel'),
@@ -63,6 +67,7 @@ const els = {
     guideY: $('plan-guide-y'),
     gaps: $('plan-gaps'),
     gridBtn: $('plan-grid-btn'),
+    rotateBtn: $('plan-rotate-btn'),
     expand: $('plan-expand-btn'),
     expandIcon: $('plan-expand-icon'),
     expandText: $('plan-expand-text'),
@@ -258,6 +263,7 @@ async function showPlan(etage) {
     els.place?.classList.toggle('hidden-field', !plan);
     els.expand?.classList.toggle('hidden-field', !plan);
     els.gridBtn?.classList.toggle('hidden-field', !plan);
+    els.rotateBtn?.classList.toggle('hidden-field', !plan);
     if (!plan && isExpanded()) setExpanded(false);
     if (!plan) {
         els.stage?.classList.add('hidden-field');
@@ -273,6 +279,8 @@ async function showPlan(etage) {
         imageUrl = URL.createObjectURL(blob);
         els.image.src = imageUrl;
         await els.image.decode().catch(() => {});
+        rotation = savedRotation(plan.etage);
+        applyRotation();
         els.stage?.classList.remove('hidden-field');
         setZoom(1);
         // Otro piso en pantalla completa: llena el alto como al abrirla
@@ -796,13 +804,45 @@ function confirmMove() {
     const point = store.findPoint(mode.code);
     if (!point) return;
     const wasPlaced = isPointPlaced(point);
-    if (!store.savePoint({ ...point, ...pendingPosition })) {
+    const before = { x: point.x, y: point.y };
+    const after = { ...pendingPosition };
+    if (!store.savePoint({ ...point, ...after })) {
         ui.notifyStorageFull(`le point ${point.point} n'a pas été ${wasPlaced ? 'déplacé' : 'placé'}`, 'Réessayez de valider.');
         return;
     }
-    ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success');
+    // « Annuler » en el aviso: el punto vuelve a donde estaba (o fuera del plano si recién se ubicaba)
+    ui.showToast(wasPlaced ? `Point ${point.point} déplacé.` : `Point ${point.point} placé sur le plan.`, 'success', {
+        actionLabel: 'Annuler',
+        duration: 10000,
+        onAction: () => undoMove(point.point, before, after)
+    });
     if (navigator.vibrate) navigator.vibrate([120]);
     finishPlacement(point.point);
+}
+
+// Deshace el último movimiento de un punto, si nadie lo ha vuelto a mover desde entonces
+function undoMove(code, before, after) {
+    const point = store.findPoint(code);
+    if (!point) return;
+    const same = (a, b) => planCoordinate(a) === planCoordinate(b);
+    if (!same(point.x, after.x) || !same(point.y, after.y)) {
+        ui.showToast(`${code} a changé de place depuis : rien n'a été annulé.`, 'warning');
+        return;
+    }
+    if (!store.savePoint({ ...point, x: before.x, y: before.y })) {
+        ui.notifyStorageFull(`le déplacement de ${code} n'a pas été annulé`, 'Réessayez.');
+        return;
+    }
+    const placedBack = isPointPlaced({ x: before.x, y: before.y });
+    ui.showToast(placedBack ? `${code} est revenu à sa place.` : `${code} est de nouveau à placer.`, 'info');
+    points.refreshPointViews();
+    // Si su ficha está abierta, se vuelve a dibujar con la posición de antes
+    if (!placedBack && selectedCode === code && !mode) {
+        selectedCode = '';
+        hidePanel();
+    }
+    renderPlanMarkers();
+    if (selectedCode === code && !mode) showDetail(code, false);
 }
 
 // ---------- Ajuste fino del punto en espera ----------
@@ -823,10 +863,10 @@ function alignmentTargets() {
 
 // Tolerancias en % del plano: la de "pegarse" (SNAP_PX en pantalla) y la de "coincide" (casi exacta)
 function snapTolerances() {
-    const rect = els.image?.getBoundingClientRect();
-    if (!rect || !rect.width || !rect.height) return null;
+    const size = planScreenSize(els.image?.getBoundingClientRect(), rotation);
+    if (!size.width || !size.height) return null;
     // gap: las coordenadas se guardan con 2 decimales; una separación copiada puede diferir en 0,01 al volver
-    return { x: (SNAP_PX / rect.width) * 100, y: (SNAP_PX / rect.height) * 100, exact: 0.005, gap: 0.02 };
+    return { x: (SNAP_PX / size.width) * 100, y: (SNAP_PX / size.height) * 100, exact: 0.005, gap: 0.02 };
 }
 
 // Guías que se ven en una posición: alineada con otro punto (líneas rosas) y separaciones
@@ -912,8 +952,9 @@ function syncGridButton() {
 // La cuadrícula del plano, según el tamaño con que se ve el plano ahora
 function updatePlanGrid() {
     if (!els.grid || els.grid.classList.contains('hidden-field')) return;
-    const rect = els.image?.getBoundingClientRect();
-    if (rect && rect.width && rect.height) paintGrid(els.grid, rect.width, rect.height, GRID_ALPHA);
+    // La cuadrícula gira con el plano: se dibuja con el ancho y el alto propios del plano
+    const size = planScreenSize(els.image?.getBoundingClientRect(), rotation);
+    if (size.width && size.height) paintGrid(els.grid, size.width, size.height, GRID_ALPHA);
 }
 
 // ---------- Lupa ----------
@@ -939,31 +980,38 @@ function renderLoupe() {
     loupe.classList.toggle('hidden-field', !show);
     if (!show) return;
     // En un plano bajo (teléfono) la lupa no ocupa más de la mitad de la altura visible
-    const size = Math.round(Math.min(132, Math.max(84, (els.viewport?.clientHeight || 264) * 0.5)));
-    loupe.style.width = `${size}px`;
-    loupe.style.height = `${size}px`;
-    const width = rect.width * LOUPE_ZOOM;
-    const height = rect.height * LOUPE_ZOOM;
+    const loupeSize = Math.round(Math.min(132, Math.max(84, (els.viewport?.clientHeight || 264) * 0.5)));
+    loupe.style.width = `${loupeSize}px`;
+    loupe.style.height = `${loupeSize}px`;
+    const size = planScreenSize(rect, rotation);
+    const width = size.width * LOUPE_ZOOM;
+    const height = size.height * LOUPE_ZOOM;
     if (map.dataset.src !== imageUrl) {
         map.style.backgroundImage = `url("${imageUrl}")`;
         map.dataset.src = imageUrl;
     }
     map.style.width = `${width}px`;
     map.style.height = `${height}px`;
-    const offsetX = size / 2 - (pendingPosition.x / 100) * width;
-    const offsetY = size / 2 - (pendingPosition.y / 100) * height;
-    map.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    const pointX = (pendingPosition.x / 100) * width;
+    const pointY = (pendingPosition.y / 100) * height;
+    const offsetX = loupeSize / 2 - pointX;
+    const offsetY = loupeSize / 2 - pointY;
+    // Con el plano girado, la lupa gira igual alrededor del punto (que queda en su centro)
+    map.style.transformOrigin = `${pointX}px ${pointY}px`;
+    map.style.transform = `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`;
     // La cuadrícula del plano, dibujada en la propia lupa (sobre un plano tan grande el navegador
     // pierde las líneas finas): mismas divisiones del 10 %, 5 % y 1 %, alineadas con el plano
     if (els.loupeGrid) {
         paintGrid(els.loupeGrid, width, height, LOUPE_GRID_ALPHA);
         els.loupeGrid.style.backgroundPosition = `${offsetX}px ${offsetY}px`;
+        els.loupeGrid.style.transform = rotation ? `rotate(${rotation}deg)` : '';
     }
     const view = els.viewport?.getBoundingClientRect();
     if (view) {
-        const x = rect.left + (pendingPosition.x / 100) * rect.width - view.left;
-        const y = rect.top + (pendingPosition.y / 100) * rect.height - view.top;
-        loupe.classList.toggle('right', x < size + 30 && y < size + 30);
+        const at = rotateFraction(pendingPosition.x / 100, pendingPosition.y / 100, rotation);
+        const x = rect.left + at.u * rect.width - view.left;
+        const y = rect.top + at.v * rect.height - view.top;
+        loupe.classList.toggle('right', x < loupeSize + 30 && y < loupeSize + 30);
     }
 }
 
@@ -1009,7 +1057,7 @@ function renderGuides(guides = { x: null, y: null }) {
 function nudge(direction, pixels = 1) {
     if (!pendingPosition || !els.image) return;
     const [dx, dy] = NUDGE[direction] || [0, 0];
-    showPendingAt(nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect()));
+    showPendingAt(nudgePosition(pendingPosition, dx * pixels, dy * pixels, els.image.getBoundingClientRect(), rotation));
 }
 
 function stopNudge() {
@@ -1077,7 +1125,7 @@ function initNudge() {
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
         if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-        showPendingAt(nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect()), { snap: true });
+        showPendingAt(nudgePosition(drag.start, dx, dy, els.image.getBoundingClientRect(), rotation), { snap: true });
     });
     const endDrag = (event) => {
         if (!drag || event.pointerId !== drag.id) return;
@@ -1103,7 +1151,7 @@ function onCanvasClick(event) {
     }
     // Ya hay un punto en espera: se ajusta con la poignée o las flechas, un toque no lo mueve por accidente
     if (pendingPosition) return;
-    const position = planPosition(event.clientX, event.clientY, els.image.getBoundingClientRect());
+    const position = planPosition(event.clientX, event.clientY, els.image.getBoundingClientRect(), rotation);
     if (!position) return;
     pendingPosition = position;
     renderPlanMarkers();
@@ -1228,8 +1276,9 @@ export async function goToPoint(code) {
     await new Promise(resolve => requestAnimationFrame(resolve));
     const viewport = els.viewport;
     if (viewport && els.canvas) {
-        viewport.scrollLeft = (point.x / 100) * els.canvas.offsetWidth - viewport.clientWidth / 2;
-        viewport.scrollTop = (point.y / 100) * els.canvas.offsetHeight - viewport.clientHeight / 2;
+        const at = rotateFraction(point.x / 100, point.y / 100, rotation);
+        viewport.scrollLeft = at.u * els.canvas.offsetWidth - viewport.clientWidth / 2;
+        viewport.scrollTop = at.v * els.canvas.offsetHeight - viewport.clientHeight / 2;
     }
     if (!isExpanded()) els.stage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const marker = [...(els.markers?.querySelectorAll('.plan-marker[data-code]') || [])].find(m => m.dataset.code === point.point);
@@ -1301,12 +1350,86 @@ export function collapsePlan() {
     setExpanded(false);
 }
 
+// ---------- Giro ----------
+
+function savedRotations() {
+    try {
+        const value = JSON.parse(localStorage.getItem(PLAN_ROTATION_KEY) || '{}');
+        return value && typeof value === 'object' ? value : {};
+    } catch {
+        return {};
+    }
+}
+
+function savedRotation(etage) {
+    return normalizeRotation(savedRotations()[pointFloor(etage)]);
+}
+
+// El lienzo ocupa el recuadro del plano ya girado (así el zoom y el desplazamiento siguen funcionando);
+// dentro, el plano con sus puntos gira alrededor del centro. Los números de los puntos y la poignée
+// se enderezan (--plan-unrotate) para leerse siempre derechos.
+function applyRotation() {
+    const canvas = els.canvas;
+    const rotor = els.rotor;
+    if (!canvas || !rotor) return;
+    const width = els.image?.naturalWidth;
+    const height = els.image?.naturalHeight;
+    const on = Boolean(rotation && width && height);
+    canvas.classList.toggle('rotated', on);
+    canvas.style.aspectRatio = on ? (rotation % 180 ? `${height} / ${width}` : `${width} / ${height}`) : '';
+    rotor.style.width = on && rotation % 180 ? `${(width / height) * 100}%` : '';
+    rotor.style.transform = on ? `translate(-50%, -50%) rotate(${rotation}deg)` : '';
+    canvas.style.setProperty('--plan-unrotate', `${on ? -rotation : 0}deg`);
+    if (els.rotateBtn) {
+        els.rotateBtn.classList.toggle('active', on);
+        els.rotateBtn.setAttribute('aria-pressed', String(on));
+        els.rotateBtn.title = on ? `Plan pivoté de ${rotation}° — pivoter encore d'un quart de tour` : 'Pivoter le plan d\'un quart de tour';
+    }
+}
+
+// Un cuarto de vuelta a la derecha; a la cuarta vuelve al plano derecho. Lo que se veía al centro sigue al centro.
+function rotatePlan() {
+    if (!currentPlan) return;
+    const viewport = els.viewport;
+    const before = viewport && els.canvas?.offsetWidth
+        ? rotateFraction(
+            (viewport.scrollLeft + viewport.clientWidth / 2) / els.canvas.offsetWidth,
+            (viewport.scrollTop + viewport.clientHeight / 2) / els.canvas.offsetHeight,
+            360 - rotation)
+        : null;
+    rotation = normalizeRotation(rotation + 90);
+    const all = savedRotations();
+    const floor = pointFloor(currentPlan.etage);
+    if (rotation) all[floor] = rotation; else delete all[floor];
+    remember(PLAN_ROTATION_KEY, JSON.stringify(all));
+    applyRotation();
+    // Pantalla completa: el plano vuelve a llenar el alto, como al abrirla; si no, mismo zoom
+    if (isExpanded()) {
+        const fill = fillZoom();
+        setZoom(fill > 1.15 ? fill : 1);
+        autoFill = true;
+    } else {
+        setZoom(zoom);
+    }
+    if (before && viewport) {
+        const at = rotateFraction(before.u, before.v, rotation);
+        viewport.scrollLeft = at.u * els.canvas.offsetWidth - viewport.clientWidth / 2;
+        viewport.scrollTop = at.v * els.canvas.offsetHeight - viewport.clientHeight / 2;
+    }
+    renderPlanMarkers();
+    if (navigator.vibrate) navigator.vibrate(15);
+}
+
 // ---------- Zoom ----------
 
 // Zoom con el que el plano llena el alto del visor (0 si aún no hay imagen)
 function fillZoom() {
     const viewport = els.viewport;
-    const ratio = els.image?.naturalWidth ? els.image.naturalHeight / els.image.naturalWidth : 0;
+    const image = els.image;
+    // Alto / ancho del plano tal como se ve: girado un cuarto de vuelta, se invierten
+    const ratio = image?.naturalWidth && image?.naturalHeight
+        ? (rotation % 180 ? image.naturalWidth / image.naturalHeight : image.naturalHeight / image.naturalWidth)
+        : 0;
     if (!viewport || !ratio || !viewport.clientWidth) return 0;
     return viewport.clientHeight / (viewport.clientWidth * ratio);
 }
@@ -1568,6 +1691,7 @@ export function initPlan() {
     initExpand();
     syncGridButton();
     els.gridBtn?.addEventListener('click', () => setGridOn(!gridOn));
+    els.rotateBtn?.addEventListener('click', rotatePlan);
     els.legend?.addEventListener('click', (event) => {
         if (event.target.closest('[data-replaced-toggle]')) {
             remember(PLAN_ONLY_REPLACED_KEY, onlyReplaced() ? '0' : '1');

@@ -133,3 +133,93 @@ test('al arrastrar un punto cerca de la misma distancia que los otros de su fila
     assert.deepEqual(app.errors, []);
     await app.close();
 });
+
+// Centro en pantalla de un marcador, y fracción (u, v) de ese centro dentro del recuadro visible del plano
+async function markerOnScreen(page, code) {
+    return page.evaluate((code) => {
+        const marker = document.querySelector(`#plan-markers .plan-marker[data-code="${code}"]`);
+        const image = document.getElementById('plan-image').getBoundingClientRect();
+        const box = marker.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        return { u: (x - image.left) / image.width, v: (y - image.top) / image.height, upright: getComputedStyle(marker).transform };
+    }, code);
+}
+
+test('el botón « Pivoter » gira el plano un cuarto de vuelta, con los números derechos, y lo recuerda por piso', { timeout: 90000 }, async () => {
+    const app = await openApp(browser, server.url, { seed: { lightman_api_url: SHEET_A }, sheets: { [SHEET_A]: row() } });
+    const { page } = app;
+    await showFloor(page, '11');
+    const flat = await markerOnScreen(page, '11-Z1-01');
+    assert.ok(Math.abs(flat.u - 0.2) < 0.01 && Math.abs(flat.v - 0.5) < 0.01);
+    await page.click('#plan-rotate-btn');
+    await page.waitForTimeout(300);
+    assert.equal(await page.$eval('#plan-canvas', element => element.classList.contains('rotated')), true);
+    // Girado a la derecha: (20, 50) del plano se ve en u = 1 − 0,5, v = 0,2
+    const turned = await markerOnScreen(page, '11-Z1-01');
+    assert.ok(Math.abs(turned.u - 0.5) < 0.01 && Math.abs(turned.v - 0.2) < 0.01, JSON.stringify(turned));
+    // El plano (1200 × 800) girado se ve más alto que ancho
+    const box = await page.$eval('#plan-image', element => element.getBoundingClientRect().toJSON());
+    assert.ok(box.height > box.width * 1.4, JSON.stringify(box));
+    // El número se lee derecho: el plano gira 90° y el marcador −90°, en total nada
+    const total = await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-01"]', element => {
+        const matrix = new DOMMatrix(getComputedStyle(element).transform);
+        const rotor = new DOMMatrix(getComputedStyle(document.getElementById('plan-rotor')).transform);
+        const both = rotor.multiply(matrix);
+        return Math.round(Math.atan2(both.b, both.a) * 180 / Math.PI);
+    });
+    assert.equal(total, 0);
+    // Ajuste con las flechas: « arriba » sube en la pantalla, aunque el plano esté girado
+    await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => element.click());
+    await page.waitForSelector('[data-plan-action="move"]', { timeout: 10000 });
+    await page.$eval('[data-plan-action="move"]', element => element.click());
+    await page.waitForSelector('#plan-pending', { timeout: 10000 });
+    const start = await page.$eval('#plan-pending', element => element.getBoundingClientRect().toJSON());
+    await page.keyboard.down('Shift');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+    await page.keyboard.up('Shift');
+    const moved = await page.$eval('#plan-pending', element => element.getBoundingClientRect().toJSON());
+    assert.ok(Math.abs((start.top - moved.top) - 30) < 2, `${start.top} → ${moved.top}`);
+    assert.ok(Math.abs(start.left - moved.left) < 1);
+    await page.$eval('[data-plan-action="cancel"]', element => element.click());
+    // Al volver al piso 11 tras recargar, sigue girado
+    await page.reload();
+    await showFloor(page, '11');
+    assert.equal(await page.$eval('#plan-canvas', element => element.classList.contains('rotated')), true);
+    // Tres cuartos de vuelta más: plano derecho otra vez
+    for (let i = 0; i < 3; i++) await page.click('#plan-rotate-btn');
+    await page.waitForTimeout(300);
+    assert.equal(await page.$eval('#plan-canvas', element => element.classList.contains('rotated')), false);
+    const back = await markerOnScreen(page, '11-Z1-01');
+    assert.ok(Math.abs(back.u - 0.2) < 0.01 && Math.abs(back.v - 0.5) < 0.01);
+    assert.deepEqual(app.errors, []);
+    await app.close();
+});
+
+test('tras mover un punto, « Annuler » en el aviso lo devuelve a su lugar', { timeout: 60000 }, async () => {
+    const app = await openApp(browser, server.url, { seed: { lightman_api_url: SHEET_A }, sheets: { [SHEET_A]: row() } });
+    const { page } = app;
+    await showFloor(page, '11');
+    await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => element.click());
+    await page.waitForSelector('[data-plan-action="move"]', { timeout: 10000 });
+    await page.$eval('[data-plan-action="move"]', element => element.click());
+    await page.waitForSelector('#plan-pending', { timeout: 10000 });
+    await page.keyboard.down('Shift');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.up('Shift');
+    await page.$eval('[data-plan-action="confirm-move"]', element => element.click());
+    await page.waitForSelector('#custom-toast .toast-action', { timeout: 5000 });
+    const movedLeft = await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => element.style.left);
+    assert.notEqual(movedLeft, '70%');
+    await page.click('#custom-toast .toast-action');
+    await page.waitForTimeout(400);
+    const placed = await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => ({ left: element.style.left, top: element.style.top }));
+    assert.deepEqual(placed, { left: '70%', top: '70%' });
+    assert.match(await page.$eval('#custom-toast', element => element.textContent), /revenu à sa place/);
+    // Y queda guardado así (también tras recargar)
+    await page.reload();
+    await showFloor(page, '11');
+    assert.equal(await page.$eval('#plan-markers .plan-marker[data-code="11-Z1-03"]', element => element.style.left), '70%');
+    assert.deepEqual(app.errors, []);
+    await app.close();
+});

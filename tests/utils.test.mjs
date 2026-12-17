@@ -12,6 +12,10 @@ import {
     pointReplacementCounts,
     recentSince,
     nudgePosition,
+    normalizeRotation,
+    rotateFraction,
+    screenVectorToPlan,
+    planScreenSize,
     alignmentGuides,
     equalSpacingGuides,
     pointCategoryColor,
@@ -966,6 +970,63 @@ test('alignmentGuides propone el punto más cercano en cada eje dentro de la tol
     assert.deepEqual(alignmentGuides({ x: 45, y: 30 }, others, 1, 1), { x: null, y: null });
     assert.deepEqual(alignmentGuides({ x: 40, y: 60 }, others, 0, 0), { x: 40, y: null });
     assert.deepEqual(alignmentGuides(null, others, 1, 1), { x: null, y: null });
+});
+
+test('normalizeRotation deja el giro en 0, 90, 180 o 270', () => {
+    assert.equal(normalizeRotation(0), 0);
+    assert.equal(normalizeRotation(90), 90);
+    assert.equal(normalizeRotation(360), 0);
+    assert.equal(normalizeRotation(450), 90);
+    assert.equal(normalizeRotation(-90), 270);
+    assert.equal(normalizeRotation('180'), 180);
+    assert.equal(normalizeRotation('x'), 0);
+    assert.equal(normalizeRotation(undefined), 0);
+});
+
+test('rotateFraction: la esquina de arriba a la izquierda del plano, girado a la derecha, queda arriba a la derecha', () => {
+    assert.deepEqual(rotateFraction(0, 0, 90), { u: 1, v: 0 });
+    assert.deepEqual(rotateFraction(0.25, 0.1, 90), { u: 0.9, v: 0.25 });
+    assert.deepEqual(rotateFraction(0.25, 0.1, 180), { u: 0.75, v: 0.9 });
+    assert.deepEqual(rotateFraction(0.25, 0.1, 270), { u: 0.1, v: 0.75 });
+    assert.deepEqual(rotateFraction(0.25, 0.1, 0), { u: 0.25, v: 0.1 });
+    // Girar 360 − r deshace el giro r
+    [90, 180, 270].forEach(r => {
+        const view = rotateFraction(0.25, 0.1, r);
+        const back = rotateFraction(view.u, view.v, 360 - r);
+        assert.ok(Math.abs(back.u - 0.25) < 1e-9 && Math.abs(back.v - 0.1) < 1e-9);
+    });
+});
+
+test('planPosition con el plano girado devuelve el lugar en el plano, no en la pantalla', () => {
+    // Recuadro girado 90°: 100 de ancho y 200 de alto en pantalla (el plano mide 200 × 100)
+    const rect = { left: 0, top: 0, width: 100, height: 200 };
+    // Arriba a la derecha de la pantalla = arriba a la izquierda del plano
+    assert.deepEqual(planPosition(100, 0, rect, 90), { x: 0, y: 0 });
+    // Abajo a la izquierda de la pantalla = abajo a la derecha del plano
+    assert.deepEqual(planPosition(0, 200, rect, 90), { x: 100, y: 100 });
+    assert.deepEqual(planPosition(75, 50, rect, 90), { x: 25, y: 25 });
+    assert.deepEqual(planPosition(25, 150, rect, 270), { x: 25, y: 25 });
+    assert.deepEqual(planPosition(75, 150, rect, 180), { x: 25, y: 25 });
+});
+
+test('screenVectorToPlan y planScreenSize siguen el giro', () => {
+    assert.deepEqual(screenVectorToPlan(0, -1, 0), { dx: 0, dy: -1 });
+    // Girado 90°: subir en la pantalla es ir hacia la izquierda... del plano, a lo largo de su ancho
+    assert.deepEqual(screenVectorToPlan(0, -1, 90), { dx: -1, dy: -0 });
+    assert.deepEqual(screenVectorToPlan(1, 0, 90), { dx: 0, dy: -1 });
+    assert.deepEqual(screenVectorToPlan(1, 2, 180), { dx: -1, dy: -2 });
+    assert.deepEqual(screenVectorToPlan(1, 2, 270), { dx: -2, dy: 1 });
+    assert.deepEqual(planScreenSize({ width: 100, height: 200 }, 90), { width: 200, height: 100 });
+    assert.deepEqual(planScreenSize({ width: 100, height: 200 }, 180), { width: 100, height: 200 });
+});
+
+test('nudgePosition con el plano girado: la flecha hacia arriba sube en la pantalla', () => {
+    // Girado 90°: el plano (ancho 200 px en pantalla, vertical) ocupa un recuadro de 100 × 200
+    const rect = { width: 100, height: 200 };
+    // Subir 2 px en la pantalla = 1 % menos de x en el plano
+    assert.deepEqual(nudgePosition({ x: 50, y: 50 }, 0, -2, rect, 90), { x: 49, y: 50 });
+    // 1 px a la derecha en la pantalla = 1 % menos de y en el plano
+    assert.deepEqual(nudgePosition({ x: 50, y: 50 }, 1, 0, rect, 90), { x: 50, y: 49 });
 });
 
 test('equalSpacingGuides repite la separación de la fila a partir del último punto', () => {
