@@ -496,23 +496,39 @@ test('sortRecords ordena por fecha o por cantidad sin tocar el original', () => 
     assert.equal(records[0].fecha, '2026-08-02');
 });
 
-test('groupHistory junta las líneas de un bon del mismo día y deja sueltas las demás', () => {
+test('groupHistory junta las líneas de un bon aunque sean de días distintos y deja sueltas las demás', () => {
     const items = groupHistory([
         { fecha: '2026-08-05', tache: 'Bon de travail', num_bon: '1001', etage: '10', locataire: 'A', quantite: 4 },
         { fecha: '2026-08-05', tache: 'Bon de travail', num_bon: '1001', etage: '3', locataire: 'A', quantite: 2 },
         { fecha: '2026-08-05', tache: 'Remplacement', quantite: 1 },
         { fecha: '2026-08-04', tache: 'Bon de travail', num_bon: '1001', etage: '3', quantite: 7 },
         { fecha: '2026-08-04', tache: 'Tournée', num_tache: 'T1', quantite: 3 },
-        { fecha: '2026-08-04', tache: 'Tournée', num_tache: '', quantite: 5 }
+        { fecha: '2026-08-04', tache: 'Tournée', num_tache: '', quantite: 5 },
+        { fecha: '2026-08-04', tache: 'Tournée', num_tache: '1001', quantite: 6 }
     ]);
     assert.deepEqual(items.map(item => item.type), ['group', 'single', 'single', 'single', 'single']);
-    assert.equal(items[0].lines.length, 2);
-    assert.equal(items[0].total, 6);
+    // El bon 1001 del 4 y del 5 es una sola tarjeta, en el lugar de su primera línea
+    assert.equal(items[0].lines.length, 3);
+    assert.equal(items[0].total, 13);
+    assert.deepEqual(items[0].days, ['2026-08-05', '2026-08-04']);
+    assert.equal(items[0].firstDay, '2026-08-04');
+    assert.equal(items[0].lastDay, '2026-08-05');
     assert.deepEqual(items[0].etages, ['3', '10']);
     assert.deepEqual(items[0].locataires, ['A']);
-    // El mismo bon en otro día es otra visita; la línea única conserva su total
-    assert.equal(items[2].record.quantite, 7);
-    assert.equal(items[2].total, 7);
+    // Una tournée con el mismo número que el bon va aparte; la línea única conserva su total
+    assert.equal(items[2].record.num_tache, 'T1');
+    assert.equal(items[2].total, 3);
+    assert.equal(items[4].record.num_tache, '1001');
+});
+
+test('groupHistory: una visita de un solo día tiene un solo día', () => {
+    const [group] = groupHistory([
+        { fecha: '2026-08-05', tache: 'Tournée', num_tache: 'T9', quantite: 1 },
+        { fecha: '2026-08-05', tache: 'Tournée', num_tache: 't9', quantite: 2 }
+    ]);
+    assert.equal(group.type, 'group');
+    assert.deepEqual(group.days, ['2026-08-05']);
+    assert.equal(group.firstDay, group.lastDay);
 });
 
 test('orderHistoryItems por cantidad compara el total de cada visita', () => {

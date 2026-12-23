@@ -1,5 +1,5 @@
 // js/ui.js
-import { pointCategoryColor, docHtml, escapeHtml, localDateString, parseRecordDate, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
+import { pointCategoryColor, docHtml, escapeHtml, localDateString, parseRecordDate, recordDay, sortRecords, groupHistory, orderHistoryItems, historyTotals, recordsToCsv, docReference, DOC_LABELS, visitSummary, recentReferences, mostUsedReferences, etagesForLocataire, etageKey, docNumberIssue, docNumberHint, DOC_NUMBER_DIGITS, filterByLocation, locationTrackingStart, normalizeZone, normalizePointNumber, zonesForEtage, pointNumbersForZone, pointHint, pointCode } from './utils.js';
 import * as store from './store.js';
 import { deleteRecord } from './api.js';
 
@@ -982,9 +982,36 @@ function historyRowHtml(r, inGroup) {
         </article>`;
 }
 
-// Cabecera de una visita (bon, tournée o soumission) con todas sus líneas dentro
+// Fechas de una visita: un día, o del más antiguo al más reciente con el número de días
+// (« 3 nov. – 21 déc. 2026 · 3 jours »; el año solo una vez si es el mismo)
+function historyDaysLabel(group) {
+    const { firstDay, lastDay } = group;
+    if (!firstDay) return '';
+    if (firstDay === lastDay) return formatHistoryDate(firstDay);
+    const first = formatHistoryDate(firstDay);
+    const last = formatHistoryDate(lastDay);
+    const sameYear = firstDay.slice(0, 4) === lastDay.slice(0, 4);
+    const start = sameYear ? first.replace(/ \d{4}$/, '') : first;
+    const count = group.days.filter(Boolean).length;
+    return `${start} – ${last} · ${count} jours`;
+}
+
+// Líneas de una visita; si son de varios días, separadas por día (en el orden del historial) con su total
+function historyGroupBodyHtml(group) {
+    if (group.days.length <= 1) return group.lines.map(line => historyRowHtml(line, true)).join('');
+    return group.days.map(day => {
+        const lines = group.lines.filter(line => recordDay(line) === day);
+        const bulbs = lines.reduce((sum, line) => sum + Number(line.quantite || 0), 0);
+        const label = day ? formatHistoryDate(day) : 'Sans date';
+        return `
+            <p class="hg-day"><span aria-hidden="true" class="material-symbols-rounded">event</span><span>${escapeHtml(label)}</span><span class="hg-day-qty">${pluralize(bulbs, 'ampoule')}</span></p>
+            ${lines.map(line => historyRowHtml(line, true)).join('')}`;
+    }).join('');
+}
+
+// Cabecera de una visita (bon, tournée o soumission) con todas sus líneas dentro, aunque sean de días distintos
 function historyGroupHtml(group, open) {
-    const dateLabel = group.day ? formatHistoryDate(group.day) : '';
+    const dateLabel = historyDaysLabel(group);
     const etageText = group.etages.length > 0 ? `Étage${group.etages.length > 1 ? 's' : ''} ${group.etages.join(', ')}` : '';
     const count = group.lines.length;
     return `
@@ -1003,7 +1030,7 @@ function historyGroupHtml(group, open) {
                     <span class="hg-lines">${count} lignes</span>
                 </div>
             </summary>
-            <div class="hg-body">${group.lines.map(line => historyRowHtml(line, true)).join('')}</div>
+            <div class="hg-body">${historyGroupBodyHtml(group)}</div>
         </details>`;
 }
 

@@ -532,8 +532,9 @@ export function sortRecords(records, mode = 'date-desc') {
     return [...records].sort(compare);
 }
 
-// Junta las líneas de un mismo bon, tournée o soumission en la misma fecha. Lo que no tiene número, o
-// tiene una sola línea, queda como línea suelta. Conserva el orden en que aparece cada visita.
+// Junta las líneas de un mismo bon, tournée o soumission, aunque sean de días distintos. Lo que no tiene
+// número, o tiene una sola línea, queda como línea suelta. Conserva el orden en que aparece cada visita.
+// Cada grupo lleva sus días: `days` en el orden en que aparecen y `firstDay`/`lastDay` (el más antiguo y el más reciente).
 export function groupHistory(records) {
     const items = [];
     const groups = new Map();
@@ -544,11 +545,10 @@ export function groupHistory(records) {
             items.push({ type: 'single', record, total: qty });
             return;
         }
-        const day = recordDay(record);
-        const key = `${day}|${doc.kind}|${doc.number.toLowerCase()}`;
+        const key = `${doc.kind}|${doc.number.toLowerCase()}`;
         let group = groups.get(key);
         if (!group) {
-            group = { type: 'group', key, kind: doc.kind, number: doc.number, day, lines: [], total: 0 };
+            group = { type: 'group', key, kind: doc.kind, number: doc.number, lines: [], total: 0 };
             groups.set(key, group);
             items.push(group);
         }
@@ -560,8 +560,13 @@ export function groupHistory(records) {
         if (item.type !== 'group') return item;
         if (item.lines.length === 1) return { type: 'single', record: item.lines[0], total: item.total };
         const unique = (values) => [...new Set(values.map(value => String(value ?? '').trim()).filter(Boolean))];
+        const days = [...new Set(item.lines.map(recordDay))];
+        const dated = days.filter(Boolean).sort();
         return {
             ...item,
+            days,
+            firstDay: dated[0] || '',
+            lastDay: dated[dated.length - 1] || '',
             etages: unique(item.lines.map(line => line.etage)).sort(naturalCompare),
             locataires: unique(item.lines.map(line => line.locataire)).sort()
         };
