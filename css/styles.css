@@ -2258,6 +2258,30 @@ input.input-warning {
     padding: 0 0.7rem 0.7rem;
 }
 
+/* Día dentro de una visita de varios días */
+.history-group .hg-day {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.6rem 0.4rem 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.history-group .hg-day:first-child {
+    margin-top: 0.1rem;
+}
+
+.history-group .hg-day .material-symbols-rounded {
+    font-size: 1rem;
+}
+
+.history-group .hg-day-qty {
+    margin-left: auto;
+    font-weight: 500;
+}
+
 .history-group:not([open]) > summary::after {
     content: '';
 }
