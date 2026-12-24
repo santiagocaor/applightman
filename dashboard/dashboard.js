@@ -4,7 +4,7 @@
 import * as D from './data.js';
 import { buildReportHtml, reportFileName } from './export.js';
 import { initPlanView, refreshPlanView, exportPlanCards } from './plan-view.js';
-import { etageGroupKey, etageLabel } from '../js/utils.js';
+import { etageGroupKey, etageLabel, pointFloor } from '../js/utils.js';
 import { chartColors, categoryColor, taskTone, areaFill, hoverShade, partialShade } from './palette.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
@@ -223,11 +223,15 @@ function updateEtageOptions() {
     fillSelect(select, list.map(value => ({ value, label: filterValueLabel('etage', value) })), select.value);
 }
 
-// El menú Article solo lista los artículos de la categoría elegida; si el artículo elegido no es de
-// esa categoría, vuelve a « Tous les articles »
+// Los menús Catégorie y Article solo listan lo que hay en el período, el locataire y el piso elegidos
+// (Article, además, en la categoría elegida). Si lo elegido ya no está, vuelven a « Toutes » / « Tous ».
 function updateArticleOptions() {
-    const select = $('f-article');
-    fillSelect(select, D.articleOptions(state.records, $('f-categorie').value), select.value);
+    const range = D.periodRange(state.period, state.records);
+    const scope = { range, locataire: $('f-locataire').value, etage: $('f-etage').value };
+    const categories = $('f-categorie');
+    fillSelect(categories, D.scopedOptions(state.records, scope).categorie.map(value => ({ value, label: filterValueLabel('categorie', value) })), categories.value);
+    const articles = $('f-article');
+    fillSelect(articles, D.scopedOptions(state.records, { ...scope, categorie: categories.value }).article, articles.value);
 }
 
 function currentFilters() {
@@ -305,8 +309,22 @@ function planContext() {
         records: state.current,
         allRecords: state.records,
         etageFilter: $('f-etage').value,
-        dark: isDark()
+        dark: isDark(),
+        setEtage: syncEtageFilter
     };
+}
+
+// El selector de piso del plano y el filtro Étage son el mismo: elegir un piso en el plano pone ese piso en
+// el filtro (y el informe se actualiza). Si el filtro no tiene ese piso (sin reemplazos o de otro
+// locataire), vuelve a « Tous les étages » para que el plano no quede vacío.
+function syncEtageFilter(floorKey) {
+    const select = $('f-etage');
+    const option = [...select.options].find(item => item.value && pointFloor(item.value) === floorKey);
+    const value = option ? option.value : '';
+    if (select.value === value) return false;
+    select.value = value;
+    refresh();
+    return true;
 }
 
 // Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)

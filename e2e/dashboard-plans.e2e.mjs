@@ -81,6 +81,20 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await sheetWidth(), '150%');
         await page.click('#plan-zoom-fit');
 
+        // El selector del plano y el filtro Étage son el mismo: uno sigue al otro
+        await page.selectOption('#plan-floor', '9');
+        await page.waitForFunction(() => document.getElementById('f-etage').value === '' && document.getElementById('plan-floor').value === '9');
+        await page.selectOption('#f-etage', '7');
+        await page.waitForFunction(() => document.getElementById('plan-floor').value === '7');
+        await page.selectOption('#plan-floor', '9');
+        // El piso 9 no tiene reemplazos: el filtro vuelve a « Tous les étages » y el plano se queda en el 9
+        await page.waitForFunction(() => document.getElementById('f-etage').value === '' && document.getElementById('plan-floor').value === '9');
+        await page.selectOption('#plan-floor', '7');
+        await page.waitForFunction(() => document.getElementById('f-etage').value === '7');
+        await page.waitForSelector('.plan-marker');
+        await page.selectOption('#f-etage', '');
+        await page.waitForFunction(() => document.getElementById('plan-floor').value === '7');
+
         // Con « Catégorie : LED » solo queda destacado el punto LED
         await page.selectOption('#f-categorie', 'LED');
         await page.waitForFunction(() => document.querySelectorAll('.plan-marker').length === 1);
