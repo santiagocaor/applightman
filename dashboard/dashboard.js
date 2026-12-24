@@ -2,7 +2,8 @@
 // Tablero de dirección: lee la hoja Registros (por Apps Script, con la misma configuración que la app),
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
-import { pointCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel, weekdayTotals } from '../js/utils.js';
+import { etageGroupKey, etageLabel, weekdayTotals } from '../js/utils.js';
+import { chartColors, categoryColor, taskTone, inkOn } from './palette.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
@@ -141,9 +142,6 @@ function setData(rawRecords, source, totalInSheet = null) {
     state.source = source;
     state.loadedAt = new Date();
     state.totalInSheet = totalInSheet;
-
-    // Cada categoría conserva su color: el orden lo da el uso total, como en la app
-    setCategoryOrder(D.rankBy(state.records, record => record.categorie).map(row => row.key));
 
     const when = state.loadedAt.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
     setStatus(`${fmt(state.records.length)} lignes · ${sourceLabel()} · ${when}`);
@@ -558,7 +556,7 @@ function barDataset(values, colors) {
 
 function renderMonthly(filtered, months, range) {
     const series = D.monthlySeries(filtered, months);
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    const neutral = neutralColors(isDark());
     // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
     const colors = peakColors(series.map(item => item.bulbs), neutral);
     const options = baseOptions();
@@ -572,8 +570,22 @@ function renderMonthly(filtered, months, range) {
         rows: series.map(item => [D.monthLabel(item.month), item.bulbs])
     });
     $('monthly-sub').textContent = months.length > 1
-        ? `${months.length} mois jusqu'à ${D.monthLabel(range.to)} · le mois le plus chargé en foncé`
+        ? `${months.length} mois jusqu'à ${D.monthLabel(range.to)} · le mois le plus chargé en bleu`
         : D.monthLabel(range.to);
+}
+
+// Barras de un solo dato: el valor destacado en el azul de base, el resto en azul grisáceo de contexto
+function neutralColors(dark) {
+    const palette = chartColors(dark);
+    return { ink: palette.focus, muted: palette.context };
+}
+
+// Tipo de tarea a partir de su nombre en la hoja ("Bon de travail", "Tournée")
+function taskKind(name) {
+    const value = String(name).toLowerCase();
+    if (value.startsWith('bon')) return 'bon';
+    if (value.startsWith('tourn')) return 'tournee';
+    return 'autre';
 }
 
 // Resalta solo las barras con el valor más alto (empates incluidos); "Autres" y "Non assigné" no cuentan
@@ -613,7 +625,7 @@ function renderEvolution(filtered, months) {
             labels: months.map(D.shortMonthLabel),
             // Mismos colores que los puntos del plano en la app, todos en círculo
             datasets: categories.map((name) => {
-                const color = pointCategoryColor(name, dark);
+                const color = categoryColor(name, dark);
                 return {
                     label: name,
                     data: series[name],
@@ -640,11 +652,11 @@ function renderTasks(filtered, months) {
     const rows = D.monthlyByTask(filtered, months);
     const dark = isDark();
     const surface = token('--surface');
-    const neutral = NEUTRAL_COLORS[dark ? 'dark' : 'light'];
+    const neutral = neutralColors(dark);
     const hasOther = rows.some(row => row.autre > 0);
     const parts = [
-        { key: 'bon', label: 'Bons de travail', color: taskColor('Bon de travail', dark) },
-        { key: 'tournee', label: 'Tournées', color: taskColor('Tournée', dark) },
+        { key: 'bon', label: 'Bons de travail', color: taskTone('bon', dark) },
+        { key: 'tournee', label: 'Tournées', color: taskTone('tournee', dark) },
         ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
     ];
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
@@ -716,24 +728,24 @@ function truncate(label, max) {
 
 function renderCategories(current) {
     const dark = isDark();
-    renderRanking('categorie', D.rankBy(current, record => record.categorie), row => pointCategoryColor(row.key, dark), 'Ampoules par catégorie', 'Catégorie');
+    renderRanking('categorie', D.rankBy(current, record => record.categorie), row => categoryColor(row.key, dark), 'Ampoules par catégorie', 'Catégorie');
 }
 
 function renderArticles(current) {
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    const neutral = neutralColors(isDark());
     const names = articleNames(current);
     const rows = D.topWithOthers(D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key), 8, 'Autres articles');
     renderRanking('articles', rows, rankingColors(rows, neutral, row => row.isOther), 'Articles les plus remplacés', 'Article');
 }
 
 function renderLocataires(current) {
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    const neutral = neutralColors(isDark());
     const rows = D.rankBy(current, record => record.locataire || 'Non assigné');
     renderRanking('locataire', rows, rankingColors(rows, neutral, row => row.label === 'Non assigné'), 'Ampoules par locataire', 'Locataire');
 }
 
 function renderEtages(current) {
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    const neutral = neutralColors(isDark());
     const rows = D.topWithOthers(D.rankBy(current, etageGroupKey, etageLabel), 10, 'Autres étages');
     renderRanking('etage', rows, rankingColors(rows, neutral, row => row.isOther), 'Étages les plus actifs', 'Étage');
 }
@@ -746,8 +758,8 @@ function renderDocs(filtered, months) {
     const dark = isDark();
     const surface = token('--surface');
     const parts = [
-        { key: 'bons', label: `Bons de travail (total : ${fmt(totalBons)})`, column: 'Bons de travail', color: taskColor('Bon de travail', dark) },
-        { key: 'tournees', label: `Tournées (total : ${fmt(totalTournees)})`, column: 'Tournées', color: taskColor('Tournée', dark) }
+        { key: 'bons', label: `Bons de travail (total : ${fmt(totalBons)})`, column: 'Bons de travail', color: taskTone('bon', dark) },
+        { key: 'tournees', label: `Tournées (total : ${fmt(totalTournees)})`, column: 'Tournées', color: taskTone('tournee', dark) }
     ];
     const options = lineOptions(months);
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
@@ -768,7 +780,7 @@ function renderDocs(filtered, months) {
 function renderWeekday(current) {
     const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
     const { values, weekend } = weekdayTotals(current);
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    const neutral = neutralColors(isDark());
     drawChart('weekday', {
         type: 'bar',
         data: { labels: days, datasets: [barDataset(values, peakColors(values, neutral))] },
@@ -789,7 +801,7 @@ function renderTaskShare(current) {
     const dark = isDark();
     const rows = D.rankBy(current, record => record.tache || 'Autre');
     const total = rows.reduce((sum, row) => sum + row.value, 0);
-    const colors = rows.map(row => taskColor(row.key, dark));
+    const colors = rows.map(row => taskTone(taskKind(row.key), dark));
     const base = baseOptions();
     const small = (context) => total > 0 && context.dataset.data[context.dataIndex] / total < 0.08;
     drawChart('taskshare', {
@@ -813,7 +825,7 @@ function renderTaskShare(current) {
                     anchor: (context) => (small(context) ? 'end' : 'center'),
                     align: (context) => (small(context) ? 'end' : 'center'),
                     offset: 4,
-                    color: (context) => (small(context) ? token('--text-2') : '#ffffff'),
+                    color: (context) => (small(context) ? token('--text-2') : inkOn(colors[context.dataIndex])),
                     font: { family: 'Outfit', weight: '600', size: 13 },
                     textAlign: 'center',
                     // Cifra y porcentaje: lo que se lee de un vistazo en un reparto
@@ -861,9 +873,9 @@ function renderEvolutionPick(config, filtered, months) {
         fillPick(selectB, others, b, '— Sans comparaison —');
     }
 
-    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
-    // El elegido en tinta neutra y el de comparación en gris: ningún color que ya signifique algo
-    const colors = [neutral.ink, '#898781'];
+    // El elegido en el azul de base y el de comparación en el acento ocre
+    const palette = chartColors(isDark());
+    const colors = [palette.focus, palette.compare];
     const surface = token('--surface');
     const selected = [a, b].filter(Boolean);
     const label = (key) => (choices.find(choice => choice.key === key) || { label: key }).label;
