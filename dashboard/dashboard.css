@@ -698,9 +698,6 @@ button:focus-visible,
 
 .plans-summary strong { color: var(--text); }
 
-.plans-zoom { display: flex; gap: 0.35rem; }
-
-.plans-zoom .icon-btn { width: 38px; height: 38px; }
 
 .plans-status { margin: 0 0 0.75rem; color: var(--text-3); font-size: 0.9rem; }
 
@@ -724,12 +721,35 @@ button:focus-visible,
     background: var(--marker-color);
 }
 
-.legend-dot.idle {
-    width: 8px;
-    height: 8px;
-    background: transparent;
-    border: 1.5px solid var(--text-3);
+/* Totales del piso: categoría con su subtotal, sus descripciones debajo y el total */
+.plan-table-title {
+    margin: 1.1rem 0 0.35rem;
+    color: var(--text-2);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
+
+.plan-table-title:first-child { margin-top: 0.2rem; }
+
+.plan-table-note { margin: -0.2rem 0 0.35rem; }
+
+.plan-totals th[scope="row"] { font-weight: 400; }
+
+.plan-totals th[scope="row"] .legend-dot { display: inline-block; width: 9px; height: 9px; margin-right: 0.45rem; }
+
+.plan-totals .row-group { background: var(--surface-2); }
+
+.plan-totals .row-group th,
+.plan-totals .row-group td,
+.plan-totals .row-total th,
+.plan-totals .row-total td { font-weight: 700; }
+
+.plan-totals .row-sub th[scope="row"] { padding-left: 1.6rem; }
+
+.plan-totals .row-total th,
+.plan-totals .row-total td { border-top: 1px solid var(--hairline); }
 
 /* El plano siempre en claro (es un dibujo en blanco): el marco se adapta al tema */
 .plan-viewport {
@@ -740,6 +760,52 @@ button:focus-visible,
     border-radius: 8px;
     background: #ffffff;
     overscroll-behavior: contain;
+}
+
+/* Botones de zoom y ayuda encima del plano (no se desplazan con él) */
+.plan-frame { position: relative; min-width: 0; }
+
+.plans-zoom {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #d4d7dd;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.plans-zoom .icon-btn {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 0;
+    background: #ffffff;
+    color: #1c2430;
+}
+
+.plans-zoom .icon-btn + .icon-btn { border-top: 1px solid #e4e7ec; }
+
+.plans-zoom .icon-btn:hover:not(:disabled) { background: #eef2f7; }
+
+.plans-zoom .icon-btn:disabled { color: #b4bac4; cursor: default; }
+
+.plan-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 2;
+    margin: 0;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(28, 36, 48, 0.72);
+    color: #ffffff;
+    font-size: 0.75rem;
+    pointer-events: none;
 }
 
 .plan-viewport.zoomed { cursor: grab; }
@@ -770,16 +836,6 @@ button:focus-visible,
     pointer-events: auto;
 }
 
-.plan-marker.idle {
-    min-width: 9px;
-    width: 9px;
-    height: 9px;
-    padding: 0;
-    border: 1.5px solid #8b94a3;
-    background: rgba(255, 255, 255, 0.85);
-    box-shadow: none;
-}
-
 .plan-marker:hover,
 .plan-marker:focus-visible,
 .plan-marker.selected {
@@ -790,38 +846,50 @@ button:focus-visible,
 
 /* En el teléfono el plano es estrecho: puntos más pequeños (con zoom se separan) */
 @media (max-width: 600px) {
+    .plans-zoom { top: 6px; right: 6px; }
+
+    .plans-zoom .icon-btn { width: 32px; height: 32px; }
+
+    .plan-hint { left: 6px; bottom: 6px; font-size: 0.68rem; }
+
     .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
-
-    .plan-marker.idle { min-width: 7px; width: 7px; height: 7px; }
 }
 
-/* Plano y ficha del punto: lado a lado en pantalla ancha, la ficha debajo en el teléfono */
-.plan-layout { display: grid; gap: 1rem; }
-
-@media (min-width: 1100px) {
-    .plan-layout { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
-
-    .plan-point { position: sticky; top: 4.5rem; max-height: min(72vh, 900px); overflow-y: auto; }
-}
-
-/* Ficha del punto: la misma de la app (sobria, solo la categoría lleva color) */
+/* Ficha del punto: la misma de la app (sobria, solo la categoría lleva color), flotando junto al punto;
+   el plano usa todo el ancho */
 .plan-point {
     --pc-accent: var(--primary);
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    width: min(290px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
     padding: 1rem 1.1rem;
     border: 1px solid var(--hairline);
     border-radius: 14px;
     background: var(--surface);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
-.plan-point-hint {
-    display: flex;
-    gap: 0.5rem;
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.85rem;
-}
+.plan-point[hidden] { display: none; }
 
-.plan-point-hint .material-symbols-rounded { font-size: 20px; }
+/* Teléfono: la ficha sube desde abajo de la pantalla */
+@media (max-width: 600px) {
+    .plan-point {
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        width: auto;
+        max-height: 62vh;
+        border-radius: 18px 18px 0 0;
+        box-shadow: 0 -10px 30px -6px rgba(0, 0, 0, 0.35);
+    }
+}
 
 .pc-head { display: flex; align-items: center; gap: 0.5rem; }
 

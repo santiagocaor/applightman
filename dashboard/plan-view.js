@@ -32,6 +32,8 @@ let lastEtageFilter = null;
 let zoom = 1;
 let drawn = '';
 let selected = '';
+// Se arrastró el plano: ese clic no cierra la ficha
+let dragMoved = false;
 let renderToken = 0;
 // Los planos ya leídos, para no volver a convertirlos al cambiar de piso (los dos últimos)
 const bitmaps = new Map();
@@ -90,12 +92,18 @@ export function initPlanView(getContext) {
         marker.classList.add('selected');
         showDetail(marker.dataset.code);
     });
+    // La ficha se cierra con la X, con Échap o tocando el plano fuera de un punto (sin arrastrar)
     $('plan-point').addEventListener('click', (event) => {
-        if (!event.target.closest('[data-action="close"]')) return;
-        selected = '';
-        $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
-        showDetail('');
+        if (event.target.closest('[data-action="close"]')) closeDetail();
     });
+    $('plan-viewport').addEventListener('click', (event) => {
+        if (!event.target.closest('.plan-marker') && !dragMoved) closeDetail();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && selected && currentView() === 'plans') closeDetail();
+    });
+    $('plan-viewport').addEventListener('scroll', () => placeDetail());
+    window.addEventListener('resize', () => placeDetail());
     bindDrag();
     let saved = '';
     try { saved = sessionStorage.getItem(VIEW_KEY) || ''; } catch { /* sin almacenamiento */ }
@@ -299,20 +307,50 @@ function icon(name) {
     return node;
 }
 
+function closeDetail() {
+    selected = '';
+    $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
+    showDetail('');
+}
+
+// Coloca la ficha flotante junto a su punto, dentro del marco del plano (a la derecha si cabe, si no a la
+// izquierda). En el teléfono la ficha sube desde abajo de la pantalla (CSS) y no se coloca.
+function placeDetail() {
+    const box = $('plan-point');
+    if (box.hidden || !selected) return;
+    const marker = [...$('plan-markers').children].find(item => item.dataset.code === selected);
+    if (!marker || getComputedStyle(box).position === 'fixed') {
+        box.style.left = '';
+        box.style.top = '';
+        return;
+    }
+    const area = box.parentElement.getBoundingClientRect();
+    const dot = marker.getBoundingClientRect();
+    const gap = 12;
+    const margin = 8;
+    const width = box.offsetWidth;
+    const height = box.offsetHeight;
+    let left = dot.right - area.left + gap;
+    if (left + width > area.width - margin) left = dot.left - area.left - gap - width;
+    left = Math.max(margin, Math.min(left, area.width - width - margin));
+    const top = Math.max(margin, Math.min(dot.top - area.top + dot.height / 2 - 40, area.height - height - margin));
+    box.style.left = `${Math.round(left)}px`;
+    box.style.top = `${Math.round(top)}px`;
+}
+
 // Ficha del punto elegido, como en la app: código, categoría, cantidad × artículo, emplacement e historial
 // de los reemplazos en el período y con los filtros del informe (y cuántos hay fuera)
 function showDetail(code) {
     const box = $('plan-point');
-    const point = currentList.find(item => item.point === code);
+    const point = currentList.find(item => item.point === code && item.times);
     if (!point) {
-        box.classList.remove('open');
-        box.replaceChildren(el('p', 'plan-point-hint', icon('touch_app'), 'Touchez un point du plan pour voir sa fiche et ses remplacements.'));
+        box.hidden = true;
+        box.replaceChildren();
         return;
     }
     const ctx = context();
     const history = P.pointHistory(ctx.records, point.point);
     const outside = P.pointHistory(ctx.allRecords, point.point).length - history.length;
-    box.classList.add('open');
     box.style.setProperty('--pc-accent', categoryColor(point.categorie, Boolean(ctx.dark)));
     const close = el('button', 'pc-close', icon('close'));
     close.type = 'button';
@@ -341,6 +379,9 @@ function showDetail(code) {
         items.length ? el('ol', 'pc-timeline', ...items) : el('p', 'pc-empty', 'Aucun remplacement dans la période et les filtres choisis.'),
         outside > 0 ? el('p', 'pc-outside', `+ ${fmt(outside)} remplacement${outside > 1 ? 's' : ''} hors de la période ou des filtres choisis`) : null
     ].filter(Boolean));
+    box.hidden = false;
+    box.scrollTop = 0;
+    placeDetail();
 }
 
 function markerTitle(point) {
@@ -349,12 +390,11 @@ function markerTitle(point) {
 
 function renderMarkers(list, rotation, dark) {
     const box = $('plan-markers');
-    // Los no cambiados debajo, los cambiados encima
-    const ordered = [...list].sort((a, b) => (a.times > 0) - (b.times > 0));
-    box.replaceChildren(...ordered.map(point => {
+    // Solo los puntos con reemplazos en el período y con los filtros
+    box.replaceChildren(...list.filter(point => point.times).reverse().map(point => {
         const marker = document.createElement('button');
         marker.type = 'button';
-        marker.className = `plan-marker${point.times ? '' : ' idle'}${point.point === selected ? ' selected' : ''}`;
+        marker.className = `plan-marker${point.point === selected ? ' selected' : ''}`;
         const position = P.markerPosition(point, rotation);
         marker.style.left = `${position.left}%`;
         marker.style.top = `${position.top}%`;
@@ -362,7 +402,7 @@ function renderMarkers(list, rotation, dark) {
         marker.dataset.code = point.point;
         marker.title = markerTitle(point);
         marker.setAttribute('aria-label', `Point ${markerTitle(point)}`);
-        if (point.times) marker.textContent = fmt(point.times);
+        marker.textContent = fmt(point.times);
         return marker;
     }));
 }
@@ -377,18 +417,17 @@ function renderLegend(list, dark) {
         item.append(dot, name);
         return item;
     });
-    const idle = document.createElement('span');
-    const dot = document.createElement('span');
-    dot.className = 'legend-dot idle';
-    idle.append(dot, 'Sans remplacement');
     const note = document.createElement('span');
     note.textContent = 'Le chiffre = nombre de remplacements';
-    $('plan-legend').replaceChildren(...items, idle, note);
+    $('plan-legend').replaceChildren(...items, note);
 }
 
-// Solo avisa cuando el plano no tiene puntos colocados
+// Solo avisa cuando el plano queda sin puntos que mostrar
 function renderSummary(list) {
-    $('plan-summary').textContent = list.length ? '' : 'Aucun point placé sur ce plan dans l\'app.';
+    let message = '';
+    if (!list.length) message = 'Aucun point placé sur ce plan dans l\'app.';
+    else if (!list.some(point => point.times)) message = 'Aucun remplacement sur cet étage pour la période et les filtres choisis.';
+    $('plan-summary').textContent = message;
 }
 
 // Todos los puntos del piso, del más remplazado al que no tuvo reemplazos
@@ -397,39 +436,84 @@ function topRows(list) {
 }
 
 const TOP_COLUMNS = ['Point', 'Emplacement', 'Article', 'Remplacements', 'Ampoules'];
+const TOTAL_COLUMNS = ['Points', 'Lumières', 'Remplacements', 'Ampoules'];
 
-function renderTop(list) {
-    const rows = topRows(list);
-    const card = $('plan-top-card');
-    card.hidden = rows.length === 0;
-    if (!rows.length) return;
-    const table = document.createElement('table');
-    table.className = 'data-table';
-    const head = document.createElement('tr');
-    TOP_COLUMNS.forEach((column, index) => {
-        const th = document.createElement('th');
-        th.textContent = column;
-        if (index > 2) th.className = 'num';
+// Tablas de totales del piso (como « Inventaire par étage » en la app). Cada fila: { cells, kind, category }
+// kind: '' fila simple · 'group' categoría con su subtotal · 'sub' descripción dentro de la categoría · 'total'
+function totalTables(list) {
+    const totals = P.floorTotals(list);
+    const numbers = row => [row.points, row.lights, row.times, row.bulbs];
+    const totalRow = { cells: ['Total', ...numbers(totals.total)], kind: 'total' };
+    return [
+        {
+            title: 'Par catégorie',
+            columns: ['Catégorie', ...TOTAL_COLUMNS],
+            rows: [...totals.categories.map(c => ({ cells: [c.name, ...numbers(c)], kind: '', category: c.name })), totalRow]
+        },
+        {
+            title: 'Par description',
+            columns: ['Description', ...TOTAL_COLUMNS],
+            rows: [
+                ...totals.categories.flatMap(c => [
+                    { cells: [c.name, ...numbers(c)], kind: 'group', category: c.name },
+                    ...c.descriptions.map(d => ({ cells: [d.name, ...numbers(d)], kind: 'sub' }))
+                ]),
+                totalRow
+            ]
+        },
+        {
+            title: 'Par point',
+            note: 'Tous les points de l\'étage, du plus remplacé au moins remplacé',
+            columns: TOP_COLUMNS,
+            numeric: 3,
+            rows: topRows(list).map(cells => ({ cells, kind: '' }))
+        }
+    ];
+}
+
+function tableElement(table) {
+    const firstNumber = table.numeric || 1;
+    const element = el('table', 'data-table plan-totals');
+    const head = el('tr', '');
+    table.columns.forEach((column, index) => {
+        const th = el('th', index >= firstNumber ? 'num' : '', column);
+        th.scope = 'col';
         head.append(th);
     });
-    const thead = document.createElement('thead');
-    thead.append(head);
-    const tbody = document.createElement('tbody');
-    rows.forEach(row => {
-        const tr = document.createElement('tr');
-        row.forEach((value, index) => {
-            const td = document.createElement('td');
-            td.textContent = index > 2 ? fmt(value) : value;
-            if (index > 2) td.className = 'num';
-            tr.append(td);
+    const body = el('tbody', '');
+    table.rows.forEach(row => {
+        const tr = el('tr', row.kind ? `row-${row.kind}` : '');
+        row.cells.forEach((value, index) => {
+            if (index >= firstNumber) {
+                tr.append(el('td', 'num', fmt(value)));
+                return;
+            }
+            const cell = el(index === 0 ? 'th' : 'td', '');
+            if (index === 0) cell.scope = 'row';
+            if (index === 0 && row.category) {
+                const dot = el('span', 'legend-dot');
+                dot.style.setProperty('--marker-color', categoryColor(row.category, Boolean(context().dark)));
+                dot.setAttribute('aria-hidden', 'true');
+                cell.append(dot);
+            }
+            cell.append(String(value));
+            tr.append(cell);
         });
-        tbody.append(tr);
+        body.append(tr);
     });
-    table.append(thead, tbody);
-    const scroll = document.createElement('div');
-    scroll.className = 'table-scroll';
-    scroll.append(table);
-    $('plan-top').replaceChildren(scroll);
+    element.append(el('thead', '', head), body);
+    return el('div', 'table-scroll', element);
+}
+
+function renderTop(list) {
+    const card = $('plan-top-card');
+    card.hidden = list.length === 0;
+    if (!list.length) return;
+    $('plan-top').replaceChildren(...totalTables(list).flatMap(table => [
+        el('h4', 'plan-table-title', table.title),
+        table.note ? el('p', 'card-sub plan-table-note', table.note) : null,
+        tableElement(table)
+    ].filter(Boolean)));
 }
 
 function fillFloors(floors) {
@@ -501,41 +585,65 @@ export async function refreshPlanView() {
     status(points.length ? '' : 'Aucun point reçu de la feuille : placez les points dans l\'app (Plan de l\'étage).');
     $('plan-card').hidden = false;
     renderMarkers(currentList, rotation, false);
-    if (!currentList.some(point => point.point === selected)) selected = '';
+    if (!currentList.some(point => point.point === selected && point.times)) selected = '';
     showDetail(selected);
 }
 
 // ---------- Zoom y desplazamiento ----------
 
-function setZoom(value) {
+// Cambia el zoom; el punto bajo el ratón (o el centro, con los botones) queda en su sitio
+function setZoom(value, anchor = null) {
     const viewport = $('plan-viewport');
     const sheet = $('plan-sheet');
     const next = Math.min(ZOOM_MAX, Math.max(1, value));
-    // Lo que estaba en el centro sigue en el centro
-    const cx = (viewport.scrollLeft + viewport.clientWidth / 2) / (sheet.offsetWidth || 1);
-    const cy = (viewport.scrollTop + viewport.clientHeight / 2) / (sheet.offsetHeight || 1);
+    const box = viewport.getBoundingClientRect();
+    const ax = anchor ? anchor.x - box.left : viewport.clientWidth / 2;
+    const ay = anchor ? anchor.y - box.top : viewport.clientHeight / 2;
+    const fx = (viewport.scrollLeft + ax) / (sheet.offsetWidth || 1);
+    const fy = (viewport.scrollTop + ay) / (sheet.offsetHeight || 1);
     zoom = next;
     sheet.style.width = `${zoom * 100}%`;
     viewport.classList.toggle('zoomed', zoom > 1);
-    viewport.scrollLeft = cx * sheet.offsetWidth - viewport.clientWidth / 2;
-    viewport.scrollTop = cy * sheet.offsetHeight - viewport.clientHeight / 2;
+    viewport.scrollLeft = fx * sheet.offsetWidth - ax;
+    viewport.scrollTop = fy * sheet.offsetHeight - ay;
+    placeDetail();
     $('plan-zoom-out').disabled = zoom <= 1;
     $('plan-zoom-fit').disabled = zoom <= 1;
     $('plan-zoom-in').disabled = zoom >= ZOOM_MAX;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    $('plan-hint').textContent = zoom > 1
+        ? (touch ? 'Glissez le doigt pour déplacer le plan' : 'Faites glisser le plan pour le déplacer')
+        : (touch ? 'Écartez deux doigts pour zoomer' : 'Ctrl + molette ou double-clic pour zoomer');
 }
 
-// Con el ratón, arrastrar el plano ampliado (en el teléfono se desplaza con el dedo, como cualquier página)
+// Zoom y desplazamiento del plano:
+// - ratón: Ctrl + rueda (o pellizco en el trackpad) y doble clic (Maj + doble clic aleja); con el plano
+//   ampliado, la mano para arrastrarlo;
+// - teléfono: dos dedos para ampliar; un dedo desplaza el plano ampliado (o la página).
 function bindDrag() {
     const viewport = $('plan-viewport');
+    viewport.addEventListener('wheel', (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        setZoom(zoom * Math.exp(-event.deltaY * 0.01), { x: event.clientX, y: event.clientY });
+    }, { passive: false });
+    viewport.addEventListener('dblclick', (event) => {
+        if (event.target.closest('.plan-marker')) return;
+        event.preventDefault();
+        setZoom(event.shiftKey ? zoom / ZOOM_STEP : zoom * ZOOM_STEP, { x: event.clientX, y: event.clientY });
+    });
+
     let drag = null;
     viewport.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'mouse' || zoom <= 1 || event.target.closest('.plan-marker')) return;
+        dragMoved = false;
+        if (event.pointerType !== 'mouse' || event.button !== 0 || zoom <= 1 || event.target.closest('.plan-marker')) return;
         drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
         viewport.classList.add('dragging');
         viewport.setPointerCapture(event.pointerId);
     });
     viewport.addEventListener('pointermove', (event) => {
         if (!drag) return;
+        if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 4) dragMoved = true;
         viewport.scrollLeft = drag.left - (event.clientX - drag.x);
         viewport.scrollTop = drag.top - (event.clientY - drag.y);
     });
@@ -545,27 +653,34 @@ function bindDrag() {
     };
     viewport.addEventListener('pointerup', end);
     viewport.addEventListener('pointercancel', end);
+
+    // Dos dedos: la distancia entre ellos da el zoom, alrededor del punto medio
+    let pinch = null;
+    const spread = touches => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+    const middle = touches => ({ x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 });
+    viewport.addEventListener('touchstart', (event) => {
+        if (event.touches.length === 2) pinch = { distance: spread(event.touches) || 1, zoom };
+    }, { passive: true });
+    viewport.addEventListener('touchmove', (event) => {
+        if (!pinch || event.touches.length !== 2) return;
+        event.preventDefault();
+        setZoom(pinch.zoom * (spread(event.touches) / pinch.distance), middle(event.touches));
+    }, { passive: false });
+    viewport.addEventListener('touchend', (event) => {
+        if (event.touches.length < 2) pinch = null;
+    });
 }
 
 // ---------- Archivo exportado ----------
 
 function drawMarkers(ctx, list, rotation, dark, width, height) {
     const radius = Math.max(10, Math.round(width * 0.011));
-    const ordered = [...list].sort((a, b) => (a.times > 0) - (b.times > 0));
-    ordered.forEach(point => {
+    // Solo los puntos con reemplazos; los más cambiados se dibujan encima
+    list.filter(point => point.times).reverse().forEach(point => {
         const position = P.markerPosition(point, rotation);
         const x = (position.left / 100) * width;
         const y = (position.top / 100) * height;
         ctx.beginPath();
-        if (!point.times) {
-            ctx.arc(x, y, Math.max(3, radius * 0.35), 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.fill();
-            ctx.lineWidth = 1.5;
-            ctx.strokeStyle = '#8b94a3';
-            ctx.stroke();
-            return;
-        }
         const text = fmt(point.times);
         ctx.font = `700 ${Math.round(radius * 1.05)}px Outfit, system-ui, sans-serif`;
         const w = Math.max(radius * 2, ctx.measureText(text).width + radius * 0.9);
@@ -619,7 +734,12 @@ export async function exportPlanCards(onProgress = () => {}) {
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
-                table: { columns: TOP_COLUMNS, rows: topRows(items) }
+                tables: totalTables(items).map(table => ({
+                    title: table.title,
+                    columns: table.columns,
+                    numeric: table.numeric || 1,
+                    rows: table.rows.map(row => ({ cells: row.cells, kind: row.kind }))
+                }))
             });
         } catch (error) {
             console.warn(`Plan ${plan.label} non exporté :`, error);

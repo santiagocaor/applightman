@@ -62,3 +62,20 @@ test('historial de un punto: del más reciente al más antiguo, sin mayúsculas 
     assert.deepEqual(P.pointHistory(records, '7-Z1-1').map(record => record.date), ['2026-11-20', '2026-10-03']);
     assert.deepEqual(P.pointHistory(records, ''), []);
 });
+
+test('totales del piso por categoría y descripción, lo más remplazado primero', () => {
+    const list = [
+        { categorie: 'PL', description: 'PL-C 13W', quantite: '2', times: 1, bulbs: 2 },
+        { categorie: 'Flux Compact', description: 'F32T8', quantite: 2, times: 3, bulbs: 6 },
+        { categorie: 'Flux Compact', description: 'F17T8', quantite: '4', times: 0, bulbs: 0 },
+        { categorie: 'Flux Compact', description: 'F32T8', quantite: '', times: 1, bulbs: 1 },
+        { categorie: '', id_item: 'X1', quantite: 1, times: 0, bulbs: 0 }
+    ];
+    const totals = P.floorTotals(list);
+    assert.deepEqual(totals.total, { name: 'Total', points: 5, lights: 9, times: 5, bulbs: 9 });
+    assert.deepEqual(totals.categories.map(c => [c.name, c.points, c.lights, c.times, c.bulbs]),
+        [['Flux Compact', 3, 6, 4, 7], ['PL', 1, 2, 1, 2], ['Sans catégorie', 1, 1, 0, 0]]);
+    assert.deepEqual(totals.categories[0].descriptions.map(d => [d.name, d.points, d.lights, d.times]),
+        [['F32T8', 2, 2, 4], ['F17T8', 1, 4, 0]]);
+    assert.equal(totals.categories[2].descriptions[0].name, 'X1');
+});

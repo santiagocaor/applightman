@@ -27,14 +27,19 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         await page.waitForSelector('#content:not([hidden])');
         await page.click('#tab-plans');
         await page.waitForSelector('#plan-card:not([hidden])');
-        // Abre el piso con más puntos cambiados; los otros puntos quedan tenues
+        // Abre el piso con más puntos cambiados; en el plano solo están los puntos con reemplazos
         assert.equal(await page.inputValue('#plan-floor'), '7');
-        assert.equal(await page.locator('.plan-marker').count(), 3);
-        assert.deepEqual((await page.locator('.plan-marker:not(.idle)').allTextContents()).sort(), ['1', '2']);
+        assert.deepEqual((await page.locator('.plan-marker').allTextContents()).sort(), ['1', '2']);
+        assert.doesNotMatch(await page.textContent('#plan-legend'), /Sans remplacement/);
         // El selector solo lleva el nombre del piso; la tabla muestra todos los puntos del piso
         assert.deepEqual(await page.locator('#plan-floor option').allTextContents(), ['Étage 7', 'Étage 9']);
         assert.equal(await page.textContent('#plan-summary'), '');
-        assert.deepEqual(await page.locator('#plan-top tbody td:first-child').allTextContents(), ['7-Z1-1', '7-Z1-2', '7-Z1-3']);
+        // Totales por catégorie y por description (con su subtotal), luego todos los puntos del piso
+        assert.deepEqual(await page.locator('#plan-top .plan-table-title').allTextContents(), ['Par catégorie', 'Par description', 'Par point']);
+        const tables = page.locator('#plan-top table');
+        assert.deepEqual(await tables.nth(0).locator('tbody tr').allInnerTexts(), ['LED\t2\t0\t2\t4', 'Halogène\t1\t0\t1\t2', 'Total\t3\t0\t3\t6']);
+        assert.deepEqual(await tables.nth(1).locator('tbody tr.row-sub th').allTextContents(), ['LED A19', 'LED A19']);
+        assert.deepEqual(await tables.nth(2).locator('tbody th').allTextContents(), ['7-Z1-1', '7-Z1-2', '7-Z1-3']);
         await page.click('.plan-marker[data-code="7-Z1-1"]');
         // Ficha del punto como en la app: código, categoría, artículo y su historial
         assert.equal(await page.textContent('#plan-point .pc-code'), '7-Z1-1');
@@ -42,12 +47,40 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await page.locator('#plan-point .pc-event').count(), 2);
         assert.doesNotMatch(await page.textContent('#plan-point'), /null|undefined/);
         assert.match(await page.textContent('#plan-point .pc-event'), /10 nov\. 2026.*Tournée.*118000001.*2 × LED A19/);
+        // La ficha flota sobre el plano, junto al punto
+        const frame = await page.locator('.plan-frame').boundingBox();
+        const card = await page.locator('#plan-point').boundingBox();
+        assert.ok(card.x >= frame.x && card.x + card.width <= frame.x + frame.width + 1 && card.y >= frame.y);
         await page.click('#plan-point .pc-close');
-        await page.waitForSelector('#plan-point .plan-point-hint');
+        assert.equal(await page.$eval('#plan-point', element => element.hidden), true);
+        // También se cierra con Échap
+        await page.click('.plan-marker[data-code="7-Z1-1"]');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.$eval('#plan-point', element => element.hidden), true);
+
+        // Zoom: botón, Ctrl + rueda y doble clic; con el plano ampliado aparece la mano para arrastrarlo
+        const sheetWidth = () => page.$eval('#plan-sheet', element => element.style.width || '100%');
+        assert.equal(await page.isDisabled('#plan-zoom-out'), true);
+        await page.click('#plan-zoom-in');
+        assert.equal(await sheetWidth(), '150%');
+        assert.equal(await page.$eval('#plan-viewport', element => getComputedStyle(element).cursor), 'grab');
+        assert.match(await page.textContent('#plan-hint'), /glisser/);
+        await page.click('#plan-zoom-fit');
+        assert.equal(await sheetWidth(), '100%');
+        const box = await page.locator('#plan-viewport').boundingBox();
+        await page.mouse.move(box.x + 30, box.y + 30);
+        await page.keyboard.down('Control');
+        await page.mouse.wheel(0, -100);
+        await page.keyboard.up('Control');
+        assert.ok(parseFloat(await sheetWidth()) > 100);
+        await page.click('#plan-zoom-fit');
+        await page.mouse.dblclick(box.x + 30, box.y + 30);
+        assert.equal(await sheetWidth(), '150%');
+        await page.click('#plan-zoom-fit');
 
         // Con « Catégorie : LED » solo queda destacado el punto LED
         await page.selectOption('#f-categorie', 'LED');
-        await page.waitForFunction(() => document.querySelectorAll('.plan-marker:not(.idle)').length === 1);
+        await page.waitForFunction(() => document.querySelectorAll('.plan-marker').length === 1);
 
         // El informe sigue en su pestaña; desde los planos se exporta con un plano por piso con puntos cambiados
         const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
@@ -57,6 +90,8 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         fs.unlinkSync(file);
         assert.match(html, /Vue des plans/);
         assert.equal((html.match(/data:image\/jpeg/g) || []).length, 1);
+        assert.match(html, /<h4>Par catégorie<\/h4>.*<h4>Par description<\/h4>.*<h4>Par point<\/h4>/s);
+        assert.match(html, /<tr class="group"><th scope="row">LED<\/th>/);
         assert.ok(!html.includes(SHEET_A));
         assert.equal(await page.$eval('#view-report', element => element.hidden), true);
         assert.match(await page.textContent('#export-btn'), /Exporter en HTML/);

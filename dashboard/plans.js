@@ -54,6 +54,44 @@ export function pointHistory(records, pointCode) {
         .sort((a, b) => String(toDateOnly(b.date || b.fecha)).localeCompare(String(toDateOnly(a.date || a.fecha))));
 }
 
+// Totales del piso por categoría y, dentro de cada una, por descripción (como « Inventaire par étage »
+// en la app): puntos, luces instaladas (Quantité de cada punto), reemplazos y ampoules remplazadas.
+// Orden: lo más remplazado primero.
+export function floorTotals(list) {
+    const catOf = point => String(point.categorie ?? '').trim() || 'Sans catégorie';
+    const descOf = point => String(point.description ?? '').trim() || String(point.id_item ?? '').trim() || 'Sans description';
+    const lightsOf = point => {
+        const n = Number(String(point.quantite ?? '').replace(',', '.'));
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const empty = name => ({ name, points: 0, lights: 0, times: 0, bulbs: 0 });
+    const add = (row, point) => {
+        row.points += 1;
+        row.lights += lightsOf(point);
+        row.times += point.times || 0;
+        row.bulbs += point.bulbs || 0;
+    };
+    const order = (a, b) => b.times - a.times || b.bulbs - a.bulbs || b.lights - a.lights || naturalCompare(a.name, b.name);
+    const total = empty('Total');
+    const categories = new Map();
+    (list || []).forEach(point => {
+        const name = catOf(point);
+        if (!categories.has(name)) categories.set(name, { ...empty(name), descriptions: new Map() });
+        const category = categories.get(name);
+        const desc = descOf(point);
+        if (!category.descriptions.has(desc)) category.descriptions.set(desc, empty(desc));
+        add(total, point);
+        add(category, point);
+        add(category.descriptions.get(desc), point);
+    });
+    return {
+        total,
+        categories: [...categories.values()]
+            .map(category => ({ ...category, descriptions: [...category.descriptions.values()].sort(order) }))
+            .sort(order)
+    };
+}
+
 // Resumen de un piso: puntos con reemplazos, total de puntos y reemplazos
 export function floorSummary(list) {
     const replaced = list.filter(point => point.times > 0);
