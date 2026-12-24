@@ -3,11 +3,12 @@
 // informes de Power BI. Es propia del tablero: la app y los puntos del plano conservan sus colores.
 // Los tonos se validaron por separado en claro y en oscuro (contraste, diferencia normal y con daltonismo):
 // las 4 categorías entre todas sus parejas (líneas que se cruzan), los 2 tipos de tarea como pareja.
+// LED va en violeta y no en azul: el azul es el de « Le plus élevé » (diferencia normal >= 15 con él).
 
 const PALETTE = {
     light: {
-        // Azul, verde azulado, ocre y ciruela
-        categories: ['#215da5', '#18a7a1', '#c0851f', '#9a2f62'],
+        // Violeta, verde azulado, ocre y ciruela
+        categories: ['#8a4fc9', '#18a7a1', '#c0851f', '#9a2f62'],
         // Lo que no tiene categoría o tipo conocido: gris azulado, de contexto
         other: '#9aa5b4',
         // Tournées en azul marino, bons de travail en celeste: mismo tono, se leen como un conjunto
@@ -19,7 +20,7 @@ const PALETTE = {
         compare: '#7cbbf0'
     },
     dark: {
-        categories: ['#2171cc', '#3baca6', '#ca8a10', '#ae4976'],
+        categories: ['#b46fe0', '#3baca6', '#ca8a10', '#ae4976'],
         other: '#5b6676',
         tasks: { tournee: '#2466c3', bon: '#37a8ec' },
         focus: '#3f86da',
@@ -77,6 +78,12 @@ function mix(color, target, amount) {
 
 // Tono de una barra al pasar el puntero o tocarla. Las barras de contexto (gris azulado) se acercan al
 // azul de realce; las de color se oscurecen un poco (se aclaran en modo oscuro), sin cambiar de tono.
+// Barra de un mes incompleto: el mismo color, más claro (mezclado con el fondo de la tarjeta)
+export function partialShade(color, surface) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(color)) || !/^#[0-9a-f]{6}$/i.test(String(surface))) return color;
+    return mix(color, surface, 0.55);
+}
+
 export function hoverShade(color, dark = false) {
     if (!/^#[0-9a-f]{6}$/i.test(String(color))) return color;
     const palette = mode(dark);

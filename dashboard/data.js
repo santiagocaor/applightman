@@ -3,7 +3,7 @@
 // Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
 import {
     toDateOnly, recordMonthKey, isReceptionTask, normalizeZone, normalizePointNumber, pointCode, docReference, etageGroupKey, etageLabel,
-    monthRange, naturalCompare, weightedMonthlyAverage, trackingStart, ELEVATOR_GROUP
+    monthRange, naturalCompare, weightedMonthlyAverage, trackingStart, incompleteMonths, ELEVATOR_GROUP
 } from '../js/utils.js';
 
 export { etageLabel, ELEVATOR_GROUP, trackingStart };
@@ -363,6 +363,17 @@ export function averagePerMonth(records, months, start, now = new Date()) {
     const totals = {};
     monthlySeries(records, months).forEach(item => { totals[item.month] = item.bulbs; });
     return weightedMonthlyAverage(totals, start, months, now);
+}
+
+// Meses incompletos entre los que se muestran: el primero si el seguimiento empezó después del día 1,
+// y el mes en curso. Map "AAAA-MM" → « partiel (à partir du 8) » / « en cours (jusqu'au 23) »
+export function partialMonths(records, months, now = new Date()) {
+    const result = new Map();
+    incompleteMonths(records, now).forEach((info, month) => {
+        if (!months.includes(month)) return;
+        result.set(month, info.kind === 'start' ? `partiel (à partir du ${info.day})` : `en cours (jusqu'au ${info.day})`);
+    });
+    return result;
 }
 
 // "8 juin 2026"
