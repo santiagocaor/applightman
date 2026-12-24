@@ -23,7 +23,7 @@ const REQUEST_TIMEOUT_MS = 30000;
 // tarjeta a lo ancho o media columna, menos el relleno de la tarjeta
 const PRINT_WIDTH = { wide: 676, half: 320 };
 // Altura impresa de las gráficas mensuales; las de barras horizontales dependen de sus filas
-const PRINT_HEIGHT = { monthly: 160, evolution: 190, tasks: 150, categorie: 130 };
+const PRINT_HEIGHT = { monthly: 160, evolution: 190, tasks: 172, categorie: 130 };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -426,6 +426,8 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
                 backgroundColor: surface,
                 titleColor: token('--text'),
                 bodyColor: text,
+                footerColor: token('--text'),
+                footerFont: { family: 'Outfit', weight: '600' },
                 borderColor: grid,
                 borderWidth: 1,
                 padding: 10,
@@ -663,7 +665,6 @@ function renderEvolution(filtered, months) {
 function renderTasks(filtered, months) {
     const rows = D.monthlyByTask(filtered, months);
     const dark = isDark();
-    const surface = token('--surface');
     const neutral = neutralColors(dark);
     const hasOther = rows.some(row => row.autre > 0);
     const parts = [
@@ -672,21 +673,19 @@ function renderTasks(filtered, months) {
         ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
     ];
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
+    // Columnas agrupadas: cada tipo de tarea parte de cero, así se compara mes a mes;
+    // el total del mes va en el globo
     const options = withGuides(baseOptions());
-    options.scales.x.stacked = true;
-    options.scales.y.stacked = true;
-    options.interaction = { mode: 'index', intersect: false };
     options.plugins.legend = legendOptions();
     options.plugins.legend.labels.pointStyle = 'rect';
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
     options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
-    // El total del mes sobre la columna (lo lleva la última parte de la pila)
-    const lastPart = parts.length - 1;
+    // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        display: (context) => context.datasetIndex === lastPart,
-        formatter: (value, context) => fmt(totals[context.dataIndex])
+        font: { family: 'Outfit', weight: '600', size: state.printing ? 8 : 10 },
+        display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('tasks', {
         type: 'bar',
@@ -697,13 +696,11 @@ function renderTasks(filtered, months) {
                 data: rows.map(row => row[part.key]),
                 backgroundColor: part.color,
                 hoverBackgroundColor: hoverShade(part.color, dark),
-                // Separación de 2 px del color del fondo entre las partes de la pila
-                borderColor: surface,
-                borderWidth: { top: 2, right: 0, bottom: 0, left: 0 },
-                borderSkipped: false,
-                maxBarThickness: 24,
-                categoryPercentage: 0.8,
-                barPercentage: 0.9
+                borderRadius: 4,
+                borderSkipped: 'start',
+                // Las columnas de un mes juntas, con un hueco de pocos píxeles; más aire entre meses
+                categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
+                barPercentage: 0.92
             }))
         },
         options
