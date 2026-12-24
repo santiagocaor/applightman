@@ -173,22 +173,6 @@ test('bons y tournées distintos por mes y en toda la ventana', () => {
     });
 });
 
-test('evolución de un elemento elegido: serie por mes, lista por nombre y elección por defecto', () => {
-    const records = D.prepareRecords([
-        rec({ locataire: 'Locataire B', quantite: 2, date: '2026-10-05' }), rec({ locataire: 'Locataire B', quantite: 3, date: '2026-10-09' }),
-        rec({ locataire: 'Locataire A', quantite: 1, date: '2026-11-05' }), rec({ locataire: '', quantite: 4, date: '2026-11-06' })
-    ]);
-    const keyOf = (record) => record.locataire || 'Non assigné';
-    assert.deepEqual(D.monthlyFor(records, ['2026-10', '2026-11'], keyOf, 'Locataire B'), [5, 0]);
-    const choices = D.choiceList(records, keyOf);
-    assert.deepEqual(choices.map(choice => choice.key), ['Locataire A', 'Locataire B', 'Non assigné']);
-    // Sin elección guardada (o con una que ya no existe) se toma el más usado
-    assert.equal(D.pickChoice(choices, ''), 'Locataire B');
-    assert.equal(D.pickChoice(choices, 'Locataire Z'), 'Locataire B');
-    assert.equal(D.pickChoice(choices, 'Locataire A'), 'Locataire A');
-    assert.equal(D.pickChoice([], 'x'), '');
-});
-
 test('el menú de artículos sigue a la categoría elegida', () => {
     const records = D.prepareRecords([
         rec({ categorie: 'LED', id_item: 'L-1', description: 'Ampoule LED' }),

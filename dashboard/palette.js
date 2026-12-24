@@ -15,17 +15,14 @@ const PALETTE = {
         tasks: { tournee: '#174f9e', bon: '#7cbbf0' },
         // Rankings y barras por mes: el valor destacado en azul, el resto en azul grisáceo claro
         focus: '#215da5',
-        context: '#c9d6e6',
-        // Segunda línea en las comparaciones: celeste y punteada, como « l'an dernier » en los informes
-        compare: '#7cbbf0'
+        context: '#c9d6e6'
     },
     dark: {
         categories: ['#b46fe0', '#3baca6', '#ca8a10', '#ae4976'],
         other: '#5b6676',
         tasks: { tournee: '#2466c3', bon: '#37a8ec' },
         focus: '#3f86da',
-        context: '#3a4656',
-        compare: '#37a8ec'
+        context: '#3a4656'
     }
 };
 

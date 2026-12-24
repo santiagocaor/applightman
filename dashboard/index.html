@@ -122,7 +122,6 @@
                     <a href="#sec-resume" aria-current="true">Vue d'ensemble</a>
                     <a href="#sec-tendances">Tendances</a>
                     <a href="#sec-repartition">Répartition</a>
-                    <a href="#sec-consultation">Consultation</a>
                 </nav>
 
                 <div class="report-section" id="sec-resume">
@@ -265,40 +264,6 @@
                     </div>
                 </section>
 
-                <section class="report-section screen-only consult" id="sec-consultation" aria-labelledby="sec-consultation-title">
-                    <header class="section-head">
-                        <h2 class="section-title" id="sec-consultation-title">Consultation</h2>
-                        <p class="section-desc">Hors rapport · par locataire ou par étage</p>
-                    </header>
-                    <div class="grid">
-                        <article class="card" data-chart="evo-locataire">
-                            <header class="card-header">
-                                <div>
-                                    <h3>Suivi d'un locataire</h3>
-                                </div>
-                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
-                            </header>
-                            <div class="card-picks">
-                                <label class="field"><span>Locataire</span><select id="pick-locataire"></select></label>
-                            </div>
-                            <div class="chart-box" style="height: 240px"><canvas id="c-evo-locataire" role="img"></canvas></div>
-                            <div class="table-box" hidden></div>
-                        </article>
-                        <article class="card" data-chart="evo-etage">
-                            <header class="card-header">
-                                <div>
-                                    <h3>Suivi d'un étage</h3>
-                                </div>
-                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
-                            </header>
-                            <div class="card-picks">
-                                <label class="field"><span>Étage</span><select id="pick-etage"></select></label>
-                            </div>
-                            <div class="chart-box" style="height: 240px"><canvas id="c-evo-etage" role="img"></canvas></div>
-                            <div class="table-box" hidden></div>
-                        </article>
-                    </div>
-                </section>
 
 
                 <footer class="page-footer" id="page-footer"></footer>
