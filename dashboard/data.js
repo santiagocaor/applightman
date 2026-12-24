@@ -291,6 +291,36 @@ export function monthlySeries(records, months) {
     });
 }
 
+// Bons de travail y tournées distintos de cada mes de la ventana: un bon con varias filas cuenta una vez en
+// su mes. totalBons y totalTournees cuentan cada número una sola vez en toda la ventana (como en Statistiques).
+export function monthlyDocuments(records, months) {
+    const wanted = new Set(months);
+    const inWindow = records.filter(record => wanted.has(recordMonthKey(record)));
+    const totals = documentCounts(inWindow);
+    return {
+        rows: monthlySeries(inWindow, months).map(({ month, bons, tournees }) => ({ month, bons, tournees })),
+        totalBons: totals.bons,
+        totalTournees: totals.tournees
+    };
+}
+
+// Ampoules por mes de un elemento (un locataire, un piso o un artículo), con 0 en los meses sin registros
+export function monthlyFor(records, months, keyOf, key) {
+    return monthlySeries(records.filter(record => keyOf(record) === key), months).map(item => item.bulbs);
+}
+
+// Elementos que se pueden elegir en una gráfica de evolución, ordenados por nombre: { key, label, value }
+export function choiceList(records, keyOf, labelOf = (key) => key) {
+    return rankBy(records, keyOf, labelOf).sort((a, b) => naturalCompare(a.label, b.label));
+}
+
+// Elección de una gráfica de evolución: la guardada si sigue en la lista; si no, la más usada
+export function pickChoice(choices, saved) {
+    if (choices.some(choice => choice.key === saved)) return saved;
+    const top = [...choices].sort((a, b) => b.value - a.value)[0];
+    return top ? top.key : '';
+}
+
 // Ampoules por mes y por categoría: { categories: [...], series: { categoria: [valores por mes] } }.
 // Las categorías van de la más usada a la menos usada en la ventana.
 export function monthlyByCategory(records, months) {

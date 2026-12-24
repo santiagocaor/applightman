@@ -2,7 +2,7 @@
 // Tablero de dirección: lee la hoja Registros (por Apps Script, con la misma configuración que la app),
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
-import { pointCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel } from '../js/utils.js';
+import { pointCategoryColor, setCategoryOrder, taskColor, NEUTRAL_COLORS, etageGroupKey, etageLabel, weekdayTotals } from '../js/utils.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
@@ -257,10 +257,14 @@ function render() {
     renderMonthly(filtered, months, range);
     renderEvolution(filtered, months);
     renderTasks(filtered, months);
+    renderDocs(filtered, months);
+    renderWeekday(current);
+    renderTaskShare(current);
     renderCategories(current);
     renderArticles(current);
     renderLocataires(current);
     renderEtages(current);
+    renderPickEvolutions(filtered, months);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
     const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
@@ -734,6 +738,223 @@ function renderEtages(current) {
     renderRanking('etage', rows, rankingColors(rows, neutral, row => row.isOther), 'Étages les plus actifs', 'Étage');
 }
 
+// --- Gráficas que vienen de Statistiques en la app (solo en pantalla: el PDF sigue en 2 páginas) ----
+
+// Bons de travail y tournées distintos por mes: dos líneas con los colores de los tipos de tarea
+function renderDocs(filtered, months) {
+    const { rows, totalBons, totalTournees } = D.monthlyDocuments(filtered, months);
+    const dark = isDark();
+    const surface = token('--surface');
+    const parts = [
+        { key: 'bons', label: `Bons de travail (total : ${fmt(totalBons)})`, column: 'Bons de travail', color: taskColor('Bon de travail', dark) },
+        { key: 'tournees', label: `Tournées (total : ${fmt(totalTournees)})`, column: 'Tournées', color: taskColor('Tournée', dark) }
+    ];
+    const options = lineOptions(months);
+    options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
+    drawChart('docs', {
+        type: 'line',
+        data: {
+            labels: months.map(D.shortMonthLabel),
+            datasets: parts.map(part => lineDataset(part.label, rows.map(row => row[part.key]), part.color, surface))
+        },
+        options
+    }, `Bons de travail et tournées par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} bons, ${row.tournees} tournées`).join(' ; ')}`, {
+        columns: ['Mois', 'Bons de travail', 'Tournées'],
+        rows: totalBons + totalTournees === 0 ? [] : rows.map(row => [D.monthLabel(row.month), row.bons, row.tournees])
+    });
+}
+
+// Ampoules de lunes a viernes en el período; lo del fin de semana se indica aparte
+function renderWeekday(current) {
+    const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+    const { values, weekend } = weekdayTotals(current);
+    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    drawChart('weekday', {
+        type: 'bar',
+        data: { labels: days, datasets: [barDataset(values, peakColors(values, neutral))] },
+        options: baseOptions()
+    }, `Ampoules remplacées du lundi au vendredi : ${days.map((day, i) => `${day} ${values[i]}`).join(', ')}`, {
+        columns: ['Jour', 'Ampoules'],
+        rows: current.length === 0 ? [] : days.map((day, i) => [day, values[i]])
+    });
+    const note = $('weekday-note');
+    note.hidden = weekend === 0;
+    note.textContent = weekend > 0
+        ? `${fmt(weekend)} ampoule${weekend > 1 ? 's' : ''} remplacée${weekend > 1 ? 's' : ''} le week-end ne figure${weekend > 1 ? 'nt' : ''} pas dans ce graphique.`
+        : '';
+}
+
+// Reparto de las ampoules del período entre bons de travail y tournées (anillo con los colores de siempre)
+function renderTaskShare(current) {
+    const dark = isDark();
+    const rows = D.rankBy(current, record => record.tache || 'Autre');
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+    const colors = rows.map(row => taskColor(row.key, dark));
+    const base = baseOptions();
+    const small = (context) => total > 0 && context.dataset.data[context.dataIndex] / total < 0.08;
+    drawChart('taskshare', {
+        type: 'doughnut',
+        data: { labels: rows.map(row => row.label), datasets: [{ data: rows.map(row => row.value), backgroundColor: colors, hoverBackgroundColor: colors, borderColor: token('--surface'), borderWidth: 2 }] },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: base.animation,
+            cutout: '55%',
+            layout: { padding: 16 },
+            plugins: {
+                legend: legendOptions(),
+                tooltip: {
+                    ...base.plugins.tooltip,
+                    callbacks: { label: (context) => ` ${fmt(context.parsed)} ampoules (${fmt(total ? context.parsed / total * 100 : 0)} %)` }
+                },
+                // Cada porción lleva su número: dentro si cabe, fuera del anillo si es pequeña
+                datalabels: {
+                    display: (context) => context.dataset.data[context.dataIndex] > 0,
+                    anchor: (context) => (small(context) ? 'end' : 'center'),
+                    align: (context) => (small(context) ? 'end' : 'center'),
+                    offset: 4,
+                    color: (context) => (small(context) ? token('--text-2') : '#ffffff'),
+                    font: { family: 'Outfit', weight: '600', size: 13 },
+                    textAlign: 'center',
+                    // Cifra y porcentaje: lo que se lee de un vistazo en un reparto
+                    formatter: (value) => [fmt(value), `${fmt(total ? value / total * 100 : 0)} %`]
+                }
+            }
+        }
+    }, `Répartition par type de tâche : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
+        columns: ['Type de tâche', 'Ampoules'],
+        rows: rows.map(row => [row.label, row.value])
+    });
+}
+
+// Evolución mensual de un locataire, un piso o un artículo elegido (y, para los artículos, otro para comparar)
+const EVOLUTIONS = [
+    { key: 'evo-locataire', picks: ['pick-locataire'], keyOf: (record) => record.locataire || 'Non assigné', column: 'Locataire' },
+    { key: 'evo-etage', picks: ['pick-etage'], keyOf: etageGroupKey, labelOf: etageLabel, column: 'Étage' },
+    { key: 'evo-article', picks: ['pick-article-a', 'pick-article-b'], keyOf: (record) => record.id_item || record.description, column: 'Article', withNames: true }
+];
+
+function pickKey(id) {
+    return `lightman_dashboard_${id}`;
+}
+
+function fillPick(select, choices, value, emptyLabel = null) {
+    const options = choices.map(choice => new Option(choice.label, choice.key));
+    if (emptyLabel) options.unshift(new Option(emptyLabel, ''));
+    select.replaceChildren(...options);
+    select.value = value;
+    select.disabled = choices.length === 0;
+}
+
+function renderEvolutionPick(config, filtered, months) {
+    const names = config.withNames ? articleNames(filtered) : null;
+    const labelOf = names ? (key) => names.get(key) || key : (config.labelOf || ((key) => key));
+    const choices = D.choiceList(filtered, config.keyOf, labelOf);
+    const [selectA, selectB] = config.picks.map($);
+    const a = D.pickChoice(choices, storage.get(pickKey(config.picks[0])));
+    fillPick(selectA, choices, a);
+    let b = '';
+    if (selectB) {
+        const others = choices.filter(choice => choice.key !== a);
+        const saved = storage.get(pickKey(config.picks[1]));
+        b = others.some(choice => choice.key === saved) ? saved : '';
+        fillPick(selectB, others, b, '— Sans comparaison —');
+    }
+
+    const neutral = NEUTRAL_COLORS[isDark() ? 'dark' : 'light'];
+    // El elegido en tinta neutra y el de comparación en gris: ningún color que ya signifique algo
+    const colors = [neutral.ink, '#898781'];
+    const surface = token('--surface');
+    const selected = [a, b].filter(Boolean);
+    const label = (key) => (choices.find(choice => choice.key === key) || { label: key }).label;
+    const series = selected.map(key => D.monthlyFor(filtered, months, config.keyOf, key));
+    const options = lineOptions(months);
+    options.plugins.legend.display = selected.length > 1;
+    options.plugins.tooltip.callbacks.label = (context) => ` ${label(selected[context.datasetIndex])} : ${fmt(context.parsed.y)}`;
+    drawChart(config.key, {
+        type: 'line',
+        data: {
+            labels: months.map(D.shortMonthLabel),
+            datasets: selected.map((key, i) => lineDataset(truncate(label(key), 40), series[i], colors[i], surface))
+        },
+        options
+    }, `Ampoules par mois, ${selected.map((key, i) => `${label(key)} : ${series[i].join(', ')}`).join(' ; ')}`, {
+        columns: ['Mois', ...selected.map(label)],
+        rows: selected.length === 0 ? [] : months.map((month, i) => [D.monthLabel(month), ...series.map(values => values[i])])
+    });
+}
+
+function renderPickEvolutions(filtered, months) {
+    EVOLUTIONS.forEach(config => renderEvolutionPick(config, filtered, months));
+}
+
+function bindEvolutionPicks() {
+    EVOLUTIONS.forEach(config => config.picks.forEach(id => {
+        $(id).addEventListener('change', (event) => {
+            storage.set(pickKey(id), event.target.value);
+            refresh();
+        });
+    }));
+}
+
+// Opciones comunes de las gráficas de líneas por mes: cifra sobre cada punto, leyenda abajo
+function lineOptions(months) {
+    const options = baseOptions();
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.legend = legendOptions();
+    options.plugins.tooltip.usePointStyle = true;
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(months[items[0].dataIndex]);
+    options.plugins.datalabels = {
+        ...options.plugins.datalabels,
+        // Con dos líneas, la cifra de la más baja va debajo del punto para no montarse con la otra
+        align: (context) => {
+            const value = context.dataset.data[context.dataIndex];
+            const datasets = context.chart.data.datasets;
+            const below = datasets.some((other, i) => i !== context.datasetIndex && other.data[context.dataIndex] > value);
+            return below ? 'bottom' : 'top';
+        },
+        display: (context) => context.dataset.data[context.dataIndex] > 0
+    };
+    return options;
+}
+
+function lineDataset(label, data, color, surface) {
+    return {
+        label,
+        data,
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        pointStyle: 'circle',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        pointBorderColor: surface,
+        pointBorderWidth: 2,
+        tension: 0
+    };
+}
+
+// --- Navegación por secciones: marca la sección que se está viendo -------------------------------
+
+function bindSectionNav() {
+    const links = [...document.querySelectorAll('#section-nav a')];
+    const sections = links.map(link => document.querySelector(link.getAttribute('href'))).filter(Boolean);
+    if (!sections.length || !('IntersectionObserver' in window)) return;
+    const mark = (id) => links.forEach(link => {
+        if (link.getAttribute('href') === `#${id}`) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+    });
+    const visible = new Map();
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => visible.set(entry.target.id, entry.isIntersecting));
+        // La primera sección visible de arriba abajo es la actual
+        const current = sections.find(section => visible.get(section.id));
+        if (current) mark(current.id);
+    }, { rootMargin: '-15% 0px -55% 0px' });
+    sections.forEach(section => observer.observe(section));
+    links.forEach(link => link.addEventListener('click', () => mark(link.getAttribute('href').slice(1))));
+}
+
 // --- Vista de tabla de cada gráfica (la misma información, sin depender del color ni del tooltip) ---
 
 function refreshTableView(key) {
@@ -836,6 +1057,8 @@ async function copyShareLink() {
 }
 
 function bindUi() {
+    bindEvolutionPicks();
+    bindSectionNav();
     $('f-period').addEventListener('change', (event) => { state.period = event.target.value; refresh(); });
     FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', refresh));
     $('reset-filters').addEventListener('click', () => {
@@ -903,8 +1126,10 @@ function bindUi() {
         // más baja que en pantalla, para que el informe quepa en dos páginas
         Object.entries(charts).forEach(([key, chart]) => {
             const card = document.querySelector(`[data-chart="${key}"]`);
+            // Las gráficas solo de pantalla no salen en el papel
+            if (card && card.classList.contains('screen-only')) return;
             const box = chart.canvas.parentElement;
-            const wide = card && card.classList.contains('card-wide') && !card.classList.contains('print-half');
+            const wide = card && ((card.classList.contains('card-wide') && !card.classList.contains('print-half')) || card.classList.contains('print-wide'));
             const width = wide ? PRINT_WIDTH.wide : PRINT_WIDTH.half;
             const rows = state.tables[key] ? state.tables[key].rows.length : 0;
             const height = PRINT_HEIGHT[key] || Math.max(1, rows) * 19 + 28;
