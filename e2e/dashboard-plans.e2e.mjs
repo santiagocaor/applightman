@@ -16,7 +16,9 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
     const server = await startServer();
     const browser = await launchBrowser();
     const points = [point('7-Z1-1', 'Z1', '1', 20, 30), point('7-Z1-2', 'Z1', '2', 60, 40, 'Halogène'), point('7-Z1-3', 'Z1', '3', 80, 70)];
-    const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène')];
+    // Una línea sin punto (anterior a los planos): cuenta en el informe pero no en el plano
+    const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène'),
+        { ...record('14', '', '', '', 'PL'), point: '', description: 'PL-S 9W' }];
     const sheet = fakeSheet({ records, points, plans: [imagePlan('7'), imagePlan('9')] });
     const app = await openApp(browser, new URL('/dashboard/index.html', server.url).href, {
         seed: { lightman_api_url: SHEET_A, lightman_api_token: 'x', lightman_app_options: OPTIONS },
@@ -25,6 +27,16 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
     try {
         const { page } = app;
         await page.waitForSelector('#content:not([hidden])');
+        const categories = () => page.$$eval('#f-categorie option', options => options.map(option => option.value).filter(Boolean));
+        assert.deepEqual(await categories(), ['Halogène', 'LED', 'PL']);
+        await page.click('#tab-plans');
+        await page.waitForSelector('#plan-card:not([hidden])');
+        // En los planos, Catégorie solo lista lo reemplazado en un punto del plano
+        await page.waitForFunction(() => ![...document.querySelectorAll('#f-categorie option')].some(option => option.value === 'PL'));
+        assert.deepEqual(await categories(), ['Halogène', 'LED']);
+        // De vuelta en el informe vuelven todas
+        await page.click('#tab-report');
+        await page.waitForFunction(() => [...document.querySelectorAll('#f-categorie option')].some(option => option.value === 'PL'));
         await page.click('#tab-plans');
         await page.waitForSelector('#plan-card:not([hidden])');
         // Abre el piso con más puntos cambiados; en el plano solo están los puntos con reemplazos

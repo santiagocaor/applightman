@@ -3,7 +3,8 @@
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
 import { buildReportHtml, reportFileName } from './export.js';
-import { initPlanView, refreshPlanView, exportPlanCards } from './plan-view.js';
+import { initPlanView, refreshPlanView, exportPlanCards, currentView } from './plan-view.js';
+import { recordsOnPlan } from './plans.js';
 import { etageGroupKey, etageLabel, pointFloor } from '../js/utils.js';
 import { chartColors, categoryColor, taskTone, areaFill, hoverShade, partialShade } from './palette.js';
 
@@ -224,14 +225,16 @@ function updateEtageOptions() {
 }
 
 // Los menús Catégorie y Article solo listan lo que hay en el período, el locataire y el piso elegidos
-// (Article, además, en la categoría elegida). Si lo elegido ya no está, vuelven a « Toutes » / « Tous ».
+// (Article, además, en la categoría elegida). En « Vue des plans », solo los reemplazos hechos en un punto
+// del plano (lo que el plano y sus tablas muestran). Si lo elegido ya no está, vuelven a « Toutes » / « Tous ».
 function updateArticleOptions() {
     const range = D.periodRange(state.period, state.records);
     const scope = { range, locataire: $('f-locataire').value, etage: $('f-etage').value };
+    const base = currentView() === 'plans' && state.points.length ? recordsOnPlan(state.records, state.points) : state.records;
     const categories = $('f-categorie');
-    fillSelect(categories, D.scopedOptions(state.records, scope).categorie.map(value => ({ value, label: filterValueLabel('categorie', value) })), categories.value);
+    fillSelect(categories, D.scopedOptions(base, scope).categorie.map(value => ({ value, label: filterValueLabel('categorie', value) })), categories.value);
     const articles = $('f-article');
-    fillSelect(articles, D.scopedOptions(state.records, { ...scope, categorie: categories.value }).article, articles.value);
+    fillSelect(articles, D.scopedOptions(base, { ...scope, categorie: categories.value }).article, articles.value);
 }
 
 function currentFilters() {
@@ -310,7 +313,11 @@ function planContext() {
         allRecords: state.records,
         etageFilter: $('f-etage').value,
         dark: isDark(),
-        setEtage: syncEtageFilter
+        setEtage: syncEtageFilter,
+        onViewChange: () => {
+            if (state.records.length) refresh();
+            else refreshPlanView();
+        }
     };
 }
 

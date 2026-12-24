@@ -55,7 +55,10 @@ export function setView(view, { remember = true } = {}) {
     if (remember) {
         try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento: no se recuerda */ }
     }
-    if (plansOn) refreshPlanView();
+    // El tablero ajusta sus menús a la pestaña (y vuelve a dibujar, también el plano)
+    const ctx = context();
+    if (ctx.onViewChange) ctx.onViewChange(view);
+    else if (plansOn) refreshPlanView();
 }
 
 function bindTabs() {

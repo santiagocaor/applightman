@@ -79,3 +79,13 @@ test('totales del piso por categoría y descripción, lo más remplazado primero
         [['F32T8', 2, 2, 4], ['F17T8', 1, 4, 0]]);
     assert.equal(totals.categories[2].descriptions[0].name, 'X1');
 });
+
+test('recordsOnPlan: solo los reemplazos en un punto colocado y activo', () => {
+    const points = [
+        { point: '1-Z1-1', etage: '1', x: 10, y: 10, actif: 'Oui' },
+        { point: '1-Z1-2', etage: '1', x: '', y: '', actif: 'Oui' },
+        { point: '1-Z1-3', etage: '1', x: 20, y: 20, actif: 'Non' }
+    ];
+    const records = [{ point: '1-z1-1' }, { point: '1-Z1-2' }, { point: '1-Z1-3' }, { point: '' }, {}];
+    assert.deepEqual(P.recordsOnPlan(records, points), [{ point: '1-z1-1' }]);
+});
