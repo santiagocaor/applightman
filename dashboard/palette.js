@@ -15,8 +15,8 @@ const PALETTE = {
         // Rankings y barras por mes: el valor destacado en azul, el resto en azul grisáceo claro
         focus: '#215da5',
         context: '#c9d6e6',
-        // Segunda línea en las comparaciones
-        compare: '#c0851f'
+        // Segunda línea en las comparaciones: celeste y punteada, como « l'an dernier » en los informes
+        compare: '#7cbbf0'
     },
     dark: {
         categories: ['#2171cc', '#3baca6', '#ca8a10', '#ae4976'],
@@ -24,7 +24,7 @@ const PALETTE = {
         tasks: { tournee: '#2466c3', bon: '#37a8ec' },
         focus: '#3f86da',
         context: '#3a4656',
-        compare: '#ca8a10'
+        compare: '#37a8ec'
     }
 };
 
@@ -53,6 +53,20 @@ export function categoryColor(name, dark = false) {
 // kind: 'bon' o 'tournee' (docReference); cualquier otro valor va en gris de contexto
 export function taskTone(kind, dark = false) {
     return mode(dark).tasks[kind] || mode(dark).other;
+}
+
+// Relleno degradado bajo una línea: el color de la línea, suave arriba y transparente en el eje
+export function areaFill(hex, strength = 0.18) {
+    const value = String(hex).replace('#', '');
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(value.slice(i, i + 2), 16));
+    return (context) => {
+        const { ctx, chartArea } = context.chart;
+        if (!chartArea) return `rgba(${r}, ${g}, ${b}, 0)`;
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${strength})`);
+        gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+        return gradient;
+    };
 }
 
 // Texto legible sobre un relleno: blanco sobre tonos oscuros, tinta oscura sobre los claros

@@ -3,7 +3,7 @@
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
 import { etageGroupKey, etageLabel, weekdayTotals } from '../js/utils.js';
-import { chartColors, categoryColor, taskTone, inkOn } from './palette.js';
+import { chartColors, categoryColor, taskTone, areaFill } from './palette.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
@@ -292,7 +292,14 @@ function setDelta(element, current, previous, prevRange, incomplete) {
     element.classList.add(diff > 0 ? 'up' : 'down');
     const arrow = diff > 0 ? '▲' : '▼';
     const sign = diff > 0 ? '+' : '−';
-    element.textContent = `${arrow} ${sign}${fmt(Math.abs(diff))}${pct !== null ? ` (${sign}${fmt(Math.abs(pct))} %)` : ''} vs ${D.rangeLabel(prevRange)}`;
+    // Pastilla con el porcentaje (o la diferencia si no hay porcentaje) y, en gris, la referencia
+    const pill = document.createElement('span');
+    pill.className = 'delta-pill';
+    pill.textContent = `${arrow} ${pct !== null ? `${sign}${fmt(Math.abs(pct))} %` : `${sign}${fmt(Math.abs(diff))}`}`;
+    const ref = document.createElement('span');
+    ref.className = 'delta-ref';
+    ref.textContent = `${pct !== null ? `${sign}${fmt(Math.abs(diff))} ` : ''}vs ${D.rangeLabel(prevRange)}`;
+    element.replaceChildren(pill, ref);
 }
 
 // Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)
@@ -533,7 +540,7 @@ function drawChart(key, config, ariaLabel, table) {
         return;
     }
     const plugins = typeof ChartDataLabels === 'undefined' ? [] : [ChartDataLabels];
-    charts[key] = new Chart(canvas, { ...config, plugins });
+    charts[key] = new Chart(canvas, { ...config, plugins: [...plugins, ...(config.plugins || [])] });
 }
 
 // Altura de una gráfica de barras horizontales: una franja por fila más el eje
@@ -767,7 +774,8 @@ function renderDocs(filtered, months) {
         type: 'line',
         data: {
             labels: months.map(D.shortMonthLabel),
-            datasets: parts.map(part => lineDataset(part.label, rows.map(row => row[part.key]), part.color, surface))
+            // La serie mayor (tournées) con relleno suave; los bons en línea sola para no tapar nada
+            datasets: parts.map(part => lineDataset(part.label, rows.map(row => row[part.key]), part.color, surface, { area: part.key === 'tournees' }))
         },
         options
     }, `Bons de travail et tournées par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} bons, ${row.tournees} tournées`).join(' ; ')}`, {
@@ -803,34 +811,56 @@ function renderTaskShare(current) {
     const total = rows.reduce((sum, row) => sum + row.value, 0);
     const colors = rows.map(row => taskTone(taskKind(row.key), dark));
     const base = baseOptions();
-    const small = (context) => total > 0 && context.dataset.data[context.dataIndex] / total < 0.08;
+    const pct = (value) => fmt(total ? value / total * 100 : 0);
+    const legend = legendOptions();
+    // Leyenda al lado en pantalla ancha, con la cifra y el % de cada parte (como en los informes)
+    legend.position = window.innerWidth < 600 ? 'bottom' : 'right';
+    legend.labels.generateLabels = (chart) => chart.data.labels.map((name, i) => ({
+        text: `${name}   ${fmt(rows[i].value)} · ${pct(rows[i].value)} %`,
+        fillStyle: colors[i],
+        strokeStyle: colors[i],
+        fontColor: token('--text-2'),
+        pointStyle: 'circle',
+        hidden: !chart.getDataVisibility(i),
+        index: i
+    }));
+    // El total del período en el centro del anillo
+    const centerTotal = {
+        id: 'centerTotal',
+        afterDraw(chart) {
+            const arc = chart.getDatasetMeta(0).data[0];
+            if (!arc || !total) return;
+            const { ctx } = chart;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = token('--text');
+            ctx.font = "700 22px Outfit, system-ui, sans-serif";
+            ctx.fillText(fmt(total), arc.x, arc.y - 8);
+            ctx.fillStyle = token('--text-3');
+            ctx.font = "500 12px Outfit, system-ui, sans-serif";
+            ctx.fillText('ampoules', arc.x, arc.y + 13);
+            ctx.restore();
+        }
+    };
     drawChart('taskshare', {
         type: 'doughnut',
-        data: { labels: rows.map(row => row.label), datasets: [{ data: rows.map(row => row.value), backgroundColor: colors, hoverBackgroundColor: colors, borderColor: token('--surface'), borderWidth: 2 }] },
+        data: { labels: rows.map(row => row.label), datasets: [{ data: rows.map(row => row.value), backgroundColor: colors, hoverBackgroundColor: colors, borderColor: token('--surface'), borderWidth: 2, borderRadius: 4 }] },
+        plugins: [centerTotal],
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: base.animation,
-            cutout: '55%',
-            layout: { padding: 16 },
+            cutout: '72%',
+            layout: { padding: 12 },
             plugins: {
-                legend: legendOptions(),
+                legend,
                 tooltip: {
                     ...base.plugins.tooltip,
-                    callbacks: { label: (context) => ` ${fmt(context.parsed)} ampoules (${fmt(total ? context.parsed / total * 100 : 0)} %)` }
+                    callbacks: { label: (context) => ` ${fmt(context.parsed)} ampoules (${pct(context.parsed)} %)` }
                 },
-                // Cada porción lleva su número: dentro si cabe, fuera del anillo si es pequeña
-                datalabels: {
-                    display: (context) => context.dataset.data[context.dataIndex] > 0,
-                    anchor: (context) => (small(context) ? 'end' : 'center'),
-                    align: (context) => (small(context) ? 'end' : 'center'),
-                    offset: 4,
-                    color: (context) => (small(context) ? token('--text-2') : inkOn(colors[context.dataIndex])),
-                    font: { family: 'Outfit', weight: '600', size: 13 },
-                    textAlign: 'center',
-                    // Cifra y porcentaje: lo que se lee de un vistazo en un reparto
-                    formatter: (value) => [fmt(value), `${fmt(total ? value / total * 100 : 0)} %`]
-                }
+                // Las cifras van en la leyenda y el total en el centro: el anillo queda limpio
+                datalabels: { display: false }
             }
         }
     }, `Répartition par type de tâche : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
@@ -887,7 +917,7 @@ function renderEvolutionPick(config, filtered, months) {
         type: 'line',
         data: {
             labels: months.map(D.shortMonthLabel),
-            datasets: selected.map((key, i) => lineDataset(truncate(label(key), 40), series[i], colors[i], surface))
+            datasets: selected.map((key, i) => lineDataset(truncate(label(key), 40), series[i], colors[i], surface, { area: i === 0, dashed: i === 1 }))
         },
         options
     }, `Ampoules par mois, ${selected.map((key, i) => `${label(key)} : ${series[i].join(', ')}`).join(' ; ')}`, {
@@ -930,12 +960,16 @@ function lineOptions(months) {
     return options;
 }
 
-function lineDataset(label, data, color, surface) {
+function lineDataset(label, data, color, surface, { area = false, dashed = false } = {}) {
     return {
         label,
         data,
         borderColor: color,
-        backgroundColor: color,
+        // Con area: relleno degradado bajo la línea (el punto conserva el color pleno)
+        backgroundColor: area ? areaFill(color) : color,
+        pointBackgroundColor: color,
+        fill: area ? 'origin' : false,
+        borderDash: dashed ? [6, 4] : [],
         borderWidth: 2,
         pointStyle: 'circle',
         pointRadius: 4,
