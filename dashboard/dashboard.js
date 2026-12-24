@@ -281,10 +281,7 @@ function render() {
     renderEtages(current);
     renderPickEvolutions(filtered, months);
 
-    const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-    const footer = `Source : application Lightman, développée par Santiago Carmona · ${fmt(state.records.length)} lignes`
-        + `${state.totalInSheet && state.totalInSheet > state.records.length ? ` (sur ${fmt(state.totalInSheet)} dans la feuille)` : ''}`
-        + ` · ${generated} · hors réceptions de matériel`;
+    const footer = 'Source : application Lightman, développée par Santiago Carmona';
     $('page-footer').textContent = footer;
     // En papel la misma información va en el encabezado, como en un documento
     $('print-meta').textContent = footer;
@@ -1070,7 +1067,6 @@ function bindSectionNav() {
     }, { rootMargin: '-15% 0px -55% 0px' });
     sections.forEach(section => observer.observe(section));
     links.forEach(link => link.addEventListener('click', () => {
-        // La consulta queda plegada: el enlace solo lleva a ella, sus gráficas se ven si se abre
         mark(link.getAttribute('href').slice(1));
     }));
 }

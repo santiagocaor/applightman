@@ -545,45 +545,6 @@ button:focus-visible,
     font-size: 0.85rem;
 }
 
-/* Consulta: fuera del informe, plegada por defecto */
-.consult-box > .grid { margin-top: 0.75rem; }
-
-.consult-summary {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.85rem 1rem;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    cursor: pointer;
-    list-style: none;
-}
-
-.consult-summary::-webkit-details-marker { display: none; }
-
-.consult-summary:hover { border-color: var(--primary); }
-
-.consult-summary > .material-symbols-rounded:first-child {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-size: 20px;
-}
-
-.consult-summary .section-title,
-.consult-summary .section-desc { display: block; }
-
-.consult-summary .section-title { font-size: 1.05rem; font-weight: 700; }
-
-.consult-chevron { margin-left: auto; color: var(--text-3); transition: transform 0.2s ease; }
-
-.consult-box[open] .consult-chevron { transform: rotate(180deg); }
-
 .card {
     display: flex;
     flex-direction: column;
