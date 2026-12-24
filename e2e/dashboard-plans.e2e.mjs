@@ -33,7 +33,14 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.deepEqual((await page.locator('.plan-marker:not(.idle)').allTextContents()).sort(), ['1', '2']);
         assert.match(await page.textContent('#plan-summary'), /2 points remplacés sur 3/);
         await page.click('.plan-marker[data-code="7-Z1-1"]');
-        assert.match(await page.textContent('#plan-detail'), /7-Z1-1 · Bureau 1 .*remplacé 2 fois \(4 ampoules\)/);
+        // Ficha del punto como en la app: código, categoría, artículo y su historial
+        assert.equal(await page.textContent('#plan-point .pc-code'), '7-Z1-1');
+        assert.equal(await page.textContent('#plan-point .pc-cat'), 'sellLED');
+        assert.equal(await page.locator('#plan-point .pc-event').count(), 2);
+        assert.doesNotMatch(await page.textContent('#plan-point'), /null|undefined/);
+        assert.match(await page.textContent('#plan-point .pc-event'), /10 nov\. 2026.*Tournée.*118000001.*2 × LED A19/);
+        await page.click('#plan-point .pc-close');
+        await page.waitForSelector('#plan-point .plan-point-hint');
 
         // Con « Catégorie : LED » solo queda destacado el punto LED
         await page.selectOption('#f-categorie', 'LED');

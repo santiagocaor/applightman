@@ -293,13 +293,16 @@
                     <p class="plans-status" id="plan-status" role="status"></p>
                     <article class="card plan-card" id="plan-card" hidden>
                         <div class="plan-legend" id="plan-legend"></div>
-                        <div class="plan-viewport" id="plan-viewport">
-                            <div class="plan-sheet" id="plan-sheet">
-                                <canvas id="plan-canvas" role="img"></canvas>
-                                <div class="plan-markers" id="plan-markers"></div>
+                        <div class="plan-layout">
+                            <div class="plan-viewport" id="plan-viewport">
+                                <div class="plan-sheet" id="plan-sheet">
+                                    <canvas id="plan-canvas" role="img"></canvas>
+                                    <div class="plan-markers" id="plan-markers"></div>
+                                </div>
                             </div>
+                            <!-- Ficha del punto elegido, como en la app (sin las acciones: el tablero solo consulta) -->
+                            <aside class="plan-point" id="plan-point" aria-live="polite" aria-label="Fiche du point"></aside>
                         </div>
-                        <p class="plan-detail" id="plan-detail" aria-live="polite"></p>
                     </article>
                     <article class="card plan-top-card" id="plan-top-card" hidden>
                         <header class="card-header">

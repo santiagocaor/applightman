@@ -5,6 +5,7 @@
 // (solo con el token completo) y se guardan en la misma caché del navegador que usa la app.
 import { categoryColor } from './palette.js';
 import * as P from './plans.js';
+import { docReference, DOC_LABELS } from '../js/utils.js';
 
 const PLAN_CACHE = 'lightman-plans';
 const PDF_RENDER_WIDTH = 4000;
@@ -88,6 +89,12 @@ export function initPlanView(getContext) {
         $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
         marker.classList.add('selected');
         showDetail(marker.dataset.code);
+    });
+    $('plan-point').addEventListener('click', (event) => {
+        if (!event.target.closest('[data-action="close"]')) return;
+        selected = '';
+        $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
+        showDetail('');
     });
     bindDrag();
     let saved = '';
@@ -278,20 +285,62 @@ function article(point) {
 
 let currentList = [];
 
+// Elemento con clase y texto (todo lo que viene de la hoja entra como texto, nunca como HTML)
+function el(tag, className, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.append(...children.filter(child => child !== null && child !== undefined && child !== ''));
+    return node;
+}
+
+function icon(name) {
+    const node = el('span', 'material-symbols-rounded', name);
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+}
+
+// Ficha del punto elegido, como en la app: código, categoría, cantidad × artículo, emplacement e historial
+// de los reemplazos en el período y con los filtros del informe (y cuántos hay fuera)
 function showDetail(code) {
+    const box = $('plan-point');
     const point = currentList.find(item => item.point === code);
-    const box = $('plan-detail');
     if (!point) {
-        box.textContent = '';
+        box.classList.remove('open');
+        box.replaceChildren(el('p', 'plan-point-hint', icon('touch_app'), 'Touchez un point du plan pour voir sa fiche et ses remplacements.'));
         return;
     }
-    const strong = document.createElement('strong');
-    strong.textContent = point.point;
-    const parts = [point.emplacement, article(point)].filter(Boolean);
-    const times = point.times
-        ? `remplacé ${point.times > 1 ? `${fmt(point.times)} fois` : 'une fois'} (${fmt(point.bulbs)} ampoule${point.bulbs > 1 ? 's' : ''}), dernier le ${dateLabel(point.last)}`
-        : 'aucun remplacement dans la période et les filtres choisis';
-    box.replaceChildren(strong, ` · ${[...parts, times].join(' · ')}`);
+    const ctx = context();
+    const history = P.pointHistory(ctx.records, point.point);
+    const outside = P.pointHistory(ctx.allRecords, point.point).length - history.length;
+    box.classList.add('open');
+    box.style.setProperty('--pc-accent', categoryColor(point.categorie, Boolean(ctx.dark)));
+    const close = el('button', 'pc-close', icon('close'));
+    close.type = 'button';
+    close.dataset.action = 'close';
+    close.title = 'Fermer';
+    close.setAttribute('aria-label', 'Fermer la fiche');
+    const name = article(point);
+    const items = history.map(record => {
+        const doc = docReference(record);
+        const docText = doc ? DOC_LABELS[doc.kind] : String(record.tache || '').trim();
+        const docNode = docText
+            ? el('span', 'pc-doc', icon('receipt_long'), el('span', 'pc-doc-text', el('span', '', docText), doc && doc.number ? el('span', 'pc-doc-num', doc.number) : null))
+            : null;
+        return el('li', 'pc-event',
+            el('span', 'pc-date', dateLabel(record.date)),
+            docNode,
+            el('span', 'pc-line', `${fmt(record.quantite)} × ${record.description || record.id_item || ''}`));
+    });
+    const count = el('span', 'pc-count', fmt(history.length));
+    box.replaceChildren(...[
+        el('header', 'pc-head', el('h3', 'pc-code', point.point), close),
+        point.categorie ? el('p', 'pc-cat', icon('sell'), point.categorie) : null,
+        name ? el('p', 'pc-article', point.quantite !== '' && point.quantite !== undefined ? `${fmt(point.quantite)} × ${name}` : name) : null,
+        point.emplacement ? el('p', 'pc-meta', icon('pin_drop'), point.emplacement) : null,
+        el('h4', 'pc-section', 'Historique des remplacements ', count),
+        items.length ? el('ol', 'pc-timeline', ...items) : el('p', 'pc-empty', 'Aucun remplacement dans la période et les filtres choisis.'),
+        outside > 0 ? el('p', 'pc-outside', `+ ${fmt(outside)} remplacement${outside > 1 ? 's' : ''} hors de la période ou des filtres choisis`) : null
+    ].filter(Boolean));
 }
 
 function markerTitle(point) {

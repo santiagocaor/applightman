@@ -795,14 +795,135 @@ button:focus-visible,
     .plan-marker.idle { min-width: 7px; width: 7px; height: 7px; }
 }
 
-.plan-detail {
-    min-height: 1.4em;
-    margin: 0.6rem 0 0;
-    color: var(--text-2);
+/* Plano y ficha del punto: lado a lado en pantalla ancha, la ficha debajo en el teléfono */
+.plan-layout { display: grid; gap: 1rem; }
+
+@media (min-width: 1100px) {
+    .plan-layout { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+
+    .plan-point { position: sticky; top: 4.5rem; max-height: min(72vh, 900px); overflow-y: auto; }
+}
+
+/* Ficha del punto: la misma de la app (sobria, solo la categoría lleva color) */
+.plan-point {
+    --pc-accent: var(--primary);
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.plan-point-hint {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--text-3);
     font-size: 0.85rem;
 }
 
-.plan-detail strong { color: var(--text); }
+.plan-point-hint .material-symbols-rounded { font-size: 20px; }
+
+.pc-head { display: flex; align-items: center; gap: 0.5rem; }
+
+.pc-code {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.pc-close {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    margin: -0.4rem -0.5rem -0.4rem auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+}
+
+.pc-close:hover,
+.pc-close:focus-visible { background: var(--surface-2); color: var(--text); }
+
+.pc-cat {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0.6rem 0 0;
+    color: color-mix(in srgb, var(--pc-accent) 80%, var(--text));
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.pc-cat .material-symbols-rounded,
+.pc-meta .material-symbols-rounded { font-size: 1rem; }
+
+.pc-article {
+    margin: 0.25rem 0 0;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--hairline);
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pc-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin: 0.55rem 0 0;
+    color: var(--text-2);
+    font-size: 0.8rem;
+}
+
+.pc-section {
+    margin: 1rem 0 0.25rem;
+    color: var(--text-2);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.pc-count::before { content: '('; }
+
+.pc-count::after { content: ')'; }
+
+.pc-timeline { margin: 0; padding: 0; list-style: none; }
+
+.pc-event {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--hairline);
+}
+
+.pc-event:last-child { padding-bottom: 0; }
+
+.pc-date { color: var(--text); font-size: 0.9rem; font-weight: 600; }
+
+.pc-doc { display: inline-flex; align-items: flex-start; gap: 0.3rem; color: var(--text-2); font-size: 0.8rem; }
+
+.pc-doc .material-symbols-rounded { font-size: 0.95rem; }
+
+.pc-doc-text { display: flex; flex-direction: column; line-height: 1.3; }
+
+.pc-doc-num { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pc-line { color: var(--text); font-size: 0.86rem; overflow-wrap: anywhere; }
+
+.pc-empty,
+.pc-outside { margin: 0.4rem 0 0; color: var(--text-3); font-size: 0.8rem; }
 
 .plan-top-card { margin-top: 1rem; }
 
