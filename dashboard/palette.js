@@ -68,12 +68,3 @@ export function areaFill(hex, strength = 0.18) {
         return gradient;
     };
 }
-
-// Texto legible sobre un relleno: blanco sobre tonos oscuros, tinta oscura sobre los claros
-export function inkOn(hex) {
-    const value = String(hex).replace('#', '');
-    const [r, g, b] = [0, 2, 4].map(i => parseInt(value.slice(i, i + 2), 16) / 255)
-        .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luminance > 0.36 ? '#14202f' : '#ffffff';
-}
