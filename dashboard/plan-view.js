@@ -596,9 +596,15 @@ function setZoom(value, anchor = null) {
     $('plan-zoom-fit').disabled = zoom <= 1;
     $('plan-zoom-in').disabled = zoom >= ZOOM_MAX;
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    $('plan-hint').textContent = zoom > 1
-        ? (touch ? 'Glissez le doigt pour déplacer le plan' : 'Faites glisser le plan pour le déplacer')
-        : (touch ? 'Écartez deux doigts pour zoomer' : 'Ctrl + molette ou double-clic pour zoomer');
+    // Aviso sobre el plano: tocar un punto abre su ficha; luego, cómo hacer zoom o desplazar el plano
+    const move = zoom > 1
+        ? (touch ? 'glissez le doigt pour déplacer le plan' : 'faites glisser le plan pour le déplacer')
+        : (touch ? 'écartez deux doigts pour zoomer' : 'Ctrl + molette ou double-clic pour zoomer');
+    $('plan-hint').replaceChildren(
+        icon('touch_app'),
+        el('strong', '', touch ? 'Touchez un point pour voir sa fiche' : 'Cliquez sur un point pour voir sa fiche'),
+        el('span', 'plan-hint-more', ` · ${move}`)
+    );
 }
 
 // Zoom y desplazamiento del plano:

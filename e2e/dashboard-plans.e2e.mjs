@@ -59,6 +59,8 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         await page.keyboard.press('Escape');
         assert.equal(await page.$eval('#plan-point', element => element.hidden), true);
 
+        // Aviso sobre el plano: tocar un punto abre su ficha
+        assert.match(await page.textContent('#plan-hint'), /Cliquez sur un point pour voir sa fiche/);
         // Zoom: botón, Ctrl + rueda y doble clic; con el plano ampliado aparece la mano para arrastrarlo
         const sheetWidth = () => page.$eval('#plan-sheet', element => element.style.width || '100%');
         assert.equal(await page.isDisabled('#plan-zoom-out'), true);
