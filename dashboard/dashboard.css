@@ -687,17 +687,42 @@ button:focus-visible,
     margin: 0 0 0.75rem;
 }
 
-.plans-floor { min-width: 200px; margin: 0; }
+.plans-filter { flex: 1 1 170px; max-width: 260px; margin: 0; }
+
+.plans-filter select { width: 100%; }
+
+.plans-reset { align-self: flex-end; }
 
 .plans-summary {
-    flex: 1 1 220px;
-    margin: 0 0 0.55rem;
+    flex: 1 1 100%;
+    margin: 0;
     color: var(--text-2);
     font-size: 0.9rem;
 }
 
 .plans-summary strong { color: var(--text); }
 
+.plans-summary:empty { display: none; }
+
+
+/* Con los planos a la vista, los filtros de la izquierda (del informe) se ocultan: la pestaña tiene los suyos */
+.sidebar-plans-note { display: none; }
+
+@media screen and (min-width: 860px) {
+    body.plans-mode .sidebar-plans-note {
+        display: block;
+        margin: 0;
+        color: var(--brand-muted, var(--text-2));
+        font-size: 0.82rem;
+    }
+}
+
+@media screen {
+    body.plans-mode .filters,
+    body.plans-mode .filters-toggle,
+    body.plans-mode #active-chips,
+    body.plans-mode #page-subtitle { display: none !important; }
+}
 
 .plans-note {
     display: flex;
@@ -877,6 +902,8 @@ button:focus-visible,
     .plan-hint { left: 6px; bottom: 6px; max-width: calc(100% - 52px); font-size: 0.7rem; }
 
     .plan-hint-more { display: none; }
+
+    .plan-hint strong { white-space: normal; }
 
     .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
 }

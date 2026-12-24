@@ -16,7 +16,9 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
     const server = await startServer();
     const browser = await launchBrowser();
     const points = [point('7-Z1-1', 'Z1', '1', 20, 30), point('7-Z1-2', 'Z1', '2', 60, 40, 'Halogène'), point('7-Z1-3', 'Z1', '3', 80, 70)];
-    const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène')];
+    // Una línea PL sin punto (anterior a los planos): cuenta en el informe, no en los planos
+    const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène'),
+        { ...record('14', '', '', '', 'PL'), description: 'PL-S 9W', id_item: 'P1' }];
     const sheet = fakeSheet({ records, points, plans: [imagePlan('7'), imagePlan('9')] });
     const app = await openApp(browser, new URL('/dashboard/index.html', server.url).href, {
         seed: { lightman_api_url: SHEET_A, lightman_api_token: 'x', lightman_app_options: OPTIONS },
@@ -81,23 +83,31 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await sheetWidth(), '150%');
         await page.click('#plan-zoom-fit');
 
-        // El selector del plano y el filtro Étage son el mismo: uno sigue al otro
+        // Filtros propios de la pestaña: los de la izquierda (del informe) se ocultan
+        const values = selector => page.$$eval(`${selector} option`, options => options.map(option => option.value).filter(Boolean));
+        assert.equal(await page.isVisible('#filters-panel'), false);
+        assert.equal(await page.isVisible('#active-chips'), false);
+        assert.equal(await page.inputValue('#plan-period'), '2026-11');
+        // Catégorie solo lista lo reemplazado en un punto del plano (sin la línea PL sin punto)
+        assert.deepEqual(await values('#plan-categorie'), ['Halogène', 'LED']);
+        assert.deepEqual(await values('#f-categorie'), ['Halogène', 'LED', 'PL']);
+        // Otro piso no cambia el informe
         await page.selectOption('#plan-floor', '9');
-        await page.waitForFunction(() => document.getElementById('f-etage').value === '' && document.getElementById('plan-floor').value === '9');
-        await page.selectOption('#f-etage', '7');
-        await page.waitForFunction(() => document.getElementById('plan-floor').value === '7');
-        await page.selectOption('#plan-floor', '9');
-        // El piso 9 no tiene reemplazos: el filtro vuelve a « Tous les étages » y el plano se queda en el 9
-        await page.waitForFunction(() => document.getElementById('f-etage').value === '' && document.getElementById('plan-floor').value === '9');
+        await page.waitForFunction(() => document.querySelectorAll('.plan-marker').length === 0);
+        assert.match(await page.textContent('#plan-summary'), /Aucun point/);
+        assert.equal(await page.inputValue('#f-etage'), '');
         await page.selectOption('#plan-floor', '7');
-        await page.waitForFunction(() => document.getElementById('f-etage').value === '7');
         await page.waitForSelector('.plan-marker');
-        await page.selectOption('#f-etage', '');
-        await page.waitForFunction(() => document.getElementById('plan-floor').value === '7');
-
-        // Con « Catégorie : LED » solo queda destacado el punto LED
-        await page.selectOption('#f-categorie', 'LED');
+        // Con « Catégorie : LED » solo queda el punto LED; el informe no cambia
+        await page.selectOption('#plan-categorie', 'LED');
         await page.waitForFunction(() => document.querySelectorAll('.plan-marker').length === 1);
+        assert.equal(await page.isVisible('#plan-reset'), true);
+        assert.equal(await page.inputValue('#f-categorie'), '');
+        await page.click('#tab-report');
+        assert.equal(await page.isVisible('#filters-panel'), true);
+        await page.click('#tab-plans');
+        await page.waitForFunction(() => document.querySelectorAll('.plan-marker').length === 1);
+        assert.equal(await page.inputValue('#plan-categorie'), 'LED');
 
         // El informe sigue en su pestaña; desde los planos se exporta con un plano por piso con puntos cambiados
         const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
@@ -110,6 +120,9 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.match(html, /<h4>Par catégorie<\/h4>.*<h4>Par description<\/h4>/s);
         assert.doesNotMatch(html, /Par point/);
         assert.match(html, /<tr class="group"><th scope="row">LED<\/th>/);
+        // El plano exportado lleva los filtros de la pestaña
+        assert.match(html, /novembre 2026 · LED · informations disponibles/);
+        assert.doesNotMatch(html.slice(html.indexOf('<h2>Vue des plans</h2>')), /<th scope="row">Halogène<\/th>/);
         assert.ok(!html.includes(SHEET_A));
         assert.equal(await page.$eval('#view-report', element => element.hidden), true);
         assert.match(await page.textContent('#export-btn'), /Exporter en HTML/);

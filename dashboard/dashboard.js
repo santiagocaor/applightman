@@ -4,7 +4,7 @@
 import * as D from './data.js';
 import { buildReportHtml, reportFileName } from './export.js';
 import { initPlanView, refreshPlanView, exportPlanCards } from './plan-view.js';
-import { etageGroupKey, etageLabel, pointFloor } from '../js/utils.js';
+import { etageGroupKey, etageLabel } from '../js/utils.js';
 import { chartColors, categoryColor, taskTone, areaFill, hoverShade, partialShade } from './palette.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
@@ -46,9 +46,8 @@ const state = {
     period: '',
     tables: {},
     readOnly: false,
-    // Puntos colocados en los planos (solo llegan con el token completo) y registros del informe en pantalla
+    // Puntos colocados en los planos (solo llegan con el token completo)
     points: [],
-    current: [],
     articleLabels: new Map(),
     // { locataire: [pisos] } de la pestaña Locataire de la hoja
     locataireEtages: {},
@@ -263,7 +262,6 @@ function render() {
     const range = D.periodRange(state.period, state.records);
     const filtered = D.applyFilters(state.records, filters);
     const current = filtered.filter(record => D.inRange(record, range));
-    state.current = current;
     const months = D.chartMonths(range, state.records);
     const start = D.trackingStart(state.records);
 
@@ -298,7 +296,8 @@ function render() {
     if (!state.exporting && !state.printing) refreshPlanView();
 }
 
-// Lo que la pestaña « Vue des plans » necesita del informe
+// Lo que la pestaña « Vue des plans » necesita: la conexión, los puntos y todas las líneas (la pestaña tiene
+// sus propios filtros; los de la izquierda son solo del informe)
 function planContext() {
     const { url, token } = connection();
     return {
@@ -306,25 +305,9 @@ function planContext() {
         token,
         readOnly: state.readOnly,
         points: state.points,
-        records: state.current,
         allRecords: state.records,
-        etageFilter: $('f-etage').value,
-        dark: isDark(),
-        setEtage: syncEtageFilter
+        dark: isDark()
     };
-}
-
-// El selector de piso del plano y el filtro Étage son el mismo: elegir un piso en el plano pone ese piso en
-// el filtro (y el informe se actualiza). Si el filtro no tiene ese piso (sin reemplazos o de otro
-// locataire), vuelve a « Tous les étages » para que el plano no quede vacío.
-function syncEtageFilter(floorKey) {
-    const select = $('f-etage');
-    const option = [...select.options].find(item => item.value && pointFloor(item.value) === floorKey);
-    const value = option ? option.value : '';
-    if (select.value === value) return false;
-    select.value = value;
-    refresh();
-    return true;
 }
 
 // Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)
