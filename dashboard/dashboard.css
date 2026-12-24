@@ -453,25 +453,14 @@ button:focus-visible,
     letter-spacing: -0.01em;
 }
 
-.kpi-value-text.is-long {
+/* Nombres (étage, artículo): en una línea, del mismo tamaño que las cifras si caben; si no, el script
+   los reduce lo justo (fitKpiText). El alto de línea es fijo: las notas de abajo quedan alineadas. */
+.kpi-value-text {
     display: block;
     overflow: hidden;
-    font-size: 0.9rem;
-    /* mismo alto de línea que las cifras grandes: las notas de abajo quedan alineadas */
     line-height: 1.925rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.kpi-value-text {
-    /* Nombres largos (un artículo): hasta dos líneas en vez de cortarse */
-    display: -webkit-box;
-    overflow: hidden;
-    font-size: 1.4rem;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
 }
 
 /* Nota de cada cifra: una pastilla gris, al pie de la tarjeta */
@@ -921,7 +910,7 @@ button:focus-visible,
 
     .kpi-value { font-size: 1.9rem; }
 
-    .kpi-value-text.is-long { font-size: 1.15rem; line-height: 2.09rem; }
+    .kpi-value-text { line-height: 2.09rem; }
 
 
     .card { padding: 1.1rem 1.2rem 1.2rem; }
@@ -1019,9 +1008,10 @@ button:focus-visible,
 
     .kpi-value { font-size: 1.3rem; }
 
-    .kpi-value-text { font-size: 1.1rem; }
+    /* En papel el script no mide: tamaño fijo, más pequeño para los nombres largos */
+    .kpi-value-text { font-size: 1.1rem !important; line-height: 1.43rem; }
 
-    .kpi-value-text.is-long { font-size: 0.85rem; line-height: 1.43rem; }
+    .kpi-value-text.is-long { font-size: 0.85rem !important; }
 
     .chart-fill { flex: none; min-height: 0; }
 
