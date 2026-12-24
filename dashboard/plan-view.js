@@ -386,30 +386,23 @@ function renderLegend(list, dark) {
     $('plan-legend').replaceChildren(...items, idle, note);
 }
 
-function renderSummary(plan, summary) {
-    const box = $('plan-summary');
-    if (!summary.total) {
-        box.textContent = 'Aucun point placé sur ce plan dans l\'app.';
-        return;
-    }
-    const strong = document.createElement('strong');
-    strong.textContent = fmt(summary.replaced);
-    box.replaceChildren(strong, ` point${summary.replaced > 1 ? 's' : ''} remplacé${summary.replaced > 1 ? 's' : ''} sur ${fmt(summary.total)} · ${fmt(summary.times)} remplacement${summary.times > 1 ? 's' : ''} (${fmt(summary.bulbs)} ampoules)`);
+// Solo avisa cuando el plano no tiene puntos colocados
+function renderSummary(list) {
+    $('plan-summary').textContent = list.length ? '' : 'Aucun point placé sur ce plan dans l\'app.';
 }
 
-function topRows(list, limit = Infinity) {
-    return list.filter(point => point.times).slice(0, limit)
-        .map(point => [point.point, point.emplacement || '', article(point), point.times, point.bulbs]);
+// Todos los puntos del piso, del más remplazado al que no tuvo reemplazos
+function topRows(list) {
+    return list.map(point => [point.point, point.emplacement || '', article(point), point.times, point.bulbs]);
 }
 
 const TOP_COLUMNS = ['Point', 'Emplacement', 'Article', 'Remplacements', 'Ampoules'];
 
 function renderTop(list) {
-    const rows = topRows(list, 10);
+    const rows = topRows(list);
     const card = $('plan-top-card');
     card.hidden = rows.length === 0;
     if (!rows.length) return;
-    $('plan-top-sub').textContent = rows.length < list.filter(point => point.times).length ? `Les ${rows.length} premiers` : '';
     const table = document.createElement('table');
     table.className = 'data-table';
     const head = document.createElement('tr');
@@ -439,12 +432,9 @@ function renderTop(list) {
     $('plan-top').replaceChildren(scroll);
 }
 
-function fillFloors(floors, points, stats) {
+function fillFloors(floors) {
     const select = $('plan-floor');
-    const options = floors.map(plan => {
-        const replaced = P.floorSummary(P.floorPoints(points, plan.etage, stats)).replaced;
-        return new Option(replaced ? `${plan.label} — ${fmt(replaced)} point${replaced > 1 ? 's' : ''} remplacé${replaced > 1 ? 's' : ''}` : plan.label, plan.floor);
-    });
+    const options = floors.map(plan => new Option(plan.label, plan.floor));
     select.replaceChildren(...options);
     select.value = floor;
 }
@@ -482,11 +472,11 @@ export async function refreshPlanView() {
         if (ctx.etageFilter) chosenByUser = false;
     }
     if (!chosenByUser || !floors.some(plan => plan.floor === floor)) floor = P.defaultFloor(floors, points, stats, ctx.etageFilter);
-    fillFloors(floors, points, stats);
+    fillFloors(floors);
     const plan = floors.find(item => item.floor === floor);
     const rotation = rotationFor(plan.etage);
     currentList = P.floorPoints(points, plan.etage, stats);
-    renderSummary(plan, P.floorSummary(currentList));
+    renderSummary(currentList);
     // El plano es siempre un dibujo en blanco: los puntos llevan los colores del tema claro, también en oscuro
     renderLegend(currentList, false);
     renderTop(currentList);
@@ -625,7 +615,7 @@ export async function exportPlanCards(onProgress = () => {}) {
             const summary = P.floorSummary(items);
             cards.push({
                 title: plan.label,
-                sub: `${fmt(summary.replaced)} point${summary.replaced > 1 ? 's' : ''} remplacé${summary.replaced > 1 ? 's' : ''} sur ${fmt(summary.total)} · ${fmt(summary.times)} remplacements (${fmt(summary.bulbs)} ampoules) · le chiffre sur chaque point = nombre de remplacements`,
+                sub: 'Le chiffre sur chaque point = nombre de remplacements',
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
