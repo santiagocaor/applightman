@@ -279,7 +279,6 @@ function render() {
     renderArticles(current);
     renderLocataires(current);
     renderEtages(current);
-    renderPickEvolutions(filtered, months);
 
     const footer = 'Source : application Lightman, développée par Santiago Carmona';
     $('page-footer').textContent = footer;
@@ -980,97 +979,6 @@ function renderDocs(filtered, months) {
     });
 }
 
-// Evolución mensual de un locataire, un piso o un artículo elegido (y, para los artículos, otro para comparar)
-const EVOLUTIONS = [
-    { key: 'evo-locataire', picks: ['pick-locataire'], keyOf: (record) => record.locataire || 'Non assigné', column: 'Locataire' },
-    { key: 'evo-etage', picks: ['pick-etage'], keyOf: etageGroupKey, labelOf: etageLabel, column: 'Étage' }
-];
-
-function pickKey(id) {
-    return `lightman_dashboard_${id}`;
-}
-
-function fillPick(select, choices, value, emptyLabel = null) {
-    const options = choices.map(choice => new Option(choice.label, choice.key));
-    if (emptyLabel) options.unshift(new Option(emptyLabel, ''));
-    select.replaceChildren(...options);
-    select.value = value;
-    select.disabled = choices.length === 0;
-}
-
-function renderEvolutionPick(config, filtered, months) {
-    const names = config.withNames ? articleNames(filtered) : null;
-    const labelOf = names ? (key) => names.get(key) || key : (config.labelOf || ((key) => key));
-    const choices = D.choiceList(filtered, config.keyOf, labelOf);
-    const [selectA, selectB] = config.picks.map($);
-    const a = D.pickChoice(choices, storage.get(pickKey(config.picks[0])));
-    fillPick(selectA, choices, a);
-    let b = '';
-    if (selectB) {
-        const others = choices.filter(choice => choice.key !== a);
-        const saved = storage.get(pickKey(config.picks[1]));
-        b = others.some(choice => choice.key === saved) ? saved : '';
-        fillPick(selectB, others, b, '— Sans comparaison —');
-    }
-
-    // El elegido en el azul de base y el de comparación en celeste punteado
-    const palette = chartColors(isDark());
-    const colors = [palette.focus, palette.compare];
-    const surface = token('--surface');
-    const selected = [a, b].filter(Boolean);
-    const label = (key) => (choices.find(choice => choice.key === key) || { label: key }).label;
-    const series = selected.map(key => D.monthlyFor(filtered, months, config.keyOf, key));
-    const options = lineOptions(months);
-    options.plugins.legend.display = selected.length > 1;
-    options.plugins.tooltip.callbacks.label = (context) => ` ${label(selected[context.datasetIndex])} : ${fmt(context.parsed.y)}`;
-    drawChart(config.key, {
-        type: 'line',
-        data: {
-            labels: months.map(D.shortMonthLabel),
-            datasets: selected.map((key, i) => lineDataset(truncate(label(key), 40), series[i], colors[i], surface, { area: i === 0, dashed: i === 1 }))
-        },
-        options
-    }, `Ampoules par mois, ${selected.map((key, i) => `${label(key)} : ${series[i].join(', ')}`).join(' ; ')}`, {
-        columns: ['Mois', ...selected.map(label)],
-        rows: selected.length === 0 ? [] : months.map((month, i) => [D.monthLabel(month), ...series.map(values => values[i])])
-    });
-}
-
-function renderPickEvolutions(filtered, months) {
-    EVOLUTIONS.forEach(config => renderEvolutionPick(config, filtered, months));
-}
-
-function bindEvolutionPicks() {
-    EVOLUTIONS.forEach(config => config.picks.forEach(id => {
-        $(id).addEventListener('change', (event) => {
-            storage.set(pickKey(id), event.target.value);
-            refresh();
-        });
-    }));
-}
-
-// Opciones comunes de las gráficas de líneas por mes: cifra sobre cada punto, leyenda abajo
-function lineOptions(months) {
-    const options = baseOptions();
-    options.interaction = { mode: 'index', intersect: false };
-    options.plugins.legend = legendOptions();
-    options.plugins.tooltip.usePointStyle = true;
-    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(months[items[0].dataIndex]);
-    options.plugins.datalabels = {
-        ...options.plugins.datalabels,
-        // Con dos líneas, la cifra de la más baja va debajo del punto para no montarse con la otra
-        align: (context) => {
-            const value = context.dataset.data[context.dataIndex];
-            const datasets = context.chart.data.datasets;
-            const below = datasets.some((other, i) => i !== context.datasetIndex && other.data[context.dataIndex] > value);
-            return below ? 'bottom' : 'top';
-        },
-        // La cifra de cada mes (sin los ceros)
-        display: (context) => context.dataset.data[context.dataIndex] > 0
-    };
-    return options;
-}
-
 function lineDataset(label, data, color, surface, { area = false, dashed = false } = {}) {
     return {
         label,
@@ -1118,7 +1026,7 @@ function bindSectionNav() {
 
 // --- Exportar el informe en un archivo HTML ---------------------------------------------------------
 // Lo que se ve en pantalla (período y filtros elegidos), en claro, con las gráficas como imágenes. Fuera
-// quedan la consulta, el token, la URL de la hoja y los registros línea por línea.
+// quedan el token, la URL de la hoja y los registros línea por línea.
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
 
@@ -1324,7 +1232,6 @@ async function copyShareLink() {
 }
 
 function bindUi() {
-    bindEvolutionPicks();
     bindSectionNav();
     $('f-period').addEventListener('change', (event) => { state.period = event.target.value; refresh(); });
     FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', refresh));

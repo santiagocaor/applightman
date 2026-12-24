@@ -640,16 +640,6 @@ button:focus-visible,
     inset: 0;
 }
 
-/* Selectores de las gráficas de evolución (locataire, étage, article) */
-.card-picks {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 0.5rem 0.75rem;
-    max-width: 640px;
-    margin-bottom: 0.75rem;
-}
-
-
 .chart-empty {
     margin: 1.5rem 0;
     text-align: center;
