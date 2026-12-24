@@ -27,7 +27,7 @@ function cardHtml(card) {
         ? `<img src="${image}" alt="${escape(card.alt || card.title)}">`
         : `<p class="empty">${escape(card.empty || 'Aucune donnée pour ces filtres.')}</p>`;
     return `<article class="card${card.wide ? ' wide' : ''}">
-<h3>${escape(card.title)}</h3>${card.sub ? `<p class="sub">${escape(card.sub)}</p>` : ''}
+<h3>${escape(card.title)}</h3>${card.sub ? `<p class="sub">${escape(card.sub)}</p>` : ''}${card.key ? `<p class="key"><span></span>${escape(card.key)}</p>` : ''}
 ${visual}
 ${tableHtml(card.table)}
 </article>`;
@@ -64,6 +64,8 @@ h2{margin:18px 0 12px;padding-left:12px;border-left:4px solid #215da5;font-size:
 .card.wide{grid-column:1/-1}
 .card h3{margin:0;font-size:1rem}
 .card .sub{margin:2px 0 0;color:#636c79;font-size:.8rem}
+.key{display:flex;align-items:center;gap:6px;margin:2px 0 0;color:#636c79;font-size:.78rem}
+.key span{width:10px;height:10px;border-radius:2px;background:#215da5}
 .card img{display:block;width:100%;height:auto;margin-top:12px}
 .empty{margin:24px 0;color:#636c79;text-align:center}
 .figures{margin-top:10px;font-size:.82rem}
@@ -79,7 +81,7 @@ footer{margin-top:24px;color:#636c79;font-size:.78rem}
 `;
 
 // report: { title, eyebrow, subtitle, meta, logo, kpis: [{ label, value, note }],
-//           sections: [{ title, cards: [{ title, sub, image, alt, wide, empty, table: { columns, rows } }] }] }
+//           sections: [{ title, cards: [{ title, sub, key, image, alt, wide, empty, table: { columns, rows } }] }] }
 export function buildReportHtml(report) {
     const logo = safeImage(report.logo);
     const sections = (report.sections || [])
