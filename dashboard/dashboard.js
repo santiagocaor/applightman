@@ -663,7 +663,8 @@ function renderEvolution(filtered, months) {
             stack: 'categories',
             stackWeight: 1,
             beginAtZero: true,
-            grace: '45%',
+            // En papel las franjas son bajas: más aire arriba para la cifra de cada punto
+            grace: state.printing ? '100%' : '45%',
             grid: { display: false },
             border: { display: false },
             ticks: { display: false }
@@ -673,6 +674,22 @@ function renderEvolution(filtered, months) {
     // Nombre y total de cada categoría en el margen izquierdo, a la altura de su franja
     const bandNames = {
         id: 'bandNames',
+        // Separación muy suave entre franjas, debajo de las líneas y de sus cifras
+        beforeDatasetsDraw(chart) {
+            const { ctx, chartArea } = chart;
+            ctx.save();
+            ctx.strokeStyle = token('--hairline');
+            ctx.lineWidth = 1;
+            categories.forEach((name, i) => {
+                const scale = chart.scales[axisId(i)];
+                if (!scale || i === categories.length - 1) return;
+                ctx.beginPath();
+                ctx.moveTo(chartArea.left - gutter + 4, Math.round(scale.bottom) + 0.5);
+                ctx.lineTo(chartArea.right, Math.round(scale.bottom) + 0.5);
+                ctx.stroke();
+            });
+            ctx.restore();
+        },
         afterDraw(chart) {
             const { ctx, chartArea } = chart;
             ctx.save();
@@ -692,15 +709,6 @@ function renderEvolution(filtered, months) {
                 ctx.fillStyle = token('--text-3');
                 ctx.font = '500 11px Outfit, system-ui, sans-serif';
                 ctx.fillText(`${fmt(total(name))} au total`, x + 14, middle + 8);
-                // Separación muy suave entre franjas
-                if (i < categories.length - 1) {
-                    ctx.strokeStyle = token('--hairline');
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(x, Math.round(scale.bottom) + 0.5);
-                    ctx.lineTo(chartArea.right, Math.round(scale.bottom) + 0.5);
-                    ctx.stroke();
-                }
             });
             ctx.restore();
         }
@@ -738,8 +746,13 @@ function renderEvolution(filtered, months) {
                     ...base.plugins.datalabels,
                     align: 'top',
                     offset: 1,
-                    font: { family: 'Outfit', weight: '600', size: state.printing ? 10 : 12 },
-                    display: isKeyPoint
+                    font: { family: 'Outfit', weight: '600', size: state.printing ? 9 : 12 },
+                    // Fondo de la tarjeta detrás de la cifra: si roza la separación de la franja, se sigue leyendo
+                    backgroundColor: surface,
+                    padding: { top: 0, bottom: 0, left: 2, right: 2 },
+                    borderRadius: 3,
+                    // Cada franja es una sola línea: todas las cifras caben (sin los ceros)
+                    display: (context) => context.dataset.data[context.dataIndex] > 0
                 }
             }
         }
