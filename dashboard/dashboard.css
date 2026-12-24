@@ -647,6 +647,165 @@ button:focus-visible,
     font-size: 0.9rem;
 }
 
+/* --- Vistas: Rapport / Vue des plans --- */
+.view-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: -1px;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.view-tab .material-symbols-rounded { font-size: 20px; }
+
+.view-tab:hover { color: var(--text); }
+
+.view-tab[aria-selected="true"] { border-bottom-color: var(--primary); color: var(--primary); }
+
+.view-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+
+.plans-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    margin: 0 0 0.75rem;
+}
+
+.plans-floor { min-width: 200px; margin: 0; }
+
+.plans-summary {
+    flex: 1 1 220px;
+    margin: 0 0 0.55rem;
+    color: var(--text-2);
+    font-size: 0.9rem;
+}
+
+.plans-summary strong { color: var(--text); }
+
+.plans-zoom { display: flex; gap: 0.35rem; }
+
+.plans-zoom .icon-btn { width: 38px; height: 38px; }
+
+.plans-status { margin: 0 0 0.75rem; color: var(--text-3); font-size: 0.9rem; }
+
+.plans-status:empty { display: none; }
+
+.plan-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    margin: 0 0 0.6rem;
+    color: var(--text-2);
+    font-size: 0.8rem;
+}
+
+.plan-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+
+.legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--marker-color);
+}
+
+.legend-dot.idle {
+    width: 8px;
+    height: 8px;
+    background: transparent;
+    border: 1.5px solid var(--text-3);
+}
+
+/* El plano siempre en claro (es un dibujo en blanco): el marco se adapta al tema */
+.plan-viewport {
+    position: relative;
+    max-height: min(72vh, 900px);
+    overflow: auto;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    background: #ffffff;
+    overscroll-behavior: contain;
+}
+
+.plan-viewport.zoomed { cursor: grab; }
+
+.plan-viewport.dragging { cursor: grabbing; user-select: none; }
+
+.plan-sheet { position: relative; width: 100%; }
+
+.plan-sheet canvas { display: block; width: 100%; height: auto; }
+
+.plan-markers { position: absolute; inset: 0; pointer-events: none; }
+
+.plan-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 0.3rem;
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+    background: var(--marker-color);
+    color: #ffffff;
+    font: 700 0.72rem/1 Outfit, system-ui, sans-serif;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.plan-marker.idle {
+    min-width: 9px;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border: 1.5px solid #8b94a3;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: none;
+}
+
+.plan-marker:hover,
+.plan-marker:focus-visible,
+.plan-marker.selected {
+    z-index: 2;
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* En el teléfono el plano es estrecho: puntos más pequeños (con zoom se separan) */
+@media (max-width: 600px) {
+    .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
+
+    .plan-marker.idle { min-width: 7px; width: 7px; height: 7px; }
+}
+
+.plan-detail {
+    min-height: 1.4em;
+    margin: 0.6rem 0 0;
+    color: var(--text-2);
+    font-size: 0.85rem;
+}
+
+.plan-detail strong { color: var(--text); }
+
+.plan-top-card { margin-top: 1rem; }
+
 /* --- Tablas --- */
 .table-scroll { overflow-x: auto; }
 
@@ -911,7 +1070,11 @@ button:focus-visible,
 
 /* ============ Papel: solo el informe, en claro, como un documento ============ */
 @media print {
-    /* Las gráficas que vienen de Statistiques solo se ven en pantalla: el informe sigue en 2 páginas */
+    /* En papel sale siempre el informe, aunque en pantalla se esté viendo un plano */
+    .view-report { display: block !important; }
+
+    .view-tabs,
+    .view-plans,
     .screen-only,
     .section-nav,
     .section-head { display: none !important; }

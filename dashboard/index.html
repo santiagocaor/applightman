@@ -118,6 +118,17 @@
             </section>
 
             <div class="content" id="content" hidden>
+                <!-- Dos vistas: el informe con sus gráficas y los planos de los pisos con sus puntos -->
+                <div class="view-tabs" role="tablist" aria-label="Vues">
+                    <button type="button" role="tab" class="view-tab" id="tab-report" aria-selected="true" aria-controls="view-report">
+                        <span class="material-symbols-rounded" aria-hidden="true">bar_chart</span> Rapport
+                    </button>
+                    <button type="button" role="tab" class="view-tab" id="tab-plans" aria-selected="false" aria-controls="view-plans" tabindex="-1">
+                        <span class="material-symbols-rounded" aria-hidden="true">map</span> Vue des plans
+                    </button>
+                </div>
+
+                <div class="view-report" id="view-report" role="tabpanel" aria-labelledby="tab-report">
                 <nav class="section-nav" id="section-nav" aria-label="Sections du rapport">
                     <a href="#sec-resume" aria-current="true">Vue d'ensemble</a>
                     <a href="#sec-tendances">Tendances</a>
@@ -263,8 +274,43 @@
                         </article>
                     </div>
                 </section>
+                </div>
 
-
+                <!-- Planos: los puntos de cada piso, destacados los cambiados en el período y con los filtros -->
+                <section class="view-plans" id="view-plans" role="tabpanel" aria-labelledby="tab-plans" hidden>
+                    <div class="plans-toolbar">
+                        <label class="field plans-floor">
+                            <span>Étage</span>
+                            <select id="plan-floor"></select>
+                        </label>
+                        <p class="plans-summary" id="plan-summary"></p>
+                        <div class="plans-zoom" role="group" aria-label="Zoom du plan">
+                            <button type="button" class="icon-btn" id="plan-zoom-out" aria-label="Réduire" title="Réduire"><span class="material-symbols-rounded" aria-hidden="true">zoom_out</span></button>
+                            <button type="button" class="icon-btn" id="plan-zoom-fit" aria-label="Plan entier" title="Plan entier"><span class="material-symbols-rounded" aria-hidden="true">fit_screen</span></button>
+                            <button type="button" class="icon-btn" id="plan-zoom-in" aria-label="Agrandir" title="Agrandir"><span class="material-symbols-rounded" aria-hidden="true">zoom_in</span></button>
+                        </div>
+                    </div>
+                    <p class="plans-status" id="plan-status" role="status"></p>
+                    <article class="card plan-card" id="plan-card" hidden>
+                        <div class="plan-legend" id="plan-legend"></div>
+                        <div class="plan-viewport" id="plan-viewport">
+                            <div class="plan-sheet" id="plan-sheet">
+                                <canvas id="plan-canvas" role="img"></canvas>
+                                <div class="plan-markers" id="plan-markers"></div>
+                            </div>
+                        </div>
+                        <p class="plan-detail" id="plan-detail" aria-live="polite"></p>
+                    </article>
+                    <article class="card plan-top-card" id="plan-top-card" hidden>
+                        <header class="card-header">
+                            <div>
+                                <h3>Points les plus remplacés</h3>
+                                <p class="card-sub" id="plan-top-sub"></p>
+                            </div>
+                        </header>
+                        <div class="table-box" id="plan-top"></div>
+                    </article>
+                </section>
 
                 <footer class="page-footer" id="page-footer"></footer>
             </div>

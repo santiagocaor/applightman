@@ -1,0 +1,591 @@
+// dashboard/plan-view.js
+// Pestaña « Vue des plans »: el plano de un piso con sus puntos, como « Plan de l'étage » en la app, pero de
+// solo lectura. Los puntos cambiados en el período (y con los filtros) llevan su color y su número de
+// reemplazos; los demás quedan como un círculo tenue. Los planos se leen de Drive a través de Apps Script
+// (solo con el token completo) y se guardan en la misma caché del navegador que usa la app.
+import { categoryColor } from './palette.js';
+import * as P from './plans.js';
+
+const PLAN_CACHE = 'lightman-plans';
+const PDF_RENDER_WIDTH = 4000;
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const ROTATION_KEY = 'lightman_plan_rotation';
+const VIEW_KEY = 'lightman_dashboard_view';
+const REQUEST_TIMEOUT_MS = 60000;
+const ZOOM_MAX = 6;
+const ZOOM_STEP = 1.5;
+// Ancho de cada plano en el archivo exportado: nítido en pantalla sin que el archivo pese demasiado
+const EXPORT_WIDTH = 1600;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (value) => Number(value || 0).toLocaleString('fr-CA');
+
+let context = () => ({});
+let plans = null;
+let plansPromise = null;
+let plansError = '';
+let floor = '';
+let chosenByUser = false;
+let lastEtageFilter = null;
+let zoom = 1;
+let drawn = '';
+let selected = '';
+let renderToken = 0;
+// Los planos ya leídos, para no volver a convertirlos al cambiar de piso (los dos últimos)
+const bitmaps = new Map();
+
+// ---------- Pestañas ----------
+
+export function currentView() {
+    return $('tab-plans')?.getAttribute('aria-selected') === 'true' ? 'plans' : 'report';
+}
+
+export function setView(view, { remember = true } = {}) {
+    const plansOn = view === 'plans';
+    [['tab-report', 'view-report', !plansOn], ['tab-plans', 'view-plans', plansOn]].forEach(([tabId, panelId, on]) => {
+        const tab = $(tabId);
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        $(panelId).hidden = !on;
+    });
+    if (remember) {
+        try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento: no se recuerda */ }
+    }
+    if (plansOn) refreshPlanView();
+}
+
+function bindTabs() {
+    const tabs = [$('tab-report'), $('tab-plans')];
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => setView(index === 1 ? 'plans' : 'report'));
+        tab.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            const next = tabs[(index + 1) % 2];
+            next.focus();
+            setView(next === tabs[1] ? 'plans' : 'report');
+        });
+    });
+}
+
+// getContext() → { url, token, readOnly, points, records (en el período y con los filtros), etageFilter }
+export function initPlanView(getContext) {
+    context = getContext;
+    bindTabs();
+    $('plan-floor').addEventListener('change', (event) => {
+        floor = event.target.value;
+        chosenByUser = true;
+        selected = '';
+        refreshPlanView();
+    });
+    $('plan-zoom-in').addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
+    $('plan-zoom-out').addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
+    $('plan-zoom-fit').addEventListener('click', () => setZoom(1));
+    $('plan-markers').addEventListener('click', (event) => {
+        const marker = event.target.closest('.plan-marker');
+        if (!marker) return;
+        selected = marker.dataset.code;
+        $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
+        marker.classList.add('selected');
+        showDetail(marker.dataset.code);
+    });
+    bindDrag();
+    let saved = '';
+    try { saved = sessionStorage.getItem(VIEW_KEY) || ''; } catch { /* sin almacenamiento */ }
+    if (saved === 'plans') setView('plans', { remember: false });
+}
+
+// ---------- Datos ----------
+
+async function callApi(action, extra = {}) {
+    const { url, token } = context();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+        const response = await fetch(url, { method: 'POST', body: JSON.stringify({ action, token, ...extra }), signal: controller.signal });
+        if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Erreur du serveur');
+        return result;
+    } catch (error) {
+        throw new Error(error.name === 'AbortError' ? 'délai dépassé' : error.message, { cause: error });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function loadPlans() {
+    if (plans) return Promise.resolve(plans);
+    if (!plansPromise) {
+        plansPromise = callApi('getPlans')
+            .then(result => {
+                plans = Array.isArray(result.plans) ? result.plans : [];
+                plansError = '';
+                return plans;
+            })
+            .catch(error => {
+                plansError = error.message;
+                plansPromise = null;
+                return null;
+            });
+    }
+    return plansPromise;
+}
+
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        if (window.pdfjsLib) return resolve();
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('Lecteur PDF indisponible'));
+        document.head.appendChild(script);
+    });
+}
+
+function base64ToBytes(base64) {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
+// Primera página del PDF como imagen PNG (igual que la app)
+async function renderPdf(bytes) {
+    await loadScript(PDFJS_URL);
+    const pdfjs = window.pdfjsLib;
+    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+    const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+    try {
+        const page = await pdf.getPage(1);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(8, PDF_RENDER_WIDTH / base.width) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        return await new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Conversion du plan impossible'))), 'image/png'));
+    } finally {
+        pdf.destroy();
+    }
+}
+
+// La misma clave que la app: un plano ya abierto en la app se ve aquí al instante (mismo sitio)
+function cacheKey(plan) {
+    return `https://lightman.invalid/plans/${encodeURIComponent(plan.id)}?v=${encodeURIComponent(plan.updated || '')}&w=${PDF_RENDER_WIDTH}`;
+}
+
+async function openCache() {
+    try {
+        return 'caches' in window ? await caches.open(PLAN_CACHE) : null;
+    } catch {
+        return null;
+    }
+}
+
+async function planBlob(plan) {
+    const cache = await openCache();
+    const key = cacheKey(plan);
+    if (cache) {
+        const hit = await cache.match(key);
+        if (hit) return hit.blob();
+    }
+    const { plan: file } = await callApi('getPlan', { fileId: plan.id });
+    const bytes = base64ToBytes(file.data);
+    const blob = file.mimeType === 'application/pdf' ? await renderPdf(bytes) : new Blob([bytes], { type: file.mimeType });
+    if (cache) {
+        try {
+            await cache.put(key, new Response(blob, { headers: { 'Content-Type': blob.type || 'image/png' } }));
+        } catch (error) {
+            console.warn('Plan non enregistré dans le navigateur :', error);
+        }
+    }
+    return blob;
+}
+
+async function planBitmap(plan) {
+    const key = `${plan.id}|${plan.updated || ''}`;
+    if (bitmaps.has(key)) return bitmaps.get(key);
+    const bitmap = await createImageBitmap(await planBlob(plan));
+    bitmaps.set(key, bitmap);
+    while (bitmaps.size > 2) {
+        const [oldest] = bitmaps.keys();
+        bitmaps.get(oldest).close?.();
+        bitmaps.delete(oldest);
+    }
+    return bitmap;
+}
+
+function rotationFor(etage) {
+    try {
+        return P.savedRotation(localStorage.getItem(ROTATION_KEY), etage);
+    } catch {
+        return 0;
+    }
+}
+
+// Dibuja el plano girado como en la app (un cuarto de vuelta a la derecha por cada 90°), a lo ancho dado
+function drawPlan(canvas, bitmap, rotation, width = null) {
+    const sideways = rotation % 180 !== 0;
+    const naturalWidth = sideways ? bitmap.height : bitmap.width;
+    const naturalHeight = sideways ? bitmap.width : bitmap.height;
+    const scale = width ? Math.min(1, width / naturalWidth) : 1;
+    canvas.width = Math.round(naturalWidth * scale);
+    canvas.height = Math.round(naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.scale(scale, scale);
+    if (rotation === 90) { ctx.translate(naturalWidth, 0); ctx.rotate(Math.PI / 2); }
+    if (rotation === 180) { ctx.translate(naturalWidth, naturalHeight); ctx.rotate(Math.PI); }
+    if (rotation === 270) { ctx.translate(0, naturalHeight); ctx.rotate(-Math.PI / 2); }
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.restore();
+    return ctx;
+}
+
+// ---------- Vista ----------
+
+function status(message) {
+    $('plan-status').textContent = message;
+}
+
+function unavailableReason(ctx) {
+    if (!ctx.url) return 'Connectez le tableau à la feuille (Paramètres) pour afficher les plans.';
+    if (ctx.readOnly) return 'Les plans ne s\'affichent qu\'avec la connexion de l\'app (jeton complet) : l\'accès en lecture ne les inclut pas.';
+    return '';
+}
+
+function hideFloor() {
+    $('plan-card').hidden = true;
+    $('plan-top-card').hidden = true;
+    $('plan-summary').textContent = '';
+}
+
+function dateLabel(date) {
+    if (!date) return '';
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function article(point) {
+    return point.description || point.id_item || point.categorie || '';
+}
+
+let currentList = [];
+
+function showDetail(code) {
+    const point = currentList.find(item => item.point === code);
+    const box = $('plan-detail');
+    if (!point) {
+        box.textContent = '';
+        return;
+    }
+    const strong = document.createElement('strong');
+    strong.textContent = point.point;
+    const parts = [point.emplacement, article(point)].filter(Boolean);
+    const times = point.times
+        ? `remplacé ${point.times > 1 ? `${fmt(point.times)} fois` : 'une fois'} (${fmt(point.bulbs)} ampoule${point.bulbs > 1 ? 's' : ''}), dernier le ${dateLabel(point.last)}`
+        : 'aucun remplacement dans la période et les filtres choisis';
+    box.replaceChildren(strong, ` · ${[...parts, times].join(' · ')}`);
+}
+
+function markerTitle(point) {
+    return [point.point, point.emplacement, article(point), point.times ? `remplacé ${fmt(point.times)} fois` : 'aucun remplacement'].filter(Boolean).join(' · ');
+}
+
+function renderMarkers(list, rotation, dark) {
+    const box = $('plan-markers');
+    // Los no cambiados debajo, los cambiados encima
+    const ordered = [...list].sort((a, b) => (a.times > 0) - (b.times > 0));
+    box.replaceChildren(...ordered.map(point => {
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = `plan-marker${point.times ? '' : ' idle'}${point.point === selected ? ' selected' : ''}`;
+        const position = P.markerPosition(point, rotation);
+        marker.style.left = `${position.left}%`;
+        marker.style.top = `${position.top}%`;
+        marker.style.setProperty('--marker-color', categoryColor(point.categorie, dark));
+        marker.dataset.code = point.point;
+        marker.title = markerTitle(point);
+        marker.setAttribute('aria-label', `Point ${markerTitle(point)}`);
+        if (point.times) marker.textContent = fmt(point.times);
+        return marker;
+    }));
+}
+
+function renderLegend(list, dark) {
+    const categories = [...new Set(list.filter(point => point.times).map(point => point.categorie || 'Autre'))].sort();
+    const items = categories.map(name => {
+        const item = document.createElement('span');
+        const dot = document.createElement('span');
+        dot.className = 'legend-dot';
+        dot.style.setProperty('--marker-color', categoryColor(name, dark));
+        item.append(dot, name);
+        return item;
+    });
+    const idle = document.createElement('span');
+    const dot = document.createElement('span');
+    dot.className = 'legend-dot idle';
+    idle.append(dot, 'Sans remplacement');
+    const note = document.createElement('span');
+    note.textContent = 'Le chiffre = nombre de remplacements';
+    $('plan-legend').replaceChildren(...items, idle, note);
+}
+
+function renderSummary(plan, summary) {
+    const box = $('plan-summary');
+    if (!summary.total) {
+        box.textContent = 'Aucun point placé sur ce plan dans l\'app.';
+        return;
+    }
+    const strong = document.createElement('strong');
+    strong.textContent = fmt(summary.replaced);
+    box.replaceChildren(strong, ` point${summary.replaced > 1 ? 's' : ''} remplacé${summary.replaced > 1 ? 's' : ''} sur ${fmt(summary.total)} · ${fmt(summary.times)} remplacement${summary.times > 1 ? 's' : ''} (${fmt(summary.bulbs)} ampoules)`);
+}
+
+function topRows(list, limit = Infinity) {
+    return list.filter(point => point.times).slice(0, limit)
+        .map(point => [point.point, point.emplacement || '', article(point), point.times, point.bulbs]);
+}
+
+const TOP_COLUMNS = ['Point', 'Emplacement', 'Article', 'Remplacements', 'Ampoules'];
+
+function renderTop(list) {
+    const rows = topRows(list, 10);
+    const card = $('plan-top-card');
+    card.hidden = rows.length === 0;
+    if (!rows.length) return;
+    $('plan-top-sub').textContent = rows.length < list.filter(point => point.times).length ? `Les ${rows.length} premiers` : '';
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    const head = document.createElement('tr');
+    TOP_COLUMNS.forEach((column, index) => {
+        const th = document.createElement('th');
+        th.textContent = column;
+        if (index > 2) th.className = 'num';
+        head.append(th);
+    });
+    const thead = document.createElement('thead');
+    thead.append(head);
+    const tbody = document.createElement('tbody');
+    rows.forEach(row => {
+        const tr = document.createElement('tr');
+        row.forEach((value, index) => {
+            const td = document.createElement('td');
+            td.textContent = index > 2 ? fmt(value) : value;
+            if (index > 2) td.className = 'num';
+            tr.append(td);
+        });
+        tbody.append(tr);
+    });
+    table.append(thead, tbody);
+    const scroll = document.createElement('div');
+    scroll.className = 'table-scroll';
+    scroll.append(table);
+    $('plan-top').replaceChildren(scroll);
+}
+
+function fillFloors(floors, points, stats) {
+    const select = $('plan-floor');
+    const options = floors.map(plan => {
+        const replaced = P.floorSummary(P.floorPoints(points, plan.etage, stats)).replaced;
+        return new Option(replaced ? `${plan.label} — ${fmt(replaced)} point${replaced > 1 ? 's' : ''} remplacé${replaced > 1 ? 's' : ''}` : plan.label, plan.floor);
+    });
+    select.replaceChildren(...options);
+    select.value = floor;
+}
+
+export async function refreshPlanView() {
+    if (currentView() !== 'plans') return;
+    const token = ++renderToken;
+    const ctx = context();
+    const reason = unavailableReason(ctx);
+    if (reason) {
+        status(reason);
+        $('plan-floor').replaceChildren();
+        hideFloor();
+        return;
+    }
+    if (!plans) status('Chargement de la liste des plans…');
+    const list = await loadPlans();
+    if (token !== renderToken) return;
+    if (!list) {
+        status(`Plans indisponibles (${plansError}).`);
+        hideFloor();
+        return;
+    }
+    const floors = P.planFloors(list);
+    if (!floors.length) {
+        status('Aucun plan dans le dossier des plans sur Google Drive.');
+        hideFloor();
+        return;
+    }
+    const points = ctx.points || [];
+    const stats = P.pointStats(ctx.records);
+    // El filtro Étage manda: al cambiarlo se abre ese piso
+    if (ctx.etageFilter !== lastEtageFilter) {
+        lastEtageFilter = ctx.etageFilter;
+        if (ctx.etageFilter) chosenByUser = false;
+    }
+    if (!chosenByUser || !floors.some(plan => plan.floor === floor)) floor = P.defaultFloor(floors, points, stats, ctx.etageFilter);
+    fillFloors(floors, points, stats);
+    const plan = floors.find(item => item.floor === floor);
+    const rotation = rotationFor(plan.etage);
+    currentList = P.floorPoints(points, plan.etage, stats);
+    renderSummary(plan, P.floorSummary(currentList));
+    // El plano es siempre un dibujo en blanco: los puntos llevan los colores del tema claro, también en oscuro
+    renderLegend(currentList, false);
+    renderTop(currentList);
+
+    const drawKey = `${plan.id}|${plan.updated || ''}|${rotation}`;
+    if (drawn !== drawKey) {
+        status(`Chargement du plan de l'${plan.label.toLowerCase()}…`);
+        $('plan-card').hidden = true;
+        try {
+            const bitmap = await planBitmap(plan);
+            if (token !== renderToken) return;
+            drawPlan($('plan-canvas'), bitmap, rotation);
+            $('plan-canvas').setAttribute('aria-label', `Plan de l'${plan.label.toLowerCase()}`);
+            drawn = drawKey;
+            setZoom(1);
+        } catch (error) {
+            if (token !== renderToken) return;
+            status(`Plan indisponible (${error.message}).`);
+            return;
+        }
+    }
+    status(points.length ? '' : 'Aucun point reçu de la feuille : placez les points dans l\'app (Plan de l\'étage).');
+    $('plan-card').hidden = false;
+    renderMarkers(currentList, rotation, false);
+    if (!currentList.some(point => point.point === selected)) selected = '';
+    showDetail(selected);
+}
+
+// ---------- Zoom y desplazamiento ----------
+
+function setZoom(value) {
+    const viewport = $('plan-viewport');
+    const sheet = $('plan-sheet');
+    const next = Math.min(ZOOM_MAX, Math.max(1, value));
+    // Lo que estaba en el centro sigue en el centro
+    const cx = (viewport.scrollLeft + viewport.clientWidth / 2) / (sheet.offsetWidth || 1);
+    const cy = (viewport.scrollTop + viewport.clientHeight / 2) / (sheet.offsetHeight || 1);
+    zoom = next;
+    sheet.style.width = `${zoom * 100}%`;
+    viewport.classList.toggle('zoomed', zoom > 1);
+    viewport.scrollLeft = cx * sheet.offsetWidth - viewport.clientWidth / 2;
+    viewport.scrollTop = cy * sheet.offsetHeight - viewport.clientHeight / 2;
+    $('plan-zoom-out').disabled = zoom <= 1;
+    $('plan-zoom-fit').disabled = zoom <= 1;
+    $('plan-zoom-in').disabled = zoom >= ZOOM_MAX;
+}
+
+// Con el ratón, arrastrar el plano ampliado (en el teléfono se desplaza con el dedo, como cualquier página)
+function bindDrag() {
+    const viewport = $('plan-viewport');
+    let drag = null;
+    viewport.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'mouse' || zoom <= 1 || event.target.closest('.plan-marker')) return;
+        drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+        viewport.classList.add('dragging');
+        viewport.setPointerCapture(event.pointerId);
+    });
+    viewport.addEventListener('pointermove', (event) => {
+        if (!drag) return;
+        viewport.scrollLeft = drag.left - (event.clientX - drag.x);
+        viewport.scrollTop = drag.top - (event.clientY - drag.y);
+    });
+    const end = () => {
+        drag = null;
+        viewport.classList.remove('dragging');
+    };
+    viewport.addEventListener('pointerup', end);
+    viewport.addEventListener('pointercancel', end);
+}
+
+// ---------- Archivo exportado ----------
+
+function drawMarkers(ctx, list, rotation, dark, width, height) {
+    const radius = Math.max(10, Math.round(width * 0.011));
+    const ordered = [...list].sort((a, b) => (a.times > 0) - (b.times > 0));
+    ordered.forEach(point => {
+        const position = P.markerPosition(point, rotation);
+        const x = (position.left / 100) * width;
+        const y = (position.top / 100) * height;
+        ctx.beginPath();
+        if (!point.times) {
+            ctx.arc(x, y, Math.max(3, radius * 0.35), 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#8b94a3';
+            ctx.stroke();
+            return;
+        }
+        const text = fmt(point.times);
+        ctx.font = `700 ${Math.round(radius * 1.05)}px Outfit, system-ui, sans-serif`;
+        const w = Math.max(radius * 2, ctx.measureText(text).width + radius * 0.9);
+        const left = x - w / 2;
+        ctx.moveTo(left + radius, y - radius);
+        ctx.arcTo(left + w, y - radius, left + w, y + radius, radius);
+        ctx.arcTo(left + w, y + radius, left, y + radius, radius);
+        ctx.arcTo(left, y + radius, left, y - radius, radius);
+        ctx.arcTo(left, y - radius, left + w, y - radius, radius);
+        ctx.closePath();
+        ctx.fillStyle = categoryColor(point.categorie, dark);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 3;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y + 1);
+    });
+}
+
+// Tarjetas para el archivo HTML: un plano por piso con puntos cambiados en la selección, con sus puntos
+// marcados y la tabla de esos puntos. onProgress(hecho, total). Sin acceso a los planos: { cards: [], reason }.
+export async function exportPlanCards(onProgress = () => {}) {
+    const ctx = context();
+    const reason = unavailableReason(ctx);
+    if (reason) return { cards: [], reason };
+    const list = await loadPlans();
+    if (!list) return { cards: [], reason: plansError };
+    const points = ctx.points || [];
+    const stats = P.pointStats(ctx.records);
+    const floors = P.planFloors(list)
+        .map(plan => ({ plan, items: P.floorPoints(points, plan.etage, stats) }))
+        .filter(({ items }) => items.some(point => point.times));
+    const cards = [];
+    for (const [index, { plan, items }] of floors.entries()) {
+        onProgress(index, floors.length);
+        try {
+            const rotation = rotationFor(plan.etage);
+            const canvas = document.createElement('canvas');
+            const draw = drawPlan(canvas, await planBitmap(plan), rotation, EXPORT_WIDTH);
+            drawMarkers(draw, items, rotation, false, canvas.width, canvas.height);
+            const summary = P.floorSummary(items);
+            cards.push({
+                title: plan.label,
+                sub: `${fmt(summary.replaced)} point${summary.replaced > 1 ? 's' : ''} remplacé${summary.replaced > 1 ? 's' : ''} sur ${fmt(summary.total)} · ${fmt(summary.times)} remplacements (${fmt(summary.bulbs)} ampoules) · le chiffre sur chaque point = nombre de remplacements`,
+                image: canvas.toDataURL('image/jpeg', 0.85),
+                alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
+                wide: true,
+                table: { columns: TOP_COLUMNS, rows: topRows(items) }
+            });
+        } catch (error) {
+            console.warn(`Plan ${plan.label} non exporté :`, error);
+        }
+    }
+    onProgress(floors.length, floors.length);
+    return { cards, reason: '' };
+}
