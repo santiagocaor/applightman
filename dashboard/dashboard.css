@@ -582,6 +582,61 @@ button:focus-visible,
     gap: 0.9rem;
 }
 
+/* ============ Secciones del informe y navegación entre ellas ============ */
+.section-nav {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0 0 1rem;
+    padding: 0.3rem;
+    overflow-x: auto;
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    scrollbar-width: none;
+}
+
+.section-nav::-webkit-scrollbar { display: none; }
+
+.section-nav a {
+    flex-shrink: 0;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    color: var(--text-2);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.section-nav a:hover { background: var(--surface-2); color: var(--text); }
+
+.section-nav a[aria-current="true"] { background: var(--primary-soft); color: var(--text); }
+
+/* Al saltar a una sección, el título no queda tapado por la barra fija */
+.report-section { scroll-margin-top: 4.5rem; }
+
+.report-section + .report-section { margin-top: 1.75rem; }
+
+.section-head {
+    margin: 0 0 0.75rem;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--primary);
+}
+
+.section-title {
+    margin: 0;
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+}
+
+.section-desc {
+    margin: 0.15rem 0 0;
+    color: var(--text-3);
+    font-size: 0.85rem;
+}
+
 .card {
     min-width: 0;
     padding: 1rem;
@@ -602,7 +657,8 @@ button:focus-visible,
     margin-bottom: 0.75rem;
 }
 
-.card-header h2 {
+.card-header h2,
+.card-header h3 {
     margin: 0;
     font-size: 1rem;
 }
@@ -635,6 +691,21 @@ button:focus-visible,
 .chart-box {
     position: relative;
     width: 100%;
+}
+
+/* Selectores de las gráficas de evolución (locataire, étage, article) */
+.card-picks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 0.5rem 0.75rem;
+    max-width: 640px;
+    margin-bottom: 0.75rem;
+}
+
+.card-note {
+    margin: 0.5rem 0 0;
+    color: var(--text-3);
+    font-size: 0.8rem;
 }
 
 .chart-empty {
@@ -901,8 +972,29 @@ button:focus-visible,
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 }
 
+/* En pantalla ancha la barra de secciones queda arriba al desplazarse (en el teléfono ya lo está la de filtros) */
+@media (min-width: 860px) {
+    .section-nav {
+        position: sticky;
+        top: 0.6rem;
+        z-index: 10;
+        width: fit-content;
+        max-width: 100%;
+    }
+}
+
 /* ============ Papel: solo el informe, en claro, como un documento ============ */
 @media print {
+    /* Las gráficas que vienen de Statistiques solo se ven en pantalla: el informe sigue en 2 páginas */
+    .screen-only,
+    .section-nav,
+    .section-head { display: none !important; }
+
+    /* En papel el informe sigue como antes: una sola cuadrícula seguida y el ranking de pisos a lo ancho */
+    .report-section + .report-section { margin-top: 0.55rem; }
+
+    .card.print-wide { grid-column: 1 / -1; }
+
     @page { size: A4; margin: 12mm; }
 
     :root { color-scheme: light; }
@@ -999,7 +1091,8 @@ button:focus-visible,
 
     .card-header { margin-bottom: 0.3rem; }
 
-    .card-header h2 { font-size: 0.9rem; }
+    .card-header h2,
+    .card-header h3 { font-size: 0.9rem; }
 
     /* La tabla entra entera en la página: letra más pequeña y textos que pasan a la línea siguiente */
     .table-scroll { overflow: visible; }

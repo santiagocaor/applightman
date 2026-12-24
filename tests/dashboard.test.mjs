@@ -202,3 +202,33 @@ test('filtros de zona y de punto', () => {
     assert.deepEqual(options.zone, ['Z2', 'Z24']);
     assert.deepEqual(options.point, ['10-Z2-01', '10-Z24-05', '10-Z24-07']);
 });
+
+test('bons y tournées distintos por mes y en toda la ventana', () => {
+    const records = D.prepareRecords([
+        rec({ num_tache: 'T1', date: '2026-10-05' }), rec({ num_tache: 'T1', date: '2026-10-06' }),
+        rec({ num_tache: 'T1', date: '2026-11-02' }), rec({ tache: 'Bon de travail', num_bon: 'B1', date: '2026-11-03' }),
+        rec({ tache: 'Bon de travail', num_bon: 'b1', date: '2026-11-04' }), rec({ num_tache: 'T9', date: '2026-01-04' })
+    ]);
+    assert.deepEqual(D.monthlyDocuments(records, ['2026-10', '2026-11']), {
+        rows: [{ month: '2026-10', bons: 0, tournees: 1 }, { month: '2026-11', bons: 1, tournees: 1 }],
+        // La tournée T1 aparece en dos meses pero es un solo documento; T9 queda fuera de la ventana
+        totalBons: 1,
+        totalTournees: 1
+    });
+});
+
+test('evolución de un elemento elegido: serie por mes, lista por nombre y elección por defecto', () => {
+    const records = D.prepareRecords([
+        rec({ locataire: 'Locataire B', quantite: 2, date: '2026-10-05' }), rec({ locataire: 'Locataire B', quantite: 3, date: '2026-10-09' }),
+        rec({ locataire: 'Locataire A', quantite: 1, date: '2026-11-05' }), rec({ locataire: '', quantite: 4, date: '2026-11-06' })
+    ]);
+    const keyOf = (record) => record.locataire || 'Non assigné';
+    assert.deepEqual(D.monthlyFor(records, ['2026-10', '2026-11'], keyOf, 'Locataire B'), [5, 0]);
+    const choices = D.choiceList(records, keyOf);
+    assert.deepEqual(choices.map(choice => choice.key), ['Locataire A', 'Locataire B', 'Non assigné']);
+    // Sin elección guardada (o con una que ya no existe) se toma el más usado
+    assert.equal(D.pickChoice(choices, ''), 'Locataire B');
+    assert.equal(D.pickChoice(choices, 'Locataire Z'), 'Locataire B');
+    assert.equal(D.pickChoice(choices, 'Locataire A'), 'Locataire A');
+    assert.equal(D.pickChoice([], 'x'), '');
+});
