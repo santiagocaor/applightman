@@ -724,6 +724,36 @@ button:focus-visible,
     background: var(--marker-color);
 }
 
+/* Totales del piso: categoría con su subtotal, sus descripciones debajo y el total */
+.plan-table-title {
+    margin: 1.1rem 0 0.35rem;
+    color: var(--text-2);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.plan-table-title:first-child { margin-top: 0.2rem; }
+
+.plan-table-note { margin: -0.2rem 0 0.35rem; }
+
+.plan-totals th[scope="row"] { font-weight: 400; }
+
+.plan-totals th[scope="row"] .legend-dot { display: inline-block; width: 9px; height: 9px; margin-right: 0.45rem; }
+
+.plan-totals .row-group { background: var(--surface-2); }
+
+.plan-totals .row-group th,
+.plan-totals .row-group td,
+.plan-totals .row-total th,
+.plan-totals .row-total td { font-weight: 700; }
+
+.plan-totals .row-sub th[scope="row"] { padding-left: 1.6rem; }
+
+.plan-totals .row-total th,
+.plan-totals .row-total td { border-top: 1px solid var(--hairline); }
+
 .legend-dot.idle {
     width: 8px;
     height: 8px;

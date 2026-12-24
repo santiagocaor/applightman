@@ -34,7 +34,12 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         // El selector solo lleva el nombre del piso; la tabla muestra todos los puntos del piso
         assert.deepEqual(await page.locator('#plan-floor option').allTextContents(), ['Étage 7', 'Étage 9']);
         assert.equal(await page.textContent('#plan-summary'), '');
-        assert.deepEqual(await page.locator('#plan-top tbody td:first-child').allTextContents(), ['7-Z1-1', '7-Z1-2', '7-Z1-3']);
+        // Totales por catégorie y por description (con su subtotal), luego todos los puntos del piso
+        assert.deepEqual(await page.locator('#plan-top .plan-table-title').allTextContents(), ['Par catégorie', 'Par description', 'Par point']);
+        const tables = page.locator('#plan-top table');
+        assert.deepEqual(await tables.nth(0).locator('tbody tr').allInnerTexts(), ['LED\t2\t0\t2\t4', 'Halogène\t1\t0\t1\t2', 'Total\t3\t0\t3\t6']);
+        assert.deepEqual(await tables.nth(1).locator('tbody tr.row-sub th').allTextContents(), ['LED A19', 'LED A19']);
+        assert.deepEqual(await tables.nth(2).locator('tbody th').allTextContents(), ['7-Z1-1', '7-Z1-2', '7-Z1-3']);
         await page.click('.plan-marker[data-code="7-Z1-1"]');
         // Ficha del punto como en la app: código, categoría, artículo y su historial
         assert.equal(await page.textContent('#plan-point .pc-code'), '7-Z1-1');
@@ -57,6 +62,8 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         fs.unlinkSync(file);
         assert.match(html, /Vue des plans/);
         assert.equal((html.match(/data:image\/jpeg/g) || []).length, 1);
+        assert.match(html, /<h4>Par catégorie<\/h4>.*<h4>Par description<\/h4>.*<h4>Par point<\/h4>/s);
+        assert.match(html, /<tr class="group"><th scope="row">LED<\/th>/);
         assert.ok(!html.includes(SHEET_A));
         assert.equal(await page.$eval('#view-report', element => element.hidden), true);
         assert.match(await page.textContent('#export-btn'), /Exporter en HTML/);

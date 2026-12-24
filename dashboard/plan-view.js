@@ -397,39 +397,84 @@ function topRows(list) {
 }
 
 const TOP_COLUMNS = ['Point', 'Emplacement', 'Article', 'Remplacements', 'Ampoules'];
+const TOTAL_COLUMNS = ['Points', 'Lumières', 'Remplacements', 'Ampoules'];
 
-function renderTop(list) {
-    const rows = topRows(list);
-    const card = $('plan-top-card');
-    card.hidden = rows.length === 0;
-    if (!rows.length) return;
-    const table = document.createElement('table');
-    table.className = 'data-table';
-    const head = document.createElement('tr');
-    TOP_COLUMNS.forEach((column, index) => {
-        const th = document.createElement('th');
-        th.textContent = column;
-        if (index > 2) th.className = 'num';
+// Tablas de totales del piso (como « Inventaire par étage » en la app). Cada fila: { cells, kind, category }
+// kind: '' fila simple · 'group' categoría con su subtotal · 'sub' descripción dentro de la categoría · 'total'
+function totalTables(list) {
+    const totals = P.floorTotals(list);
+    const numbers = row => [row.points, row.lights, row.times, row.bulbs];
+    const totalRow = { cells: ['Total', ...numbers(totals.total)], kind: 'total' };
+    return [
+        {
+            title: 'Par catégorie',
+            columns: ['Catégorie', ...TOTAL_COLUMNS],
+            rows: [...totals.categories.map(c => ({ cells: [c.name, ...numbers(c)], kind: '', category: c.name })), totalRow]
+        },
+        {
+            title: 'Par description',
+            columns: ['Description', ...TOTAL_COLUMNS],
+            rows: [
+                ...totals.categories.flatMap(c => [
+                    { cells: [c.name, ...numbers(c)], kind: 'group', category: c.name },
+                    ...c.descriptions.map(d => ({ cells: [d.name, ...numbers(d)], kind: 'sub' }))
+                ]),
+                totalRow
+            ]
+        },
+        {
+            title: 'Par point',
+            note: 'Tous les points de l\'étage, du plus remplacé au moins remplacé',
+            columns: TOP_COLUMNS,
+            numeric: 3,
+            rows: topRows(list).map(cells => ({ cells, kind: '' }))
+        }
+    ];
+}
+
+function tableElement(table) {
+    const firstNumber = table.numeric || 1;
+    const element = el('table', 'data-table plan-totals');
+    const head = el('tr', '');
+    table.columns.forEach((column, index) => {
+        const th = el('th', index >= firstNumber ? 'num' : '', column);
+        th.scope = 'col';
         head.append(th);
     });
-    const thead = document.createElement('thead');
-    thead.append(head);
-    const tbody = document.createElement('tbody');
-    rows.forEach(row => {
-        const tr = document.createElement('tr');
-        row.forEach((value, index) => {
-            const td = document.createElement('td');
-            td.textContent = index > 2 ? fmt(value) : value;
-            if (index > 2) td.className = 'num';
-            tr.append(td);
+    const body = el('tbody', '');
+    table.rows.forEach(row => {
+        const tr = el('tr', row.kind ? `row-${row.kind}` : '');
+        row.cells.forEach((value, index) => {
+            if (index >= firstNumber) {
+                tr.append(el('td', 'num', fmt(value)));
+                return;
+            }
+            const cell = el(index === 0 ? 'th' : 'td', '');
+            if (index === 0) cell.scope = 'row';
+            if (index === 0 && row.category) {
+                const dot = el('span', 'legend-dot');
+                dot.style.setProperty('--marker-color', categoryColor(row.category, Boolean(context().dark)));
+                dot.setAttribute('aria-hidden', 'true');
+                cell.append(dot);
+            }
+            cell.append(String(value));
+            tr.append(cell);
         });
-        tbody.append(tr);
+        body.append(tr);
     });
-    table.append(thead, tbody);
-    const scroll = document.createElement('div');
-    scroll.className = 'table-scroll';
-    scroll.append(table);
-    $('plan-top').replaceChildren(scroll);
+    element.append(el('thead', '', head), body);
+    return el('div', 'table-scroll', element);
+}
+
+function renderTop(list) {
+    const card = $('plan-top-card');
+    card.hidden = list.length === 0;
+    if (!list.length) return;
+    $('plan-top').replaceChildren(...totalTables(list).flatMap(table => [
+        el('h4', 'plan-table-title', table.title),
+        table.note ? el('p', 'card-sub plan-table-note', table.note) : null,
+        tableElement(table)
+    ].filter(Boolean)));
 }
 
 function fillFloors(floors) {
@@ -619,7 +664,12 @@ export async function exportPlanCards(onProgress = () => {}) {
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
-                table: { columns: TOP_COLUMNS, rows: topRows(items) }
+                tables: totalTables(items).map(table => ({
+                    title: table.title,
+                    columns: table.columns,
+                    numeric: table.numeric || 1,
+                    rows: table.rows.map(row => ({ cells: row.cells, kind: row.kind }))
+                }))
             });
         } catch (error) {
             console.warn(`Plan ${plan.label} non exporté :`, error);

@@ -12,13 +12,24 @@ const escape = (value) => String(value ?? '')
 // Solo imágenes incrustadas (data:image/...): el archivo no carga nada de internet
 const safeImage = (src) => (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(String(src || '')) ? src : '');
 
-function tableHtml(table) {
-    if (!table || !Array.isArray(table.rows) || table.rows.length === 0) return '';
-    const head = table.columns.map(column => `<th scope="col">${escape(column)}</th>`).join('');
-    const body = table.rows.map(row => `<tr>${row.map((cell, i) => (i === 0
-        ? `<th scope="row">${escape(cell)}</th>`
-        : `<td>${escape(typeof cell === 'number' ? cell.toLocaleString('fr-CA') : cell)}</td>`)).join('')}</tr>`).join('');
-    return `<details class="figures"><summary>Voir les chiffres</summary><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></details>`;
+// Una tabla: filas como lista de celdas, o { cells, kind } (kind: group · sub · total, para los totales)
+function tableBody(table) {
+    const firstNumber = table.numeric || 1;
+    const head = table.columns.map((column, i) => `<th scope="col"${i > 0 && i < firstNumber ? ' class="text"' : ''}>${escape(column)}</th>`).join('');
+    const body = table.rows.map(row => {
+        const cells = Array.isArray(row) ? row : row.cells;
+        const kind = Array.isArray(row) ? '' : String(row.kind || '').replace(/[^a-z]/g, '');
+        return `<tr${kind ? ` class="${kind}"` : ''}>${cells.map((cell, i) => (i === 0
+            ? `<th scope="row">${escape(cell)}</th>`
+            : `<td${i < firstNumber ? ' class="text"' : ''}>${escape(typeof cell === 'number' ? cell.toLocaleString('fr-CA') : cell)}</td>`)).join('')}</tr>`;
+    }).join('');
+    return `${table.title ? `<h4>${escape(table.title)}</h4>` : ''}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function tableHtml(card) {
+    const tables = (card.tables || [card.table]).filter(table => table && Array.isArray(table.rows) && table.rows.length);
+    if (!tables.length) return '';
+    return `<details class="figures"><summary>Voir les chiffres</summary>${tables.map(tableBody).join('')}</details>`;
 }
 
 function cardHtml(card) {
@@ -29,7 +40,7 @@ function cardHtml(card) {
     return `<article class="card${card.wide ? ' wide' : ''}">
 <h3>${escape(card.title)}</h3>${card.sub ? `<p class="sub">${escape(card.sub)}</p>` : ''}${card.key ? `<p class="key"><span></span>${escape(card.key)}</p>` : ''}
 ${visual}
-${tableHtml(card.table)}
+${tableHtml(card)}
 </article>`;
 }
 
@@ -75,13 +86,18 @@ th,td{padding:5px 8px;border-bottom:1px solid #e4e7ec;text-align:left}
 td{text-align:right;font-variant-numeric:tabular-nums}
 thead th{color:#636c79;font-weight:600}
 thead th:not(:first-child){text-align:right}
+td.text,thead th.text{text-align:left}
+.figures h4{margin:14px 0 0;color:#636c79;font-size:.76rem;letter-spacing:.04em;text-transform:uppercase}
+tr.group{background:#f4f5f7}
+tr.group th,tr.group td,tr.total th,tr.total td{font-weight:700}
+tr.sub th{padding-left:22px;font-weight:400}
 footer{margin-top:24px;color:#636c79;font-size:.78rem}
 @media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-value.long{font-size:.95rem;white-space:normal}.grid{grid-template-columns:minmax(0,1fr)}h1{font-size:1.4rem}}
 @media print{body{background:#fff}.page{padding:0}.figures{display:none}.card,.kpi{border-color:#d4d7dd}}
 `;
 
 // report: { title, eyebrow, subtitle, meta, logo, kpis: [{ label, value, note }],
-//           sections: [{ title, cards: [{ title, sub, key, image, alt, wide, empty, table: { columns, rows } }] }] }
+//           sections: [{ title, cards: [{ title, sub, key, image, alt, wide, empty, table: { columns, rows } | tables: [{ title, columns, numeric, rows }] }] }] }
 export function buildReportHtml(report) {
     const logo = safeImage(report.logo);
     const sections = (report.sections || [])
