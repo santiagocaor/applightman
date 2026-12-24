@@ -492,7 +492,9 @@ function tableElement(table) {
     return el('div', 'table-scroll', element);
 }
 
-function renderTop(list) {
+// Solo los puntos con reemplazos en el período y con los filtros (como en el plano)
+function renderTop(all) {
+    const list = all.filter(point => point.times);
     const card = $('plan-top-card');
     card.hidden = list.length === 0;
     if (!list.length) return;
@@ -717,7 +719,7 @@ export async function exportPlanCards(onProgress = () => {}) {
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
-                tables: totalTables(items).map(table => ({
+                tables: totalTables(items.filter(point => point.times)).map(table => ({
                     title: table.title,
                     columns: table.columns,
                     rows: table.rows.map(row => ({ cells: row.cells, kind: row.kind }))

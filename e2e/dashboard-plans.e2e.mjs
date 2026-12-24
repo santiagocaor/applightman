@@ -38,7 +38,7 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.deepEqual(await page.locator('#plan-top .plan-table-title').allTextContents(), ['Par catégorie', 'Par description']);
         assert.match(await page.textContent('.plans-note'), /remplacements faits depuis décembre 2026/);
         const tables = page.locator('#plan-top table');
-        assert.deepEqual(await tables.nth(0).locator('tbody tr').allInnerTexts(), ['LED\t2\t0\t2\t4', 'Halogène\t1\t0\t1\t2', 'Total\t3\t0\t3\t6']);
+        assert.deepEqual(await tables.nth(0).locator('tbody tr').allInnerTexts(), ['LED\t1\t0\t2\t4', 'Halogène\t1\t0\t1\t2', 'Total\t2\t0\t3\t6']);
         assert.deepEqual(await tables.nth(1).locator('tbody tr.row-sub th').allTextContents(), ['LED A19', 'LED A19']);
         assert.equal(await tables.count(), 2);
         await page.click('.plan-marker[data-code="7-Z1-1"]');

@@ -88,6 +88,9 @@ thead th{color:#636c79;font-weight:600}
 thead th:not(:first-child){text-align:right}
 td.text,thead th.text{text-align:left}
 .figures h4{margin:14px 0 0;color:#636c79;font-size:.76rem;letter-spacing:.04em;text-transform:uppercase}
+h4+table{table-layout:fixed}
+h4+table thead th:first-child{width:36%}
+h4+table th[scope=row]{overflow-wrap:anywhere}
 tr.group{background:#f4f5f7}
 tr.group th,tr.group td,tr.total th,tr.total td{font-weight:700}
 tr.sub th{padding-left:22px;font-weight:400}
