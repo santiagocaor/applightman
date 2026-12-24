@@ -744,7 +744,12 @@ button:focus-visible,
 
 .plan-table-title:first-child { margin-top: 0.2rem; }
 
-.plan-totals th[scope="row"] { font-weight: 400; }
+/* Las dos tablas con las mismas columnas: anchos fijos para que las cifras queden alineadas */
+.plan-totals { table-layout: fixed; width: 100%; min-width: 520px; }
+
+.plan-totals thead th:first-child { width: 36%; }
+
+.plan-totals th[scope="row"] { font-weight: 400; overflow-wrap: anywhere; }
 
 .plan-totals th[scope="row"] .legend-dot { display: inline-block; width: 9px; height: 9px; margin-right: 0.45rem; }
 
