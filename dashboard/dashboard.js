@@ -397,14 +397,24 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
     const text = token('--text-2');
     const grid = token('--hairline');
     const surface = token('--surface');
-    // Eje de valores sin cifras ni cuadrícula: cada barra y cada punto ya llevan su cifra
-    const valueAxis = {
-        beginAtZero: true,
-        grace: '12%',
-        grid: { display: false },
-        border: { display: false },
-        ticks: { display: false }
-    };
+    // Gráficas verticales: eje Y con sus valores y líneas horizontales suaves (5 como mucho).
+    // Barras horizontales: sin eje de valores, cada barra lleva su cifra.
+    const valueAxis = horizontal
+        ? { beginAtZero: true, grace: '12%', grid: { display: false }, border: { display: false }, ticks: { display: false } }
+        : {
+            beginAtZero: true,
+            grace: '12%',
+            grid: { color: grid, drawTicks: false },
+            border: { display: false },
+            ticks: {
+                color: token('--text-3'),
+                font: { family: 'Outfit', size: state.printing ? 9 : 11 },
+                padding: 8,
+                precision: 0,
+                maxTicksLimit: 5,
+                callback: (value) => fmt(value)
+            }
+        };
     const categoryAxis = {
         grid: { display: false },
         border: { color: grid },
@@ -490,13 +500,6 @@ function setHorizontalHeight(key, rows) {
     $(`c-${key}`).parentElement.style.height = `${Math.max(1, rows) * 32 + 34}px`;
 }
 
-// Líneas horizontales suaves de guía (sin cifras: cada columna ya lleva la suya)
-function withGuides(options) {
-    options.scales.y.grid = { display: true, color: token('--hairline'), drawTicks: false };
-    options.scales.y.ticks = { ...options.scales.y.ticks, maxTicksLimit: 5 };
-    return options;
-}
-
 function barDataset(values, colors) {
     const dark = isDark();
     return {
@@ -516,7 +519,7 @@ function renderMonthly(filtered, months) {
     const neutral = neutralColors(isDark());
     // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
     const colors = peakColors(series.map(item => item.bulbs), neutral);
-    const options = withGuides(baseOptions());
+    const options = baseOptions();
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
     drawChart('monthly', {
         type: 'bar',
@@ -675,7 +678,7 @@ function renderTasks(filtered, months) {
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
     // Columnas agrupadas: cada tipo de tarea parte de cero, así se compara mes a mes;
     // el total del mes va en el globo
-    const options = withGuides(baseOptions());
+    const options = baseOptions();
     options.plugins.legend = legendOptions();
     options.plugins.legend.labels.pointStyle = 'rect';
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
@@ -779,7 +782,7 @@ function renderLocataires(current) {
         return;
     }
     box.style.height = '';
-    const options = withGuides(baseOptions());
+    const options = baseOptions();
     options.plugins.tooltip.callbacks.title = (items) => rows[items[0].dataIndex].label;
     options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: 'Outfit', size: 11 } };
     const dataset = barDataset(rows.map(row => row.value), rows.map(colorOf));
