@@ -855,33 +855,41 @@ button:focus-visible,
     .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
 }
 
-/* Plano y ficha del punto: lado a lado en pantalla ancha, la ficha debajo en el teléfono */
-.plan-layout { display: grid; gap: 1rem; }
-
-@media (min-width: 1100px) {
-    .plan-layout { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
-
-    .plan-point { position: sticky; top: 4.5rem; max-height: min(72vh, 900px); overflow-y: auto; }
-}
-
-/* Ficha del punto: la misma de la app (sobria, solo la categoría lleva color) */
+/* Ficha del punto: la misma de la app (sobria, solo la categoría lleva color), flotando junto al punto;
+   el plano usa todo el ancho */
 .plan-point {
     --pc-accent: var(--primary);
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    width: min(290px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
     padding: 1rem 1.1rem;
     border: 1px solid var(--hairline);
     border-radius: 14px;
     background: var(--surface);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
-.plan-point-hint {
-    display: flex;
-    gap: 0.5rem;
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.85rem;
-}
+.plan-point[hidden] { display: none; }
 
-.plan-point-hint .material-symbols-rounded { font-size: 20px; }
+/* Teléfono: la ficha sube desde abajo de la pantalla */
+@media (max-width: 600px) {
+    .plan-point {
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        width: auto;
+        max-height: 62vh;
+        border-radius: 18px 18px 0 0;
+        box-shadow: 0 -10px 30px -6px rgba(0, 0, 0, 0.35);
+    }
+}
 
 .pc-head { display: flex; align-items: center; gap: 0.5rem; }
 

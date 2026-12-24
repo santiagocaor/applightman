@@ -32,6 +32,8 @@ let lastEtageFilter = null;
 let zoom = 1;
 let drawn = '';
 let selected = '';
+// Se arrastró el plano: ese clic no cierra la ficha
+let dragMoved = false;
 let renderToken = 0;
 // Los planos ya leídos, para no volver a convertirlos al cambiar de piso (los dos últimos)
 const bitmaps = new Map();
@@ -90,12 +92,18 @@ export function initPlanView(getContext) {
         marker.classList.add('selected');
         showDetail(marker.dataset.code);
     });
+    // La ficha se cierra con la X, con Échap o tocando el plano fuera de un punto (sin arrastrar)
     $('plan-point').addEventListener('click', (event) => {
-        if (!event.target.closest('[data-action="close"]')) return;
-        selected = '';
-        $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
-        showDetail('');
+        if (event.target.closest('[data-action="close"]')) closeDetail();
     });
+    $('plan-viewport').addEventListener('click', (event) => {
+        if (!event.target.closest('.plan-marker') && !dragMoved) closeDetail();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && selected && currentView() === 'plans') closeDetail();
+    });
+    $('plan-viewport').addEventListener('scroll', () => placeDetail());
+    window.addEventListener('resize', () => placeDetail());
     bindDrag();
     let saved = '';
     try { saved = sessionStorage.getItem(VIEW_KEY) || ''; } catch { /* sin almacenamiento */ }
@@ -299,20 +307,50 @@ function icon(name) {
     return node;
 }
 
+function closeDetail() {
+    selected = '';
+    $('plan-markers').querySelectorAll('.plan-marker.selected').forEach(item => item.classList.remove('selected'));
+    showDetail('');
+}
+
+// Coloca la ficha flotante junto a su punto, dentro del marco del plano (a la derecha si cabe, si no a la
+// izquierda). En el teléfono la ficha sube desde abajo de la pantalla (CSS) y no se coloca.
+function placeDetail() {
+    const box = $('plan-point');
+    if (box.hidden || !selected) return;
+    const marker = [...$('plan-markers').children].find(item => item.dataset.code === selected);
+    if (!marker || getComputedStyle(box).position === 'fixed') {
+        box.style.left = '';
+        box.style.top = '';
+        return;
+    }
+    const area = box.parentElement.getBoundingClientRect();
+    const dot = marker.getBoundingClientRect();
+    const gap = 12;
+    const margin = 8;
+    const width = box.offsetWidth;
+    const height = box.offsetHeight;
+    let left = dot.right - area.left + gap;
+    if (left + width > area.width - margin) left = dot.left - area.left - gap - width;
+    left = Math.max(margin, Math.min(left, area.width - width - margin));
+    const top = Math.max(margin, Math.min(dot.top - area.top + dot.height / 2 - 40, area.height - height - margin));
+    box.style.left = `${Math.round(left)}px`;
+    box.style.top = `${Math.round(top)}px`;
+}
+
 // Ficha del punto elegido, como en la app: código, categoría, cantidad × artículo, emplacement e historial
 // de los reemplazos en el período y con los filtros del informe (y cuántos hay fuera)
 function showDetail(code) {
     const box = $('plan-point');
-    const point = currentList.find(item => item.point === code);
+    const point = currentList.find(item => item.point === code && item.times);
     if (!point) {
-        box.classList.remove('open');
-        box.replaceChildren(el('p', 'plan-point-hint', icon('touch_app'), 'Touchez un point du plan pour voir sa fiche et ses remplacements.'));
+        box.hidden = true;
+        box.replaceChildren();
         return;
     }
     const ctx = context();
     const history = P.pointHistory(ctx.records, point.point);
     const outside = P.pointHistory(ctx.allRecords, point.point).length - history.length;
-    box.classList.add('open');
     box.style.setProperty('--pc-accent', categoryColor(point.categorie, Boolean(ctx.dark)));
     const close = el('button', 'pc-close', icon('close'));
     close.type = 'button';
@@ -341,6 +379,9 @@ function showDetail(code) {
         items.length ? el('ol', 'pc-timeline', ...items) : el('p', 'pc-empty', 'Aucun remplacement dans la période et les filtres choisis.'),
         outside > 0 ? el('p', 'pc-outside', `+ ${fmt(outside)} remplacement${outside > 1 ? 's' : ''} hors de la période ou des filtres choisis`) : null
     ].filter(Boolean));
+    box.hidden = false;
+    box.scrollTop = 0;
+    placeDetail();
 }
 
 function markerTitle(point) {
@@ -544,7 +585,7 @@ export async function refreshPlanView() {
     status(points.length ? '' : 'Aucun point reçu de la feuille : placez les points dans l\'app (Plan de l\'étage).');
     $('plan-card').hidden = false;
     renderMarkers(currentList, rotation, false);
-    if (!currentList.some(point => point.point === selected)) selected = '';
+    if (!currentList.some(point => point.point === selected && point.times)) selected = '';
     showDetail(selected);
 }
 
@@ -565,6 +606,7 @@ function setZoom(value, anchor = null) {
     viewport.classList.toggle('zoomed', zoom > 1);
     viewport.scrollLeft = fx * sheet.offsetWidth - ax;
     viewport.scrollTop = fy * sheet.offsetHeight - ay;
+    placeDetail();
     $('plan-zoom-out').disabled = zoom <= 1;
     $('plan-zoom-fit').disabled = zoom <= 1;
     $('plan-zoom-in').disabled = zoom >= ZOOM_MAX;
@@ -593,6 +635,7 @@ function bindDrag() {
 
     let drag = null;
     viewport.addEventListener('pointerdown', (event) => {
+        dragMoved = false;
         if (event.pointerType !== 'mouse' || event.button !== 0 || zoom <= 1 || event.target.closest('.plan-marker')) return;
         drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
         viewport.classList.add('dragging');
@@ -600,6 +643,7 @@ function bindDrag() {
     });
     viewport.addEventListener('pointermove', (event) => {
         if (!drag) return;
+        if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 4) dragMoved = true;
         viewport.scrollLeft = drag.left - (event.clientX - drag.x);
         viewport.scrollTop = drag.top - (event.clientY - drag.y);
     });

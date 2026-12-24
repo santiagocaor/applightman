@@ -47,8 +47,16 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await page.locator('#plan-point .pc-event').count(), 2);
         assert.doesNotMatch(await page.textContent('#plan-point'), /null|undefined/);
         assert.match(await page.textContent('#plan-point .pc-event'), /10 nov\. 2026.*Tournée.*118000001.*2 × LED A19/);
+        // La ficha flota sobre el plano, junto al punto
+        const frame = await page.locator('.plan-frame').boundingBox();
+        const card = await page.locator('#plan-point').boundingBox();
+        assert.ok(card.x >= frame.x && card.x + card.width <= frame.x + frame.width + 1 && card.y >= frame.y);
         await page.click('#plan-point .pc-close');
-        await page.waitForSelector('#plan-point .plan-point-hint');
+        assert.equal(await page.$eval('#plan-point', element => element.hidden), true);
+        // También se cierra con Échap
+        await page.click('.plan-marker[data-code="7-Z1-1"]');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.$eval('#plan-point', element => element.hidden), true);
 
         // Zoom: botón, Ctrl + rueda y doble clic; con el plano ampliado aparece la mano para arrastrarlo
         const sheetWidth = () => page.$eval('#plan-sheet', element => element.style.width || '100%');
