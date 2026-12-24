@@ -198,3 +198,20 @@ test('el menú de artículos sigue a la categoría elegida', () => {
     assert.deepEqual(D.articleOptions(records, 'LED').map(item => item.label), ['Ampoule LED']);
     assert.equal(D.articleOptions(records).length, 3);
 });
+
+test('el menú de pisos sigue al locataire elegido, según la hoja', () => {
+    const records = D.prepareRecords([
+        rec({ locataire: 'Locataire A', etage: '2' }),
+        rec({ locataire: 'Locataire A', etage: 'ASC. # 6' }),
+        rec({ locataire: 'Locataire B', etage: '9' }),
+        rec({ locataire: 'Locataire B', etage: '10' }),
+        rec({ locataire: 'Locataire C', etage: '7' })
+    ]);
+    const mapping = { 'locataire a ': ['2', '9', 'ASC. # 22'], 'Locataire B': ['10'] };
+    assert.deepEqual(D.etageOptions(records), ['2', '7', '9', '10', D.ELEVATOR_GROUP]);
+    // Los pisos de la hoja que tienen datos (las cabinas cuentan como « Ascenseurs »)
+    assert.deepEqual(D.etageOptions(records, 'Locataire A', mapping), ['2', '9', D.ELEVATOR_GROUP]);
+    assert.deepEqual(D.etageOptions(records, 'Locataire B', mapping), ['10']);
+    // Sin pisos en la hoja: los pisos donde el locataire tiene registros
+    assert.deepEqual(D.etageOptions(records, 'Locataire C', mapping), ['7']);
+});
