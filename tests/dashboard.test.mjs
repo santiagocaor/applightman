@@ -245,3 +245,23 @@ test('el informe en HTML lleva solo lo que se ve, escapado y sin enlaces externo
     assert.match(html, /<p class="key"><span><\/span>Le plus élevé<\/p>/);
     assert.equal(reportFileName('Rapport d\'éclairage — Tour: A/B — décembre 2026'), 'Rapport d\'eclairage - Tour- A-B - decembre 2026.html');
 });
+
+test('los meses incompletos se marcan: el primero si empieza después del día 1 y el mes en curso', () => {
+    const records = D.prepareRecords([rec({ date: '2026-06-08' }), rec({ date: '2026-07-15' }), rec({ date: '2026-12-02' })]);
+    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+    const partial = D.partialMonths(records, months, new Date(2026, 11, 23));
+    assert.equal(partial.get('2026-06'), 'partiel (à partir du 8)');
+    assert.equal(partial.get('2026-12'), "en cours (jusqu'au 23)");
+    assert.equal(partial.has('2026-07'), false);
+    // Fuera de los meses que se muestran, nada
+    assert.equal(D.partialMonths(records, ['2026-07'], new Date(2026, 11, 23)).size, 0);
+});
+
+test('LED no comparte el azul de « Le plus élevé » y la barra de un mes incompleto es más clara', async () => {
+    const { categoryColor, chartColors, partialShade } = await import('../dashboard/palette.js');
+    for (const dark of [false, true]) {
+        assert.notEqual(categoryColor('LED', dark), chartColors(dark).focus);
+    }
+    assert.equal(partialShade('#000000', '#ffffff'), '#8c8c8c');
+    assert.equal(partialShade('not-a-color', '#ffffff'), 'not-a-color');
+});
