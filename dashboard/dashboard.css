@@ -280,10 +280,14 @@ button:focus-visible,
     font: inherit;
     font-size: 0.88rem;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
 }
 
 .btn-ghost { color: var(--primary); }
+.btn-outline { border-color: var(--border); background: var(--surface); color: var(--primary); }
+.btn-outline:hover { background: var(--surface-2); }
+.btn:disabled { opacity: 0.6; cursor: progress; }
 .btn-ghost:hover { background: var(--surface-2); }
 .btn-primary { background: var(--primary); color: var(--surface); }
 .btn-primary:hover { filter: brightness(1.08); }
@@ -385,6 +389,7 @@ button:focus-visible,
 
 .header-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
 }

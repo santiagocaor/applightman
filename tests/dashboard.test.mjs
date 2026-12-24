@@ -215,3 +215,31 @@ test('el menú de pisos sigue al locataire elegido, según la hoja', () => {
     // Sin pisos en la hoja: los pisos donde el locataire tiene registros
     assert.deepEqual(D.etageOptions(records, 'Locataire C', mapping), ['7']);
 });
+
+test('el informe en HTML lleva solo lo que se ve, escapado y sin enlaces externos', async () => {
+    const { buildReportHtml, reportFileName } = await import('../dashboard/export.js');
+    const html = buildReportHtml({
+        title: 'Rapport d\'éclairage — novembre 2026',
+        subtitle: 'Tout le bâtiment',
+        meta: 'Source : application Lightman',
+        kpis: [{ label: 'Ampoules remplacées', value: '105', note: 'novembre 2026' }],
+        sections: [{
+            title: 'Répartition',
+            cards: [
+                { title: 'Ampoules par locataire', image: 'data:image/png;base64,iVBORw0KGgo=', table: { columns: ['Locataire', 'Ampoules'], rows: [['<b>Locataire A</b>', 1234]] } },
+                { title: 'Image externe', image: 'https://example.com/x.png' },
+                { title: 'Vide', image: '', table: { columns: ['A'], rows: [] } }
+            ]
+        }]
+    });
+    assert.ok(html.startsWith('<!DOCTYPE html>'));
+    assert.match(html, /<title>Rapport d&#39;éclairage — novembre 2026<\/title>/);
+    assert.match(html, /&lt;b&gt;Locataire A&lt;\/b&gt;/);
+    assert.ok(!html.includes('<b>Locataire A</b>'));
+    assert.match(html, /<td>1\s234<\/td>/);
+    assert.ok(html.includes('src="data:image/png;base64,iVBORw0KGgo="'));
+    // Nada que se cargue desde fuera: ni scripts ni imágenes remotas
+    assert.ok(!/<script|https?:\/\/(?!www\.w3)/i.test(html.replace(/xmlns="[^"]*"/g, '')));
+    assert.equal((html.match(/Aucune donnée/g) || []).length, 2);
+    assert.equal(reportFileName('Rapport d\'éclairage — Tour: A/B — décembre 2026'), 'Rapport d\'eclairage - Tour- A-B - decembre 2026.html');
+});
