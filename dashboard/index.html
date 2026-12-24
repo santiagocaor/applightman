@@ -123,55 +123,28 @@
                 <nav class="section-nav" id="section-nav" aria-label="Sections du rapport">
                     <a href="#sec-resume" aria-current="true">Vue d'ensemble</a>
                     <a href="#sec-tendances">Tendances</a>
-                    <a href="#sec-interventions">Interventions</a>
                     <a href="#sec-repartition">Répartition</a>
-                    <a href="#sec-suivi">Suivi détaillé</a>
+                    <a href="#sec-consultation">Consultation</a>
                 </nav>
 
                 <div class="report-section" id="sec-resume">
+                <!-- Las mismas 4 cifras que Statistiques en la app -->
                 <section class="kpis" aria-label="Indicateurs clés">
-                    <article class="kpi kpi-hero">
+                    <article class="kpi">
                         <div class="kpi-top">
                             <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">lightbulb</span></span>
                             <span class="kpi-label">Ampoules remplacées</span>
                         </div>
                         <span class="kpi-value" id="k-bulbs" data-value="0">–</span>
-                        <div class="kpi-bottom">
-                            <span class="kpi-delta" id="k-bulbs-delta"></span>
-                            <svg class="spark" id="s-bulbs" viewBox="0 0 112 36" aria-hidden="true"></svg>
-                        </div>
+                        <span class="kpi-note" id="k-bulbs-note"></span>
                     </article>
                     <article class="kpi">
                         <div class="kpi-top">
-                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></span>
-                            <span class="kpi-label">Bons de travail</span>
-                        </div>
-                        <span class="kpi-value" id="k-bons" data-value="0">–</span>
-                        <div class="kpi-bottom">
-                            <span class="kpi-delta" id="k-bons-delta"></span>
-                            <svg class="spark" id="s-bons" viewBox="0 0 112 36" aria-hidden="true"></svg>
-                        </div>
-                    </article>
-                    <article class="kpi">
-                        <div class="kpi-top">
-                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">route</span></span>
-                            <span class="kpi-label">Tournées</span>
-                        </div>
-                        <span class="kpi-value" id="k-tournees" data-value="0">–</span>
-                        <div class="kpi-bottom">
-                            <span class="kpi-delta" id="k-tournees-delta"></span>
-                            <svg class="spark" id="s-tournees" viewBox="0 0 112 36" aria-hidden="true"></svg>
-                        </div>
-                    </article>
-                    <article class="kpi">
-                        <div class="kpi-top">
-                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">insights</span></span>
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">bar_chart</span></span>
                             <span class="kpi-label">Moyenne mensuelle</span>
                         </div>
                         <span class="kpi-value" id="k-average" data-value="0">–</span>
-                        <div class="kpi-bottom">
-                            <span class="kpi-delta neutral" id="k-average-note"></span>
-                        </div>
+                        <span class="kpi-note" id="k-average-note"></span>
                     </article>
                     <article class="kpi">
                         <div class="kpi-top">
@@ -179,37 +152,31 @@
                             <span class="kpi-label">Étage le plus actif</span>
                         </div>
                         <span class="kpi-value kpi-value-text" id="k-etage">–</span>
-                        <div class="kpi-bottom kpi-bottom-stack">
-                            <span class="kpi-delta neutral" id="k-etage-note"></span>
-                            <span class="meter" aria-hidden="true"><span class="meter-fill" id="k-etage-meter"></span></span>
+                        <span class="kpi-note" id="k-etage-note"></span>
+                    </article>
+                    <article class="kpi">
+                        <div class="kpi-top">
+                            <span class="kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">star</span></span>
+                            <span class="kpi-label">Article le plus remplacé</span>
                         </div>
+                        <span class="kpi-value kpi-value-text" id="k-article">–</span>
+                        <span class="kpi-note" id="k-article-note"></span>
                     </article>
                 </section>
 
-                <section class="card highlights" aria-labelledby="highlights-title">
-                    <header class="card-header">
-                        <div>
-                            <h2 id="highlights-title"><span class="material-symbols-rounded" aria-hidden="true">auto_awesome</span> Faits marquants</h2>
-                            <p class="card-sub">Résumé automatique de la période</p>
-                        </div>
-                    </header>
-                    <ul class="highlight-list" id="highlights"></ul>
-                </section>
                 </div>
 
                 <section class="report-section" id="sec-tendances" aria-labelledby="sec-tendances-title">
                     <header class="section-head">
                         <h2 class="section-title" id="sec-tendances-title">Tendances</h2>
-                        <p class="section-desc">Évolution mois par mois des ampoules remplacées.</p>
                     </header>
                     <div class="grid">
                         <article class="card card-wide" data-chart="monthly">
                             <header class="card-header">
                                 <div>
                                     <h3>Ampoules remplacées par mois</h3>
-                                    <p class="card-sub" id="monthly-sub"></p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box" style="height: 260px"><canvas id="c-monthly" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
@@ -218,9 +185,8 @@
                             <header class="card-header">
                                 <div>
                                     <h3>Évolution mensuelle par catégorie</h3>
-                                    <p class="card-sub">Ampoules remplacées chaque mois, par type de lampe</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box" style="height: 250px"><canvas id="c-evolution" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
@@ -229,55 +195,22 @@
                             <header class="card-header">
                                 <div>
                                     <h3>Ampoules par mois, selon le type de tâche</h3>
-                                    <p class="card-sub">Bons de travail (demandes des locataires) et tournées (rondes)</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box" style="height: 240px"><canvas id="c-tasks" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
                         </article>
-                    </div>
-                </section>
-
-                <section class="report-section screen-only" id="sec-interventions" aria-labelledby="sec-interventions-title">
-                    <header class="section-head">
-                        <h2 class="section-title" id="sec-interventions-title">Interventions</h2>
-                        <p class="section-desc">Bons de travail et tournées : combien, quelle part du travail et quels jours.</p>
-                    </header>
-                    <div class="grid">
-                        <article class="card card-wide" data-chart="docs">
+                        <article class="card card-wide screen-only" data-chart="docs">
                             <header class="card-header">
                                 <div>
                                     <h3>Bons de travail et tournées réalisés par mois</h3>
-                                    <p class="card-sub">Nombre de documents · chaque numéro compte une fois, même s'il a plusieurs lignes</p>
+                                    <p class="card-sub">Nombre de documents</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box" style="height: 240px"><canvas id="c-docs" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
-                        </article>
-                        <article class="card" data-chart="taskshare">
-                            <header class="card-header">
-                                <div>
-                                    <h3>Part des bons de travail et des tournées</h3>
-                                    <p class="card-sub">Ampoules remplacées sur la période, en nombre et en %</p>
-                                </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
-                            </header>
-                            <div class="chart-box" style="height: 240px"><canvas id="c-taskshare" role="img"></canvas></div>
-                            <div class="table-box" hidden></div>
-                        </article>
-                        <article class="card" data-chart="weekday">
-                            <header class="card-header">
-                                <div>
-                                    <h3>Ampoules par jour de la semaine</h3>
-                                    <p class="card-sub">Du lundi au vendredi · le jour le plus chargé en bleu</p>
-                                </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
-                            </header>
-                            <div class="chart-box" style="height: 240px"><canvas id="c-weekday" role="img"></canvas></div>
-                            <div class="table-box" hidden></div>
-                            <p class="card-note" id="weekday-note" hidden></p>
                         </article>
                     </div>
                 </section>
@@ -285,27 +218,24 @@
                 <section class="report-section" id="sec-repartition" aria-labelledby="sec-repartition-title">
                     <header class="section-head">
                         <h2 class="section-title" id="sec-repartition-title">Répartition</h2>
-                        <p class="section-desc">Où et quoi : les ampoules remplacées sur la période, par catégorie, article, locataire et étage.</p>
                     </header>
                     <div class="grid">
                         <article class="card" data-chart="categorie">
                             <header class="card-header">
                                 <div>
                                     <h3>Ampoules par catégorie</h3>
-                                    <p class="card-sub">Type de lampe</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
-                            <div class="chart-box"><canvas id="c-categorie" role="img"></canvas></div>
+                            <div class="chart-box" style="height: 260px"><canvas id="c-categorie" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
                         </article>
                         <article class="card" data-chart="articles">
                             <header class="card-header">
                                 <div>
                                     <h3>Articles les plus remplacés</h3>
-                                    <p class="card-sub">Les 8 premiers, les autres regroupés</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box"><canvas id="c-articles" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
@@ -314,9 +244,8 @@
                             <header class="card-header">
                                 <div>
                                     <h3>Ampoules par locataire</h3>
-                                    <p class="card-sub">Le locataire le plus concerné en bleu</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box"><canvas id="c-locataire" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
@@ -325,9 +254,9 @@
                             <header class="card-header">
                                 <div>
                                     <h3>Étages les plus actifs</h3>
-                                    <p class="card-sub">Les 10 premiers, les autres regroupés · les cabines d'ascenseur comptent ensemble</p>
+                                    <p class="card-sub">Ascenseurs regroupés</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="chart-box"><canvas id="c-etage" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
@@ -335,19 +264,23 @@
                     </div>
                 </section>
 
-                <section class="report-section screen-only" id="sec-suivi" aria-labelledby="sec-suivi-title">
-                    <header class="section-head">
-                        <h2 class="section-title" id="sec-suivi-title">Suivi détaillé</h2>
-                        <p class="section-desc">Choisissez un locataire, un étage ou un article pour voir son évolution mois par mois.</p>
-                    </header>
+                <section class="report-section screen-only consult" id="sec-consultation" aria-labelledby="sec-consultation-title">
+                    <details class="consult-box" id="consult-box">
+                        <summary class="consult-summary">
+                            <span class="material-symbols-rounded" aria-hidden="true">manage_search</span>
+                            <span>
+                                <span class="section-title" id="sec-consultation-title">Consultation</span>
+                                <span class="section-desc">Hors rapport · par locataire ou par étage</span>
+                            </span>
+                            <span class="material-symbols-rounded consult-chevron" aria-hidden="true">expand_more</span>
+                        </summary>
                     <div class="grid">
                         <article class="card" data-chart="evo-locataire">
                             <header class="card-header">
                                 <div>
                                     <h3>Suivi d'un locataire</h3>
-                                    <p class="card-sub">Ampoules remplacées chaque mois</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="card-picks">
                                 <label class="field"><span>Locataire</span><select id="pick-locataire"></select></label>
@@ -359,9 +292,8 @@
                             <header class="card-header">
                                 <div>
                                     <h3>Suivi d'un étage</h3>
-                                    <p class="card-sub">Ampoules remplacées chaque mois · les cabines d'ascenseur comptent ensemble</p>
                                 </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
+                                <button type="button" class="table-toggle" aria-pressed="false" aria-label="Voir le tableau" title="Voir le tableau"><span class="material-symbols-rounded" aria-hidden="true">table_rows</span></button>
                             </header>
                             <div class="card-picks">
                                 <label class="field"><span>Étage</span><select id="pick-etage"></select></label>
@@ -369,22 +301,8 @@
                             <div class="chart-box" style="height: 240px"><canvas id="c-evo-etage" role="img"></canvas></div>
                             <div class="table-box" hidden></div>
                         </article>
-                        <article class="card card-wide" data-chart="evo-article">
-                            <header class="card-header">
-                                <div>
-                                    <h3>Suivi d'un article</h3>
-                                    <p class="card-sub">Ampoules remplacées chaque mois, avec une comparaison possible</p>
-                                </div>
-                                <button type="button" class="table-toggle" aria-pressed="false">Tableau</button>
-                            </header>
-                            <div class="card-picks">
-                                <label class="field"><span>Article</span><select id="pick-article-a"></select></label>
-                                <label class="field"><span>Comparer avec</span><select id="pick-article-b"></select></label>
-                            </div>
-                            <div class="chart-box" style="height: 240px"><canvas id="c-evo-article" role="img"></canvas></div>
-                            <div class="table-box" hidden></div>
-                        </article>
                     </div>
+                    </details>
                 </section>
 
 
