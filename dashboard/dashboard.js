@@ -2,6 +2,7 @@
 // Tablero de dirección: lee la hoja Registros (por Apps Script, con la misma configuración que la app),
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
+import { buildReportHtml, reportFileName } from './export.js';
 import { etageGroupKey, etageLabel } from '../js/utils.js';
 import { chartColors, categoryColor, taskTone, areaFill, hoverShade } from './palette.js';
 
@@ -48,7 +49,9 @@ const state = {
     // { locataire: [pisos] } de la pestaña Locataire de la hoja
     locataireEtages: {},
     // Al imprimir se dibuja sin animación: si no, el papel recoge las gráficas a medio dibujar
-    printing: false
+    printing: false,
+    // Al exportar en HTML: sin animación y en alta resolución (las gráficas se guardan como imágenes)
+    exporting: false
 };
 const charts = {};
 
@@ -290,7 +293,7 @@ function setNumber(element, value, digits = 0) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const from = Number(element.dataset.value || 0);
     element.dataset.value = String(value);
-    if (state.printing || reduced || from === value) {
+    if (state.printing || state.exporting || reduced || from === value) {
         element.textContent = fmt(value, digits);
         return;
     }
@@ -439,7 +442,7 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
         responsive: true,
         maintainAspectRatio: false,
         indexAxis: horizontal ? 'y' : 'x',
-        animation: state.printing ? false : { duration: 250 },
+        animation: state.printing || state.exporting ? false : { duration: 250 },
         // Al pasar el puntero o tocar: se resalta toda la columna (o la fila), con su cifra en el globo
         interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
         transitions: { active: { animation: { duration: 180 } } },
@@ -507,7 +510,9 @@ function drawChart(key, config, ariaLabel, table) {
         return;
     }
     const plugins = typeof ChartDataLabels === 'undefined' ? [] : [ChartDataLabels];
-    charts[key] = new Chart(canvas, { ...config, plugins: [...plugins, ...(config.plugins || [])] });
+    // Para el archivo HTML: el doble de píxeles, para que la imagen se vea nítida
+    const options = state.exporting ? { ...config.options, devicePixelRatio: 2 } : config.options;
+    charts[key] = new Chart(canvas, { ...config, options, plugins: [...plugins, ...(config.plugins || [])] });
 }
 
 // Altura de una gráfica de barras horizontales: una franja por fila más el eje
@@ -1040,6 +1045,105 @@ function bindSectionNav() {
     }));
 }
 
+// --- Exportar el informe en un archivo HTML ---------------------------------------------------------
+// Lo que se ve en pantalla (período y filtros elegidos), en claro, con las gráficas como imágenes. Fuera
+// quedan la consulta, el token, la URL de la hoja y los registros línea por línea.
+
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+
+async function imageDataUrl(path) {
+    try {
+        const response = await fetch(path);
+        if (!response.ok) return '';
+        const blob = await response.blob();
+        return await new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(blob);
+        });
+    } catch {
+        return '';
+    }
+}
+
+function collectReport() {
+    const text = (element) => (element && !element.hidden ? element.textContent.replace(/\s+/g, ' ').trim() : '');
+    const kpis = [...document.querySelectorAll('#sec-resume .kpi')].map(card => ({
+        label: text(card.querySelector('.kpi-label')),
+        value: text(card.querySelector('.kpi-value')),
+        note: text(card.querySelector('.kpi-note'))
+    }));
+    const sections = ['sec-tendances', 'sec-repartition'].map(id => {
+        const section = $(id);
+        return {
+            title: text(section.querySelector('.section-title')),
+            cards: [...section.querySelectorAll('[data-chart]')].map(card => {
+                const key = card.dataset.chart;
+                const canvas = $(`c-${key}`);
+                const chart = charts[key];
+                return {
+                    title: text(card.querySelector('h3')),
+                    sub: text(card.querySelector('.card-sub')),
+                    wide: card.classList.contains('card-wide'),
+                    image: chart && !canvas.hidden ? chart.toBase64Image('image/png', 1) : '',
+                    alt: canvas.getAttribute('aria-label') || '',
+                    empty: text(card.querySelector('.chart-empty')),
+                    table: state.tables[key]
+                };
+            })
+        };
+    });
+    return {
+        title: text($('page-title')),
+        documentTitle: document.title,
+        eyebrow: text($('eyebrow')),
+        subtitle: text($('page-subtitle')),
+        meta: text($('page-footer')),
+        kpis,
+        sections
+    };
+}
+
+function downloadFile(content, name) {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/html;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportHtml() {
+    if (!state.records.length) return;
+    const button = $('export-btn');
+    button.disabled = true;
+    const root = document.documentElement;
+    const themeBefore = root.dataset.theme;
+    // Las tarjetas que muestran su tabla vuelven a mostrar la gráfica mientras se exporta
+    const hiddenCharts = [...document.querySelectorAll('[data-chart] .chart-box[hidden]')];
+    hiddenCharts.forEach(box => { box.hidden = false; });
+    root.dataset.theme = 'light';
+    state.exporting = true;
+    try {
+        render();
+        await nextFrame();
+        await nextFrame();
+        const report = collectReport();
+        report.logo = await imageDataUrl('../assets/img/icon-192.png');
+        downloadFile(buildReportHtml(report), reportFileName(document.title));
+    } finally {
+        state.exporting = false;
+        hiddenCharts.forEach(box => { box.hidden = true; });
+        if (themeBefore === undefined) delete root.dataset.theme;
+        else root.dataset.theme = themeBefore;
+        render();
+        button.disabled = false;
+    }
+}
+
 // --- Vista de tabla de cada gráfica (la misma información, sin depender del color ni del tooltip) ---
 
 function refreshTableView(key) {
@@ -1210,6 +1314,7 @@ function bindUi() {
     });
 
     $('print-btn').addEventListener('click', () => window.print());
+    $('export-btn').addEventListener('click', exportHtml);
     // Se imprime siempre en claro: el papel es blanco
     let themeBeforePrint = null;
     window.addEventListener('beforeprint', () => {
