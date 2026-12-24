@@ -15,6 +15,19 @@ export function planFloors(plans) {
         .map(plan => ({ ...plan, label: `Étage ${plan.etage}` }));
 }
 
+// Reemplazos hechos en un punto colocado en un plano (activo): los que la pestaña de planos puede mostrar.
+// Las líneas sin punto (anteriores a los planos) o de puntos sin colocar quedan fuera. Cada uno lleva
+// planFloor, el piso del plano de su punto.
+export function planRecords(records, points) {
+    const floors = new Map();
+    (points || [])
+        .filter(point => point && point.point && isPointPlaced(point) && isPointActive(point))
+        .forEach(point => floors.set(code(point.point), pointFloor(point.etage)));
+    return (records || [])
+        .filter(record => floors.has(code(record.point)))
+        .map(record => ({ ...record, planFloor: floors.get(code(record.point)) }));
+}
+
 // Reemplazos de cada punto en los registros dados (ya filtrados por período y filtros):
 // código → { times (líneas), bulbs (ampoules), last (fecha "AAAA-MM-DD" más reciente) }
 export function pointStats(records) {

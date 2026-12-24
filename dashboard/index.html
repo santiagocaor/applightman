@@ -34,6 +34,8 @@
                 <span class="filters-count" id="filters-count" hidden></span>
             </button>
 
+            <p class="sidebar-plans-note">Les filtres des plans sont au-dessus du plan, dans l'onglet « Vue des plans ».</p>
+
             <form class="filters" id="filters-panel" autocomplete="off">
                 <p class="sidebar-title">Filtres</p>
                 <label class="field">
@@ -278,11 +280,27 @@
 
                 <!-- Planos: los puntos de cada piso, destacados los cambiados en el período y con los filtros -->
                 <section class="view-plans" id="view-plans" role="tabpanel" aria-labelledby="tab-plans" hidden>
-                    <div class="plans-toolbar">
-                        <label class="field plans-floor">
+                    <!-- Filtros propios de los planos (los de la izquierda son del informe y se ocultan aquí) -->
+                    <div class="plans-toolbar" role="group" aria-label="Filtres des plans">
+                        <label class="field plans-filter">
+                            <span>Période</span>
+                            <select id="plan-period"></select>
+                        </label>
+                        <label class="field plans-filter plans-floor">
                             <span>Étage</span>
                             <select id="plan-floor"></select>
                         </label>
+                        <label class="field plans-filter">
+                            <span>Catégorie</span>
+                            <select id="plan-categorie"><option value="">Toutes les catégories</option></select>
+                        </label>
+                        <label class="field plans-filter">
+                            <span>Article</span>
+                            <select id="plan-article"><option value="">Tous les articles</option></select>
+                        </label>
+                        <button type="button" class="btn btn-outline plans-reset" id="plan-reset" hidden>
+                            <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span> Réinitialiser
+                        </button>
                         <p class="plans-summary" id="plan-summary"></p>
                     </div>
                     <p class="plans-note"><span class="material-symbols-rounded" aria-hidden="true">info</span>Les informations sur les plans sont disponibles pour les remplacements faits depuis décembre 2026.</p>

@@ -5,7 +5,8 @@
 // (solo con el token completo) y se guardan en la misma caché del navegador que usa la app.
 import { categoryColor } from './palette.js';
 import * as P from './plans.js';
-import { docReference, DOC_LABELS, pointFloor } from '../js/utils.js';
+import * as D from './data.js';
+import { docReference, DOC_LABELS } from '../js/utils.js';
 
 const PLAN_CACHE = 'lightman-plans';
 const PDF_RENDER_WIDTH = 4000;
@@ -28,10 +29,13 @@ let plansPromise = null;
 let plansError = '';
 let floor = '';
 let chosenByUser = false;
-let lastEtageFilter = null;
+// Filtros propios de la pestaña: período, categoría y artículo ('' = por defecto / todos); el piso es « floor »
+const planFilters = { period: '', categorie: '', article: '' };
 let zoom = 1;
 let drawn = '';
 let selected = '';
+// Líneas que se ven ahora en la pestaña (para la ficha de un punto)
+let lastRecords = [];
 // Se arrastró el plano: ese clic no cierra la ficha
 let dragMoved = false;
 let renderToken = 0;
@@ -55,6 +59,8 @@ export function setView(view, { remember = true } = {}) {
     if (remember) {
         try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento: no se recuerda */ }
     }
+    // Con los planos a la vista se ocultan los filtros del informe (la pestaña tiene los suyos)
+    document.body.classList.toggle('plans-mode', plansOn);
     if (plansOn) refreshPlanView();
 }
 
@@ -71,7 +77,8 @@ function bindTabs() {
     });
 }
 
-// getContext() → { url, token, readOnly, points, records (en el período y con los filtros), etageFilter }
+// getContext() → { url, token, readOnly, points, allRecords (todas las líneas), dark }
+// La pestaña tiene sus propios filtros (período, piso, categoría, artículo); los de la izquierda son del informe.
 export function initPlanView(getContext) {
     context = getContext;
     bindTabs();
@@ -79,9 +86,22 @@ export function initPlanView(getContext) {
         floor = event.target.value;
         chosenByUser = true;
         selected = '';
-        // El filtro Étage de la izquierda sigue al plano (eso vuelve a dibujar el informe y el plano)
-        const ctx = context();
-        if (!ctx.setEtage || !ctx.setEtage(floor)) refreshPlanView();
+        refreshPlanView();
+    });
+    [['plan-period', 'period'], ['plan-categorie', 'categorie'], ['plan-article', 'article']].forEach(([id, key]) => {
+        $(id).addEventListener('change', (event) => {
+            planFilters[key] = event.target.value;
+            // Otra categoría: el artículo elegido puede no ser de ella
+            if (key === 'categorie') planFilters.article = '';
+            selected = '';
+            refreshPlanView();
+        });
+    });
+    $('plan-reset').addEventListener('click', () => {
+        Object.assign(planFilters, { period: '', categorie: '', article: '' });
+        chosenByUser = false;
+        selected = '';
+        refreshPlanView();
     });
     $('plan-zoom-in').addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
     $('plan-zoom-out').addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
@@ -351,7 +371,7 @@ function showDetail(code) {
         return;
     }
     const ctx = context();
-    const history = P.pointHistory(ctx.records, point.point);
+    const history = P.pointHistory(lastRecords, point.point);
     const outside = P.pointHistory(ctx.allRecords, point.point).length - history.length;
     box.style.setProperty('--pc-accent', categoryColor(point.categorie, Boolean(ctx.dark)));
     const close = el('button', 'pc-close', icon('close'));
@@ -510,6 +530,65 @@ function fillFloors(floors) {
     select.value = floor;
 }
 
+// Líneas que la pestaña muestra: reemplazos en un punto del plano, en el período y con la categoría y el
+// artículo elegidos (de todos los pisos; cada plano toma los suyos). Un período que ya no existe vuelve al de
+// por defecto.
+function planSelection(ctx) {
+    const base = P.planRecords(ctx.allRecords, ctx.points || []);
+    const periods = D.periodOptions(base);
+    if (!periods.some(option => option.value === planFilters.period)) planFilters.period = D.defaultPeriod(base);
+    const range = D.periodRange(planFilters.period, base);
+    const inPeriod = range ? base.filter(record => D.inRange(record, range)) : [];
+    const records = D.applyFilters(inPeriod, { categorie: planFilters.categorie, article: planFilters.article });
+    return { base, periods, range, inPeriod, records };
+}
+
+function floorOptions(selection) {
+    const onFloor = selection.inPeriod.filter(record => record.planFloor === floor);
+    return {
+        categories: D.filterOptions(onFloor).categorie,
+        articles: D.articleOptions(onFloor, planFilters.categorie)
+    };
+}
+
+// Si la categoría o el artículo elegidos no están en este piso, vuelven a « Toutes » / « Tous »
+function fitFiltersToFloor(selection) {
+    const { categories } = floorOptions(selection);
+    let changed = false;
+    if (planFilters.categorie && !categories.includes(planFilters.categorie)) {
+        planFilters.categorie = '';
+        changed = true;
+    }
+    const { articles } = floorOptions(selection);
+    if (planFilters.article && !articles.some(item => item.value === planFilters.article)) {
+        planFilters.article = '';
+        changed = true;
+    }
+    return changed;
+}
+
+function fillSelectOptions(select, options, value) {
+    const placeholder = select.options[0] && select.options[0].value === '' ? select.options[0].cloneNode(true) : null;
+    select.replaceChildren(...(placeholder ? [placeholder] : []), ...options.map(option => new Option(option.label, option.value)));
+    select.value = options.some(option => option.value === value) ? value : (placeholder ? '' : (options[0]?.value || ''));
+}
+
+function fillPlanFilters(selection) {
+    fillSelectOptions($('plan-period'), selection.periods, planFilters.period);
+    const { categories, articles } = floorOptions(selection);
+    fillSelectOptions($('plan-categorie'), categories.map(value => ({ value, label: value })), planFilters.categorie);
+    fillSelectOptions($('plan-article'), articles, planFilters.article);
+    $('plan-reset').hidden = !planFilters.categorie && !planFilters.article && planFilters.period === D.defaultPeriod(selection.base);
+}
+
+// Período y filtros de la pestaña en palabras (subtítulo de cada plano en el archivo exportado)
+function planFilterText(selection) {
+    const article = planFilters.article
+        ? (D.filterOptions(selection.base).article.find(item => item.value === planFilters.article) || {}).label || planFilters.article
+        : '';
+    return [D.rangeLabel(selection.range), planFilters.categorie, article].filter(Boolean).join(' · ');
+}
+
 export async function refreshPlanView() {
     if (currentView() !== 'plans') return;
     const token = ++renderToken;
@@ -536,25 +615,15 @@ export async function refreshPlanView() {
         return;
     }
     const points = ctx.points || [];
-    const stats = P.pointStats(ctx.records);
-    // El filtro Étage manda: al elegir un piso se abre ese; al volver a « Tous les étages » el plano se
-    // queda en el piso que se estaba viendo
-    if (ctx.etageFilter !== lastEtageFilter) {
-        if (ctx.etageFilter) chosenByUser = false;
-        else if (lastEtageFilter !== null && floor) chosenByUser = true;
-        lastEtageFilter = ctx.etageFilter;
-    }
-    if (!chosenByUser || !floors.some(plan => plan.floor === floor)) floor = P.defaultFloor(floors, points, stats, ctx.etageFilter);
+    let selection = planSelection(ctx);
+    // Sin piso elegido: el que tiene más puntos cambiados con estos filtros
+    if (!chosenByUser || !floors.some(plan => plan.floor === floor)) floor = P.defaultFloor(floors, points, P.pointStats(selection.records));
     fillFloors(floors);
-    // Filtro Étage en un piso sin plano en Drive: se dice, en vez de mostrar otro piso vacío
-    const wanted = pointFloor(ctx.etageFilter);
-    if (wanted && !floors.some(item => item.floor === wanted)) {
-        $('plan-floor').value = '';
-        status(`Pas de plan pour l'étage ${ctx.etageFilter} dans le dossier des plans sur Google Drive. Choisissez un autre étage.`);
-        hideFloor();
-        drawn = '';
-        return;
-    }
+    // Catégorie y Article: solo lo que hay en el plano de ese piso en el período (si lo elegido no está, « Toutes »)
+    if (fitFiltersToFloor(selection)) selection = planSelection(ctx);
+    fillPlanFilters(selection);
+    lastRecords = selection.records;
+    const stats = P.pointStats(selection.records);
     const plan = floors.find(item => item.floor === floor);
     const rotation = rotationFor(plan.etage);
     currentList = P.floorPoints(points, plan.etage, stats);
@@ -719,7 +788,10 @@ export async function exportPlanCards(onProgress = () => {}) {
     const list = await loadPlans();
     if (!list) return { cards: [], reason: plansError };
     const points = ctx.points || [];
-    const stats = P.pointStats(ctx.records);
+    // Con los filtros de la pestaña (período, categoría, artículo), un plano por piso con puntos cambiados
+    const selection = planSelection(ctx);
+    const stats = P.pointStats(selection.records);
+    const filterText = planFilterText(selection);
     const floors = P.planFloors(list)
         .map(plan => ({ plan, items: P.floorPoints(points, plan.etage, stats) }))
         .filter(({ items }) => items.some(point => point.times));
@@ -734,7 +806,7 @@ export async function exportPlanCards(onProgress = () => {}) {
             const summary = P.floorSummary(items);
             cards.push({
                 title: plan.label,
-                sub: 'Informations disponibles pour les remplacements faits depuis décembre 2026 · le chiffre sur chaque point = nombre de remplacements',
+                sub: `${filterText} · informations disponibles pour les remplacements faits depuis décembre 2026 · le chiffre sur chaque point = nombre de remplacements`,
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
