@@ -467,7 +467,8 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
             },
             datalabels: {
                 color: text,
-                font: { family: 'Outfit', weight: '600', size: 11 },
+                // Las cifras son el dato: en pantalla, más grandes que los ejes (en papel, como antes)
+                font: { family: 'Outfit', weight: '600', size: state.printing ? 11 : 12 },
                 anchor: 'end',
                 align: horizontal ? 'right' : 'top',
                 offset: 2,
@@ -666,7 +667,7 @@ function renderEvolution(filtered, months) {
                 ctx.arc(x + 4, middle - 8, 4, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.fillStyle = token('--text');
-                ctx.font = '600 12px Outfit, system-ui, sans-serif';
+                ctx.font = `600 ${state.printing ? 12 : 13}px Outfit, system-ui, sans-serif`;
                 ctx.fillText(truncate(name, gutter < 100 ? 10 : 14), x + 14, middle - 8);
                 ctx.fillStyle = token('--text-3');
                 ctx.font = '500 11px Outfit, system-ui, sans-serif';
@@ -717,7 +718,7 @@ function renderEvolution(filtered, months) {
                     ...base.plugins.datalabels,
                     align: 'top',
                     offset: 1,
-                    font: { family: 'Outfit', weight: '600', size: 10 },
+                    font: { family: 'Outfit', weight: '600', size: state.printing ? 10 : 12 },
                     display: isKeyPoint
                 }
             }
@@ -752,7 +753,7 @@ function renderTasks(filtered, months) {
     // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        font: { family: 'Outfit', weight: '600', size: state.printing ? 8 : 10 },
+        font: { family: 'Outfit', weight: '600', size: valueLabelSize() },
         display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('tasks', {
@@ -796,6 +797,12 @@ function renderRanking(key, rows, colorOf, title, firstColumn) {
         columns: [firstColumn, 'Ampoules'],
         rows: rows.map(row => [row.label, row.value])
     });
+}
+
+// Cifras sobre las columnas agrupadas: en el teléfono las columnas son estrechas, un punto menos
+function valueLabelSize() {
+    if (state.printing) return 8;
+    return window.innerWidth < 600 ? 11 : 12;
 }
 
 function truncate(label, max) {
@@ -899,7 +906,7 @@ function renderDocs(filtered, months) {
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        font: { family: 'Outfit', weight: '600', size: state.printing ? 8 : 10 },
+        font: { family: 'Outfit', weight: '600', size: valueLabelSize() },
         display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('docs', {
