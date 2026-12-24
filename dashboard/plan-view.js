@@ -5,7 +5,7 @@
 // (solo con el token completo) y se guardan en la misma caché del navegador que usa la app.
 import { categoryColor } from './palette.js';
 import * as P from './plans.js';
-import { docReference, DOC_LABELS } from '../js/utils.js';
+import { docReference, DOC_LABELS, pointFloor } from '../js/utils.js';
 
 const PLAN_CACHE = 'lightman-plans';
 const PDF_RENDER_WIDTH = 4000;
@@ -79,7 +79,9 @@ export function initPlanView(getContext) {
         floor = event.target.value;
         chosenByUser = true;
         selected = '';
-        refreshPlanView();
+        // El filtro Étage de la izquierda sigue al plano (eso vuelve a dibujar el informe y el plano)
+        const ctx = context();
+        if (!ctx.setEtage || !ctx.setEtage(floor)) refreshPlanView();
     });
     $('plan-zoom-in').addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
     $('plan-zoom-out').addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
@@ -535,13 +537,24 @@ export async function refreshPlanView() {
     }
     const points = ctx.points || [];
     const stats = P.pointStats(ctx.records);
-    // El filtro Étage manda: al cambiarlo se abre ese piso
+    // El filtro Étage manda: al elegir un piso se abre ese; al volver a « Tous les étages » el plano se
+    // queda en el piso que se estaba viendo
     if (ctx.etageFilter !== lastEtageFilter) {
-        lastEtageFilter = ctx.etageFilter;
         if (ctx.etageFilter) chosenByUser = false;
+        else if (lastEtageFilter !== null && floor) chosenByUser = true;
+        lastEtageFilter = ctx.etageFilter;
     }
     if (!chosenByUser || !floors.some(plan => plan.floor === floor)) floor = P.defaultFloor(floors, points, stats, ctx.etageFilter);
     fillFloors(floors);
+    // Filtro Étage en un piso sin plano en Drive: se dice, en vez de mostrar otro piso vacío
+    const wanted = pointFloor(ctx.etageFilter);
+    if (wanted && !floors.some(item => item.floor === wanted)) {
+        $('plan-floor').value = '';
+        status(`Pas de plan pour l'étage ${ctx.etageFilter} dans le dossier des plans sur Google Drive. Choisissez un autre étage.`);
+        hideFloor();
+        drawn = '';
+        return;
+    }
     const plan = floors.find(item => item.floor === floor);
     const rotation = rotationFor(plan.etage);
     currentList = P.floorPoints(points, plan.etage, stats);
