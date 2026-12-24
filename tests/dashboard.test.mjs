@@ -249,3 +249,19 @@ test('LED no comparte el azul de « Le plus élevé » y la barra de un mes inco
     assert.equal(partialShade('#000000', '#ffffff'), '#8c8c8c');
     assert.equal(partialShade('not-a-color', '#ffffff'), 'not-a-color');
 });
+
+test('scopedOptions: categorías y artículos solo del período, el locataire y el piso elegidos', () => {
+    const records = D.prepareRecords([
+        rec({ etage: '7', categorie: 'LED', id_item: 'A-1', description: 'Ampoule A' }),
+        rec({ etage: '7', categorie: 'PL', id_item: 'P-1', description: 'PL-S' }),
+        rec({ etage: '9', categorie: 'Halogène', id_item: 'H-1', description: 'Halo' }),
+        rec({ etage: '7', categorie: 'Flux Compact', id_item: 'F-1', description: 'F32', date: '2026-06-10' })
+    ]);
+    const range = { from: '2026-11', to: '2026-11' };
+    const floor7 = D.scopedOptions(records, { range, etage: '7' });
+    assert.deepEqual(floor7.categorie, ['LED', 'PL']);
+    assert.deepEqual(floor7.article.map(item => item.label), ['Ampoule A', 'PL-S']);
+    assert.deepEqual(D.scopedOptions(records, { range, etage: '7', categorie: 'PL' }).article.map(item => item.value), ['P-1']);
+    // Sin piso ni período: todo
+    assert.deepEqual(D.scopedOptions(records).categorie, ['Flux Compact', 'Halogène', 'LED', 'PL']);
+});

@@ -223,11 +223,15 @@ function updateEtageOptions() {
     fillSelect(select, list.map(value => ({ value, label: filterValueLabel('etage', value) })), select.value);
 }
 
-// El menú Article solo lista los artículos de la categoría elegida; si el artículo elegido no es de
-// esa categoría, vuelve a « Tous les articles »
+// Los menús Catégorie y Article solo listan lo que hay en el período, el locataire y el piso elegidos
+// (Article, además, en la categoría elegida). Si lo elegido ya no está, vuelven a « Toutes » / « Tous ».
 function updateArticleOptions() {
-    const select = $('f-article');
-    fillSelect(select, D.articleOptions(state.records, $('f-categorie').value), select.value);
+    const range = D.periodRange(state.period, state.records);
+    const scope = { range, locataire: $('f-locataire').value, etage: $('f-etage').value };
+    const categories = $('f-categorie');
+    fillSelect(categories, D.scopedOptions(state.records, scope).categorie.map(value => ({ value, label: filterValueLabel('categorie', value) })), categories.value);
+    const articles = $('f-article');
+    fillSelect(articles, D.scopedOptions(state.records, { ...scope, categorie: categories.value }).article, articles.value);
 }
 
 function currentFilters() {
