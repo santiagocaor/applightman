@@ -88,11 +88,12 @@ test('media mensual ponderada y avisos de meses incompletos', () => {
     assert.equal(D.dayLabel(start), '15 septembre 2026');
 });
 
-test('el informe abre en el mes anterior si el mes en curso acaba de empezar', () => {
+test('el informe abre en todo el historial', () => {
     const records = D.prepareRecords([rec({ date: '2026-11-10' }), rec({ date: '2026-12-02' })]);
-    assert.equal(D.defaultPeriod(records, new Date(2026, 11, 3)), '2026-11');
-    assert.equal(D.defaultPeriod(records, new Date(2026, 11, 28)), '2026-12');
-    assert.equal(D.defaultPeriod(D.prepareRecords([rec({ date: '2026-12-02' })]), new Date(2026, 11, 3)), '2026-12');
+    assert.equal(D.defaultPeriod(records), 'all');
+    assert.ok(D.periodOptions(records).some(option => option.value === 'all'));
+    // Con un solo mes de datos no hay « Tout l'historique »: ese mes
+    assert.equal(D.defaultPeriod(D.prepareRecords([rec({ date: '2026-12-02' })])), '2026-12');
     assert.equal(D.defaultPeriod([]), '');
 });
 

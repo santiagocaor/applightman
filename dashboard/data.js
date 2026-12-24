@@ -138,14 +138,12 @@ export function periodOptions(records) {
     return [...[...months].reverse().map(month => ({ value: month, label: monthLabel(month) })), ...options];
 }
 
-// Período con el que se abre el informe: el último mes con datos, salvo que sea el mes en curso y aún
-// le falte casi todo (antes del día 25): entonces el mes anterior, que es el que se presenta a la dirección.
-export function defaultPeriod(records, now = new Date()) {
+// Período con el que se abre el informe (y al pulsar « Réinitialiser »): todo el historial. Con un solo
+// mes de datos no existe « Tout l'historique » en la lista: ese mes.
+export function defaultPeriod(records) {
     const months = dataMonths(records);
     if (months.length === 0) return '';
-    const last = months[months.length - 1];
-    if (last === monthKeyOf(now) && now.getDate() < 25 && months.length > 1) return months[months.length - 2];
-    return last;
+    return months.length > 1 ? 'all' : months[0];
 }
 
 // { from, to } (meses incluidos) de un período, con el último mes con datos como referencia
