@@ -699,6 +699,17 @@ button:focus-visible,
 .plans-summary strong { color: var(--text); }
 
 
+.plans-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+    color: var(--text-2);
+    font-size: 0.85rem;
+}
+
+.plans-note .material-symbols-rounded { font-size: 18px; color: var(--primary); }
+
 .plans-status { margin: 0 0 0.75rem; color: var(--text-3); font-size: 0.9rem; }
 
 .plans-status:empty { display: none; }
@@ -732,8 +743,6 @@ button:focus-visible,
 }
 
 .plan-table-title:first-child { margin-top: 0.2rem; }
-
-.plan-table-note { margin: -0.2rem 0 0.35rem; }
 
 .plan-totals th[scope="row"] { font-weight: 400; }
 

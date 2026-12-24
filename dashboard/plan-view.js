@@ -430,12 +430,6 @@ function renderSummary(list) {
     $('plan-summary').textContent = message;
 }
 
-// Todos los puntos del piso, del más remplazado al que no tuvo reemplazos
-function topRows(list) {
-    return list.map(point => [point.point, point.emplacement || '', article(point), point.times, point.bulbs]);
-}
-
-const TOP_COLUMNS = ['Point', 'Emplacement', 'Article', 'Remplacements', 'Ampoules'];
 const TOTAL_COLUMNS = ['Points', 'Lumières', 'Remplacements', 'Ampoules'];
 
 // Tablas de totales del piso (como « Inventaire par étage » en la app). Cada fila: { cells, kind, category }
@@ -460,23 +454,16 @@ function totalTables(list) {
                 ]),
                 totalRow
             ]
-        },
-        {
-            title: 'Par point',
-            note: 'Tous les points de l\'étage, du plus remplacé au moins remplacé',
-            columns: TOP_COLUMNS,
-            numeric: 3,
-            rows: topRows(list).map(cells => ({ cells, kind: '' }))
         }
     ];
 }
 
+// Tabla de totales: la primera columna es el nombre, las demás son cifras
 function tableElement(table) {
-    const firstNumber = table.numeric || 1;
     const element = el('table', 'data-table plan-totals');
     const head = el('tr', '');
     table.columns.forEach((column, index) => {
-        const th = el('th', index >= firstNumber ? 'num' : '', column);
+        const th = el('th', index >= 1 ? 'num' : '', column);
         th.scope = 'col';
         head.append(th);
     });
@@ -484,7 +471,7 @@ function tableElement(table) {
     table.rows.forEach(row => {
         const tr = el('tr', row.kind ? `row-${row.kind}` : '');
         row.cells.forEach((value, index) => {
-            if (index >= firstNumber) {
+            if (index >= 1) {
                 tr.append(el('td', 'num', fmt(value)));
                 return;
             }
@@ -509,11 +496,7 @@ function renderTop(list) {
     const card = $('plan-top-card');
     card.hidden = list.length === 0;
     if (!list.length) return;
-    $('plan-top').replaceChildren(...totalTables(list).flatMap(table => [
-        el('h4', 'plan-table-title', table.title),
-        table.note ? el('p', 'card-sub plan-table-note', table.note) : null,
-        tableElement(table)
-    ].filter(Boolean)));
+    $('plan-top').replaceChildren(...totalTables(list).flatMap(table => [el('h4', 'plan-table-title', table.title), tableElement(table)]));
 }
 
 function fillFloors(floors) {
@@ -730,14 +713,13 @@ export async function exportPlanCards(onProgress = () => {}) {
             const summary = P.floorSummary(items);
             cards.push({
                 title: plan.label,
-                sub: 'Le chiffre sur chaque point = nombre de remplacements',
+                sub: 'Informations disponibles pour les remplacements faits depuis décembre 2026 · le chiffre sur chaque point = nombre de remplacements',
                 image: canvas.toDataURL('image/jpeg', 0.85),
                 alt: `Plan de l'${plan.label.toLowerCase()} avec ${summary.replaced} points remplacés`,
                 wide: true,
                 tables: totalTables(items).map(table => ({
                     title: table.title,
                     columns: table.columns,
-                    numeric: table.numeric || 1,
                     rows: table.rows.map(row => ({ cells: row.cells, kind: row.kind }))
                 }))
             });
