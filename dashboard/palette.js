@@ -68,3 +68,18 @@ export function areaFill(hex, strength = 0.18) {
         return gradient;
     };
 }
+
+function mix(color, target, amount) {
+    const parse = (hex) => [0, 2, 4].map(i => parseInt(hex.replace('#', '').slice(i, i + 2), 16));
+    const to = parse(target);
+    return `#${parse(color).map((c, i) => Math.round(c + (to[i] - c) * amount).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Tono de una barra al pasar el puntero o tocarla. Las barras de contexto (gris azulado) se acercan al
+// azul de realce; las de color se oscurecen un poco (se aclaran en modo oscuro), sin cambiar de tono.
+export function hoverShade(color, dark = false) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(color))) return color;
+    const palette = mode(dark);
+    if (color.toLowerCase() === palette.context) return mix(color, palette.focus, 0.4);
+    return mix(color, dark ? '#ffffff' : '#000000', 0.2);
+}

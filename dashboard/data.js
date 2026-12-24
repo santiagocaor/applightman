@@ -3,7 +3,7 @@
 // Reutiliza las reglas de la app (js/utils.js) para que las cifras coincidan con Statistiques.
 import {
     toDateOnly, recordMonthKey, isReceptionTask, normalizeZone, normalizePointNumber, pointCode, docReference, etageGroupKey, etageLabel,
-    monthRange, naturalCompare, incompleteMonths, weightedMonthlyAverage, trackingStart, ELEVATOR_GROUP
+    monthRange, naturalCompare, weightedMonthlyAverage, trackingStart, ELEVATOR_GROUP
 } from '../js/utils.js';
 
 export { etageLabel, ELEVATOR_GROUP, trackingStart };
@@ -260,13 +260,6 @@ export function rankBy(records, keyOf, labelOf = (key) => key) {
         .sort((a, b) => b.value - a.value || naturalCompare(a.label, b.label));
 }
 
-// Los `limit` primeros y el resto sumado en una fila "Autres"
-export function topWithOthers(rows, limit, othersLabel = 'Autres') {
-    if (rows.length <= limit) return rows;
-    const rest = rows.slice(limit).reduce((sum, row) => sum + row.value, 0);
-    return [...rows.slice(0, limit), { key: '__autres__', label: othersLabel, value: rest, isOther: true }];
-}
-
 // Meses seguidos de una ventana (con 0 donde no hubo registros) y su total de ampoules y documentos
 export function monthlySeries(records, months) {
     const byMonth = new Map(months.map(month => [month, []]));
@@ -364,17 +357,6 @@ export function dayLabel(date) {
     return `${date.getDate()} ${MONTHS_LONG[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-// Meses incompletos (inicio del historial a mitad de mes, mes en curso) con su explicación
-export function incompleteNotes(records, months, now = new Date()) {
-    const notes = [];
-    incompleteMonths(records, now).forEach((info, month) => {
-        if (!months.includes(month)) return;
-        notes.push(info.kind === 'current'
-            ? `${monthLabel(month)} (en cours, jusqu'au ${info.day})`
-            : `${monthLabel(month)} (à partir du ${info.day})`);
-    });
-    return notes;
-}
 
 // --- Textos -----------------------------------------------------------------------------------
 
