@@ -226,7 +226,7 @@ test('el informe en HTML lleva solo lo que se ve, escapado y sin enlaces externo
         sections: [{
             title: 'Répartition',
             cards: [
-                { title: 'Ampoules par locataire', image: 'data:image/png;base64,iVBORw0KGgo=', table: { columns: ['Locataire', 'Ampoules'], rows: [['<b>Locataire A</b>', 1234]] } },
+                { title: 'Ampoules par locataire', key: 'Le plus élevé', image: 'data:image/png;base64,iVBORw0KGgo=', table: { columns: ['Locataire', 'Ampoules'], rows: [['<b>Locataire A</b>', 1234]] } },
                 { title: 'Image externe', image: 'https://example.com/x.png' },
                 { title: 'Vide', image: '', table: { columns: ['A'], rows: [] } }
             ]
@@ -241,5 +241,6 @@ test('el informe en HTML lleva solo lo que se ve, escapado y sin enlaces externo
     // Nada que se cargue desde fuera: ni scripts ni imágenes remotas
     assert.ok(!/<script|https?:\/\/(?!www\.w3)/i.test(html.replace(/xmlns="[^"]*"/g, '')));
     assert.equal((html.match(/Aucune donnée/g) || []).length, 2);
+    assert.match(html, /<p class="key"><span><\/span>Le plus élevé<\/p>/);
     assert.equal(reportFileName('Rapport d\'éclairage — Tour: A/B — décembre 2026'), 'Rapport d\'eclairage - Tour- A-B - decembre 2026.html');
 });

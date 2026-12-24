@@ -618,6 +618,25 @@ button:focus-visible,
     font-size: 0.8rem;
 }
 
+/* Clave de las gráficas con una barra destacada: qué significa el azul */
+.card-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.15rem 0 0;
+    color: var(--text-3);
+    font-size: 0.78rem;
+}
+
+.card-sub .card-key { margin: 0 0 0 0.6rem; }
+
+.key-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--chart-focus, var(--primary));
+}
+
 .table-toggle {
     display: inline-grid;
     flex-shrink: 0;

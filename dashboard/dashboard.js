@@ -268,6 +268,8 @@ function render() {
     document.title = ['Rapport d\'éclairage', building, D.rangeLabel(range)].filter(Boolean).join(' — ');
     renderChips(filters);
 
+    // La clave « Le plus élevé » lleva el mismo azul que la barra destacada
+    document.documentElement.style.setProperty('--chart-focus', chartColors(isDark()).focus);
     renderKpis(current, filtered, months, start, range);
     renderMonthly(filtered, months, start);
     renderEvolution(filtered, months);
@@ -719,7 +721,7 @@ function renderEvolution(filtered, months) {
                     align: 'top',
                     offset: 1,
                     font: { family: 'Outfit', weight: '600', size: 10 },
-                    display: (context) => context.dataset.data[context.dataIndex] > 0
+                    display: isKeyPoint
                 }
             }
         }
@@ -885,22 +887,38 @@ function renderEtages(current) {
 // --- Gráficas que vienen de Statistiques en la app (solo en pantalla: el PDF sigue en 2 páginas) ----
 
 // Bons de travail y tournées distintos por mes: dos líneas con los colores de los tipos de tarea
+// Bons de travail y tournées distintos por mes: columnas agrupadas, como « selon le type de tâche »
 function renderDocs(filtered, months) {
     const { rows, totalBons, totalTournees } = D.monthlyDocuments(filtered, months);
     const dark = isDark();
-    const surface = token('--surface');
     const parts = [
         { key: 'bons', label: `Bons de travail (${fmt(totalBons)})`, column: 'Bons de travail', color: taskTone('bon', dark) },
         { key: 'tournees', label: `Tournées (${fmt(totalTournees)})`, column: 'Tournées', color: taskTone('tournee', dark) }
     ];
-    const options = lineOptions(months);
+    const options = baseOptions({ valueSuffix: 'documents' });
+    options.plugins.legend = legendOptions();
+    options.plugins.legend.labels.pointStyle = 'rect';
+    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
+    options.plugins.datalabels = {
+        ...options.plugins.datalabels,
+        font: { family: 'Outfit', weight: '600', size: state.printing ? 8 : 10 },
+        display: (context) => context.dataset.data[context.dataIndex] > 0
+    };
     drawChart('docs', {
-        type: 'line',
+        type: 'bar',
         data: {
             labels: months.map(D.shortMonthLabel),
-            // La serie mayor (tournées) con relleno suave; los bons en línea sola para no tapar nada
-            datasets: parts.map(part => lineDataset(part.label, rows.map(row => row[part.key]), part.color, surface, { area: part.key === 'tournees' }))
+            datasets: parts.map(part => ({
+                label: part.label,
+                data: rows.map(row => row[part.key]),
+                backgroundColor: part.color,
+                hoverBackgroundColor: hoverShade(part.color, dark),
+                borderRadius: 4,
+                borderSkipped: 'start',
+                categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
+                barPercentage: 0.92
+            }))
         },
         options
     }, `Bons de travail et tournées par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} bons, ${row.tournees} tournées`).join(' ; ')}`, {
@@ -994,9 +1012,21 @@ function lineOptions(months) {
             const below = datasets.some((other, i) => i !== context.datasetIndex && other.data[context.dataIndex] > value);
             return below ? 'bottom' : 'top';
         },
-        display: (context) => context.dataset.data[context.dataIndex] > 0
+        display: isKeyPoint
     };
     return options;
+}
+
+// Cifras solo en los puntos clave de una línea: el último mes, el máximo y el mínimo (el primero de cada
+// uno si se repiten). Las demás se ven en el globo y en la tabla.
+function isKeyPoint(context) {
+    const data = context.dataset.data;
+    const i = context.dataIndex;
+    if (i === data.length - 1) return true;
+    const value = data[i];
+    if (!(value > 0)) return false;
+    const positive = data.filter(item => item > 0);
+    return i === data.indexOf(Math.max(...positive)) || i === data.indexOf(Math.min(...positive));
 }
 
 function lineDataset(label, data, color, surface, { area = false, dashed = false } = {}) {
@@ -1082,9 +1112,13 @@ function collectReport() {
                 const key = card.dataset.chart;
                 const canvas = $(`c-${key}`);
                 const chart = charts[key];
+                // La clave « Le plus élevé » va aparte del subtítulo
+                const sub = card.querySelector('.card-sub');
+                const subText = sub ? [...sub.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join(' ').replace(/\s+/g, ' ').trim() : '';
                 return {
                     title: text(card.querySelector('h3')),
-                    sub: text(card.querySelector('.card-sub')),
+                    sub: subText,
+                    key: text(card.querySelector('.card-key')),
                     wide: card.classList.contains('card-wide'),
                     image: chart && !canvas.hidden ? chart.toBase64Image('image/png', 1) : '',
                     alt: canvas.getAttribute('aria-label') || '',
