@@ -45,6 +45,15 @@ export function floorPoints(points, etage, stats) {
         .sort((a, b) => b.times - a.times || b.bulbs - a.bulbs || naturalCompare(a.point, b.point));
 }
 
+// Reemplazos de un punto, del más reciente al más antiguo
+export function pointHistory(records, pointCode) {
+    const target = code(pointCode);
+    if (!target) return [];
+    return (records || [])
+        .filter(record => code(record.point) === target)
+        .sort((a, b) => String(toDateOnly(b.date || b.fecha)).localeCompare(String(toDateOnly(a.date || a.fecha))));
+}
+
 // Resumen de un piso: puntos con reemplazos, total de puntos y reemplazos
 export function floorSummary(list) {
     const replaced = list.filter(point => point.times > 0);

@@ -303,7 +303,9 @@ function planContext() {
         readOnly: state.readOnly,
         points: state.points,
         records: state.current,
-        etageFilter: $('f-etage').value
+        allRecords: state.records,
+        etageFilter: $('f-etage').value,
+        dark: isDark()
     };
 }
 

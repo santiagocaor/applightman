@@ -54,3 +54,11 @@ test('giro guardado por la app y posición del punto con el plano girado', () =>
     assert.deepEqual(P.markerPosition({ x: 10, y: 20 }, 90), { left: 80, top: 10 });
     assert.deepEqual(P.markerPosition({ x: 10, y: 20 }, 180), { left: 90, top: 80 });
 });
+
+test('historial de un punto: del más reciente al más antiguo, sin mayúsculas que cuenten', () => {
+    const records = [
+        { point: '7-z1-1', date: '2026-10-03' }, { point: '7-Z1-1', date: '2026-11-20' }, { point: '7-Z1-2', date: '2026-11-21' }
+    ];
+    assert.deepEqual(P.pointHistory(records, '7-Z1-1').map(record => record.date), ['2026-11-20', '2026-10-03']);
+    assert.deepEqual(P.pointHistory(records, ''), []);
+});
