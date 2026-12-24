@@ -251,7 +251,7 @@ function render() {
     renderChips(filters);
 
     renderKpis(current, filtered, months, start, range);
-    renderMonthly(filtered, months);
+    renderMonthly(filtered, months, start);
     renderEvolution(filtered, months);
     renderTasks(filtered, months);
     renderDocs(filtered, months);
@@ -514,21 +514,65 @@ function barDataset(values, colors) {
     };
 }
 
-function renderMonthly(filtered, months) {
+function renderMonthly(filtered, months, start) {
     const series = D.monthlySeries(filtered, months);
     const neutral = neutralColors(isDark());
     // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
     const colors = peakColors(series.map(item => item.bulbs), neutral);
+    // La misma media que la tarjeta « Moyenne mensuelle » (primer mes al prorata, sin el mes en curso)
+    const { average, months: averageMonths } = D.averagePerMonth(filtered, months, start);
+    const averageText = fmt(Math.round(average * 10) / 10, 1);
+    const showAverage = averageMonths > 0 && series.length > 1;
     const options = baseOptions();
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
+    if (showAverage) {
+        options.plugins.tooltip.callbacks.footer = () => `Moyenne mensuelle : ${averageText}`;
+        // Sitio a la derecha para la etiqueta de la línea
+        options.layout.padding.right = state.printing || window.innerWidth < 600 ? 44 : 64;
+    }
+    // Meses siempre horizontales; en el teléfono, letra un poco menor
+    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, autoSkip: true, autoSkipPadding: 4, font: { family: 'Outfit', size: window.innerWidth < 600 && !state.printing ? 10 : 12 } };
     drawChart('monthly', {
         type: 'bar',
         data: { labels: series.map(item => D.shortMonthLabel(item.month)), datasets: [barDataset(series.map(item => item.bulbs), colors)] },
+        plugins: showAverage ? [averageLine(average, averageText)] : [],
         options
-    }, `Ampoules remplacées par mois : ${series.map(item => `${D.monthLabel(item.month)} ${item.bulbs}`).join(', ')}`, {
+    }, `Ampoules remplacées par mois : ${series.map(item => `${D.monthLabel(item.month)} ${item.bulbs}`).join(', ')}${showAverage ? ` ; moyenne mensuelle ${averageText}` : ''}`, {
         columns: ['Mois', 'Ampoules'],
         rows: series.map(item => [D.monthLabel(item.month), item.bulbs])
     });
+}
+
+// Línea punteada de la media mensual sobre las columnas, con su valor a la derecha del área de la gráfica
+function averageLine(value, text) {
+    return {
+        id: 'averageLine',
+        afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales } = chart;
+            const y = scales.y.getPixelForValue(value);
+            if (!Number.isFinite(y) || y < chartArea.top || y > chartArea.bottom) return;
+            const ink = token('--text-2');
+            ctx.save();
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(chartArea.left, y);
+            ctx.lineTo(chartArea.right, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = ink;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+            const size = state.printing || window.innerWidth < 600 ? 9 : 11;
+            ctx.font = `600 ${size}px Outfit, sans-serif`;
+            // Sin sitio (teléfono, papel): « Moy. »
+            ctx.fillText(chart.width - chartArea.right < 60 ? 'Moy.' : 'Moyenne', chartArea.right + 6, y - size * 0.6);
+            ctx.font = `700 ${size + 1}px Outfit, sans-serif`;
+            ctx.fillText(text, chartArea.right + 6, y + size * 0.65);
+            ctx.restore();
+        }
+    };
 }
 
 // Barras de un solo dato: el valor destacado en el azul de base, el resto en azul grisáceo de contexto
