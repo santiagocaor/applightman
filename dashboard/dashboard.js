@@ -885,8 +885,8 @@ function renderDocs(filtered, months) {
     const dark = isDark();
     const surface = token('--surface');
     const parts = [
-        { key: 'bons', label: `Bons de travail (total : ${fmt(totalBons)})`, column: 'Bons de travail', color: taskTone('bon', dark) },
-        { key: 'tournees', label: `Tournées (total : ${fmt(totalTournees)})`, column: 'Tournées', color: taskTone('tournee', dark) }
+        { key: 'bons', label: `Bons de travail (${fmt(totalBons)})`, column: 'Bons de travail', color: taskTone('bon', dark) },
+        { key: 'tournees', label: `Tournées (${fmt(totalTournees)})`, column: 'Tournées', color: taskTone('tournee', dark) }
     ];
     const options = lineOptions(months);
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
