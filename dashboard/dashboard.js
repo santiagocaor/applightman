@@ -23,7 +23,7 @@ const REQUEST_TIMEOUT_MS = 30000;
 // tarjeta a lo ancho o media columna, menos el relleno de la tarjeta
 const PRINT_WIDTH = { wide: 676, half: 320 };
 // Altura impresa de las gráficas mensuales; las de barras horizontales dependen de sus filas
-const PRINT_HEIGHT = { monthly: 160, evolution: 190, tasks: 150, categorie: 130 };
+const PRINT_HEIGHT = { monthly: 160, evolution: 190, tasks: 172, categorie: 130 };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (value, digits = 0) => Number(value || 0).toLocaleString('fr-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -306,20 +306,37 @@ function renderKpis(current, filtered, months, start, range) {
 
     const share = (value) => (now.bulbs ? Math.round((value / now.bulbs) * 100) : 0);
     const etage = D.rankBy(current, etageGroupKey, etageLabel)[0];
-    $('k-etage').textContent = etage ? etage.label : '–';
+    setKpiText($('k-etage'), etage ? etage.label : '–');
     $('k-etage').title = etage ? etage.label : '';
     $('k-etage-note').textContent = etage ? `${fmt(etage.value)} ampoules (${fmt(share(etage.value))} % du total)` : 'Aucune donnée';
 
     const names = articleNames(current);
     const article = D.rankBy(current, record => record.id_item || record.description)[0];
     const articleName = article ? names.get(article.key) || article.key : '–';
-    $('k-article').textContent = articleName;
-    // Un nombre largo (« F32T8/TL935/ALTO ») va en letra más pequeña, en una línea, como las otras cifras
-    $('k-article').classList.toggle('is-long', articleName.length > 9);
+    setKpiText($('k-article'), articleName);
     $('k-article').title = articleName;
     $('k-article-note').textContent = article
         ? `${fmt(article.value)} ampoules (${fmt(share(article.value))} %)${article.key !== articleName ? ` · ${article.key}` : ''}`
         : 'Aucune donnée';
+}
+
+// Nombre en una tarjeta: del tamaño de las cifras si cabe en una línea; si no, el mayor que quepa
+function setKpiText(element, text) {
+    element.textContent = text;
+    // Para el papel (donde no se mide): letra menor si el nombre es largo
+    element.classList.toggle('is-long', text.length > 9);
+    fitKpiText(element);
+}
+
+function fitKpiText(element) {
+    element.style.fontSize = '';
+    if (!element.clientWidth) return;
+    const max = parseFloat(getComputedStyle(element).fontSize);
+    let size = max;
+    while (element.scrollWidth > element.clientWidth && size > max * 0.5) {
+        size -= 1;
+        element.style.fontSize = `${size}px`;
+    }
 }
 
 function articleNames(records) {
@@ -409,6 +426,8 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
                 backgroundColor: surface,
                 titleColor: token('--text'),
                 bodyColor: text,
+                footerColor: token('--text'),
+                footerFont: { family: 'Outfit', weight: '600' },
                 borderColor: grid,
                 borderWidth: 1,
                 padding: 10,
@@ -471,6 +490,13 @@ function setHorizontalHeight(key, rows) {
     $(`c-${key}`).parentElement.style.height = `${Math.max(1, rows) * 32 + 34}px`;
 }
 
+// Líneas horizontales suaves de guía (sin cifras: cada columna ya lleva la suya)
+function withGuides(options) {
+    options.scales.y.grid = { display: true, color: token('--hairline'), drawTicks: false };
+    options.scales.y.ticks = { ...options.scales.y.ticks, maxTicksLimit: 5 };
+    return options;
+}
+
 function barDataset(values, colors) {
     const dark = isDark();
     return {
@@ -490,7 +516,7 @@ function renderMonthly(filtered, months) {
     const neutral = neutralColors(isDark());
     // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
     const colors = peakColors(series.map(item => item.bulbs), neutral);
-    const options = baseOptions();
+    const options = withGuides(baseOptions());
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(series[items[0].dataIndex].month);
     drawChart('monthly', {
         type: 'bar',
@@ -639,7 +665,6 @@ function renderEvolution(filtered, months) {
 function renderTasks(filtered, months) {
     const rows = D.monthlyByTask(filtered, months);
     const dark = isDark();
-    const surface = token('--surface');
     const neutral = neutralColors(dark);
     const hasOther = rows.some(row => row.autre > 0);
     const parts = [
@@ -648,21 +673,19 @@ function renderTasks(filtered, months) {
         ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
     ];
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
-    const options = baseOptions();
-    options.scales.x.stacked = true;
-    options.scales.y.stacked = true;
-    options.interaction = { mode: 'index', intersect: false };
+    // Columnas agrupadas: cada tipo de tarea parte de cero, así se compara mes a mes;
+    // el total del mes va en el globo
+    const options = withGuides(baseOptions());
     options.plugins.legend = legendOptions();
     options.plugins.legend.labels.pointStyle = 'rect';
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
     options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
-    // El total del mes sobre la columna (lo lleva la última parte de la pila)
-    const lastPart = parts.length - 1;
+    // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        display: (context) => context.datasetIndex === lastPart,
-        formatter: (value, context) => fmt(totals[context.dataIndex])
+        font: { family: 'Outfit', weight: '600', size: state.printing ? 8 : 10 },
+        display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('tasks', {
         type: 'bar',
@@ -673,13 +696,11 @@ function renderTasks(filtered, months) {
                 data: rows.map(row => row[part.key]),
                 backgroundColor: part.color,
                 hoverBackgroundColor: hoverShade(part.color, dark),
-                // Separación de 2 px del color del fondo entre las partes de la pila
-                borderColor: surface,
-                borderWidth: { top: 2, right: 0, bottom: 0, left: 0 },
-                borderSkipped: false,
-                maxBarThickness: 24,
-                categoryPercentage: 0.8,
-                barPercentage: 0.9
+                borderRadius: 4,
+                borderSkipped: 'start',
+                // Las columnas de un mes juntas, con un hueco de pocos píxeles; más aire entre meses
+                categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
+                barPercentage: 0.92
             }))
         },
         options
@@ -758,7 +779,7 @@ function renderLocataires(current) {
         return;
     }
     box.style.height = '';
-    const options = baseOptions();
+    const options = withGuides(baseOptions());
     options.plugins.tooltip.callbacks.title = (items) => rows[items[0].dataIndex].label;
     options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: 'Outfit', size: 11 } };
     const dataset = barDataset(rows.map(row => row.value), rows.map(colorOf));
@@ -1117,6 +1138,11 @@ function bindUi() {
     });
     // Al pasar de una a dos columnas (o al revés) cambia la forma de « Ampoules par locataire »
     SIDE_BY_SIDE.addEventListener('change', () => { if (state.records.length) render(); });
+    // Los nombres de las tarjetas se ajustan al ancho: de nuevo al cambiar el tamaño o al cargar la fuente
+    const refitKpis = () => ['k-etage', 'k-article'].forEach(id => fitKpiText($(id)));
+    let refitTimer = 0;
+    window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(refitKpis, 120); });
+    document.fonts?.ready.then(refitKpis);
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (!document.documentElement.dataset.theme && state.records.length) render();
         updateThemeIcon();
