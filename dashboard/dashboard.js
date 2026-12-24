@@ -1065,21 +1065,10 @@ function lineOptions(months) {
             const below = datasets.some((other, i) => i !== context.datasetIndex && other.data[context.dataIndex] > value);
             return below ? 'bottom' : 'top';
         },
-        display: isKeyPoint
+        // La cifra de cada mes (sin los ceros)
+        display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     return options;
-}
-
-// Cifras solo en los puntos clave de una línea: el último mes, el máximo y el mínimo (el primero de cada
-// uno si se repiten). Las demás se ven en el globo y en la tabla.
-function isKeyPoint(context) {
-    const data = context.dataset.data;
-    const i = context.dataIndex;
-    if (i === data.length - 1) return true;
-    const value = data[i];
-    if (!(value > 0)) return false;
-    const positive = data.filter(item => item > 0);
-    return i === data.indexOf(Math.max(...positive)) || i === data.indexOf(Math.min(...positive));
 }
 
 function lineDataset(label, data, color, surface, { area = false, dashed = false } = {}) {
