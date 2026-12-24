@@ -31,7 +31,10 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await page.inputValue('#plan-floor'), '7');
         assert.equal(await page.locator('.plan-marker').count(), 3);
         assert.deepEqual((await page.locator('.plan-marker:not(.idle)').allTextContents()).sort(), ['1', '2']);
-        assert.match(await page.textContent('#plan-summary'), /2 points remplacés sur 3/);
+        // El selector solo lleva el nombre del piso; la tabla muestra todos los puntos del piso
+        assert.deepEqual(await page.locator('#plan-floor option').allTextContents(), ['Étage 7', 'Étage 9']);
+        assert.equal(await page.textContent('#plan-summary'), '');
+        assert.deepEqual(await page.locator('#plan-top tbody td:first-child').allTextContents(), ['7-Z1-1', '7-Z1-2', '7-Z1-3']);
         await page.click('.plan-marker[data-code="7-Z1-1"]');
         // Ficha del punto como en la app: código, categoría, artículo y su historial
         assert.equal(await page.textContent('#plan-point .pc-code'), '7-Z1-1');
