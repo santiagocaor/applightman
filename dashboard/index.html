@@ -284,21 +284,25 @@
                             <select id="plan-floor"></select>
                         </label>
                         <p class="plans-summary" id="plan-summary"></p>
-                        <div class="plans-zoom" role="group" aria-label="Zoom du plan">
-                            <button type="button" class="icon-btn" id="plan-zoom-out" aria-label="Réduire" title="Réduire"><span class="material-symbols-rounded" aria-hidden="true">zoom_out</span></button>
-                            <button type="button" class="icon-btn" id="plan-zoom-fit" aria-label="Plan entier" title="Plan entier"><span class="material-symbols-rounded" aria-hidden="true">fit_screen</span></button>
-                            <button type="button" class="icon-btn" id="plan-zoom-in" aria-label="Agrandir" title="Agrandir"><span class="material-symbols-rounded" aria-hidden="true">zoom_in</span></button>
-                        </div>
                     </div>
                     <p class="plans-status" id="plan-status" role="status"></p>
                     <article class="card plan-card" id="plan-card" hidden>
                         <div class="plan-legend" id="plan-legend"></div>
                         <div class="plan-layout">
-                            <div class="plan-viewport" id="plan-viewport">
-                                <div class="plan-sheet" id="plan-sheet">
-                                    <canvas id="plan-canvas" role="img"></canvas>
-                                    <div class="plan-markers" id="plan-markers"></div>
+                            <!-- Zoom sobre el plano: botones, Ctrl + rueda (o pellizco en el trackpad), doble clic y dos dedos en el teléfono -->
+                            <div class="plan-frame">
+                                <div class="plan-viewport" id="plan-viewport">
+                                    <div class="plan-sheet" id="plan-sheet">
+                                        <canvas id="plan-canvas" role="img"></canvas>
+                                        <div class="plan-markers" id="plan-markers"></div>
+                                    </div>
                                 </div>
+                                <div class="plans-zoom" role="group" aria-label="Zoom du plan">
+                                    <button type="button" class="icon-btn" id="plan-zoom-out" aria-label="Réduire" title="Réduire"><span class="material-symbols-rounded" aria-hidden="true">zoom_out</span></button>
+                                    <button type="button" class="icon-btn" id="plan-zoom-fit" aria-label="Plan entier" title="Plan entier"><span class="material-symbols-rounded" aria-hidden="true">fit_screen</span></button>
+                                    <button type="button" class="icon-btn" id="plan-zoom-in" aria-label="Agrandir" title="Agrandir"><span class="material-symbols-rounded" aria-hidden="true">zoom_in</span></button>
+                                </div>
+                                <p class="plan-hint" id="plan-hint">Ctrl + molette ou double-clic pour zoomer</p>
                             </div>
                             <!-- Ficha del punto elegido, como en la app (sin las acciones: el tablero solo consulta) -->
                             <aside class="plan-point" id="plan-point" aria-live="polite" aria-label="Fiche du point"></aside>

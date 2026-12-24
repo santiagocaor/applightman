@@ -156,8 +156,8 @@ function setData(rawRecords, source, totalInSheet = null) {
     state.loadedAt = new Date();
     state.totalInSheet = totalInSheet;
 
-    const when = state.loadedAt.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
-    setStatus(`${fmt(state.records.length)} lignes · ${sourceLabel()} · ${when}`);
+    // Cargado: la barra lateral no muestra líneas, fuente ni hora (solo los avisos y errores)
+    setStatus('');
 
     if (!state.records.length) {
         showEmpty();

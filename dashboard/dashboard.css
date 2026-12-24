@@ -698,9 +698,6 @@ button:focus-visible,
 
 .plans-summary strong { color: var(--text); }
 
-.plans-zoom { display: flex; gap: 0.35rem; }
-
-.plans-zoom .icon-btn { width: 38px; height: 38px; }
 
 .plans-status { margin: 0 0 0.75rem; color: var(--text-3); font-size: 0.9rem; }
 
@@ -754,13 +751,6 @@ button:focus-visible,
 .plan-totals .row-total th,
 .plan-totals .row-total td { border-top: 1px solid var(--hairline); }
 
-.legend-dot.idle {
-    width: 8px;
-    height: 8px;
-    background: transparent;
-    border: 1.5px solid var(--text-3);
-}
-
 /* El plano siempre en claro (es un dibujo en blanco): el marco se adapta al tema */
 .plan-viewport {
     position: relative;
@@ -770,6 +760,52 @@ button:focus-visible,
     border-radius: 8px;
     background: #ffffff;
     overscroll-behavior: contain;
+}
+
+/* Botones de zoom y ayuda encima del plano (no se desplazan con él) */
+.plan-frame { position: relative; min-width: 0; }
+
+.plans-zoom {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #d4d7dd;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.plans-zoom .icon-btn {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 0;
+    background: #ffffff;
+    color: #1c2430;
+}
+
+.plans-zoom .icon-btn + .icon-btn { border-top: 1px solid #e4e7ec; }
+
+.plans-zoom .icon-btn:hover:not(:disabled) { background: #eef2f7; }
+
+.plans-zoom .icon-btn:disabled { color: #b4bac4; cursor: default; }
+
+.plan-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 2;
+    margin: 0;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(28, 36, 48, 0.72);
+    color: #ffffff;
+    font-size: 0.75rem;
+    pointer-events: none;
 }
 
 .plan-viewport.zoomed { cursor: grab; }
@@ -800,16 +836,6 @@ button:focus-visible,
     pointer-events: auto;
 }
 
-.plan-marker.idle {
-    min-width: 9px;
-    width: 9px;
-    height: 9px;
-    padding: 0;
-    border: 1.5px solid #8b94a3;
-    background: rgba(255, 255, 255, 0.85);
-    box-shadow: none;
-}
-
 .plan-marker:hover,
 .plan-marker:focus-visible,
 .plan-marker.selected {
@@ -820,9 +846,13 @@ button:focus-visible,
 
 /* En el teléfono el plano es estrecho: puntos más pequeños (con zoom se separan) */
 @media (max-width: 600px) {
-    .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
+    .plans-zoom { top: 6px; right: 6px; }
 
-    .plan-marker.idle { min-width: 7px; width: 7px; height: 7px; }
+    .plans-zoom .icon-btn { width: 32px; height: 32px; }
+
+    .plan-hint { left: 6px; bottom: 6px; font-size: 0.68rem; }
+
+    .plan-marker { min-width: 18px; height: 18px; padding: 0 0.2rem; border-width: 1.5px; font-size: 0.62rem; }
 }
 
 /* Plano y ficha del punto: lado a lado en pantalla ancha, la ficha debajo en el teléfono */
