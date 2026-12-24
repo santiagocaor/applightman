@@ -277,7 +277,7 @@ function render() {
     renderPickEvolutions(filtered, months);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-    const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
+    const footer = `Source : application Lightman, développée par Santiago Carmona · ${fmt(state.records.length)} lignes`
         + `${state.totalInSheet && state.totalInSheet > state.records.length ? ` (sur ${fmt(state.totalInSheet)} dans la feuille)` : ''}`
         + ` · ${generated} · hors réceptions de matériel`;
     $('page-footer').textContent = footer;
@@ -741,8 +741,10 @@ function renderTasks(filtered, months) {
     options.plugins.legend = legendOptions();
     options.plugins.legend.labels.pointStyle = 'rect';
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
-    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].label} : ${fmt(context.parsed.y)}`;
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
+    // En la leyenda, las ampoules de cada tipo en toda la ventana: « Tournées (420) »
+    const partTotal = (part) => rows.reduce((sum, row) => sum + row[part.key], 0);
     // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
@@ -754,7 +756,7 @@ function renderTasks(filtered, months) {
         data: {
             labels: rows.map(row => D.shortMonthLabel(row.month)),
             datasets: parts.map(part => ({
-                label: part.label,
+                label: `${part.label} (${fmt(partTotal(part))})`,
                 data: rows.map(row => row[part.key]),
                 backgroundColor: part.color,
                 hoverBackgroundColor: hoverShade(part.color, dark),
@@ -1033,11 +1035,8 @@ function bindSectionNav() {
     }, { rootMargin: '-15% 0px -55% 0px' });
     sections.forEach(section => observer.observe(section));
     links.forEach(link => link.addEventListener('click', () => {
-        const id = link.getAttribute('href').slice(1);
-        // La consulta está plegada: el enlace la abre
-        const details = document.getElementById(id)?.querySelector('details');
-        if (details) details.open = true;
-        mark(id);
+        // La consulta queda plegada: el enlace solo lleva a ella, sus gráficas se ven si se abre
+        mark(link.getAttribute('href').slice(1));
     }));
 }
 
