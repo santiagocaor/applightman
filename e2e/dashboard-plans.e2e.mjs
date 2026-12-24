@@ -1,0 +1,88 @@
+// Tablero de dirección: pestaña « Vue des plans » (planos con sus puntos) y planos en el archivo exportado
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { startServer, launchBrowser, openApp, fakeSheet, imagePlan, SHEET_A, OPTIONS } from './harness.mjs';
+
+const point = (code, zone, num, x, y, categorie = 'LED') => ({ point: code, etage: '7', zone, num_point: num, emplacement: `Bureau ${num}`, categorie, id_item: 'L1', description: 'LED A19', actif: 'Oui', x, y });
+const record = (day, code, zone, num, categorie = 'LED') => ({
+    uuid: `r-${day}-${code}`, fecha: `2026-11-${day}`, date: `2026-11-${day}`, tache: 'Tournée', num_tache: '118000001',
+    locataire: 'Locataire A', etage: '7', categorie, id_item: 'L1', description: 'LED A19', quantite: 2, zone, num_point: num, point: code
+});
+
+test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va al archivo exportado', async () => {
+    const server = await startServer();
+    const browser = await launchBrowser();
+    const points = [point('7-Z1-1', 'Z1', '1', 20, 30), point('7-Z1-2', 'Z1', '2', 60, 40, 'Halogène'), point('7-Z1-3', 'Z1', '3', 80, 70)];
+    const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène')];
+    const sheet = fakeSheet({ records, points, plans: [imagePlan('7'), imagePlan('9')] });
+    const app = await openApp(browser, new URL('/dashboard/index.html', server.url).href, {
+        seed: { lightman_api_url: SHEET_A, lightman_api_token: 'x', lightman_app_options: OPTIONS },
+        sheets: { [SHEET_A]: sheet }
+    });
+    try {
+        const { page } = app;
+        await page.waitForSelector('#content:not([hidden])');
+        await page.click('#tab-plans');
+        await page.waitForSelector('#plan-card:not([hidden])');
+        // Abre el piso con más puntos cambiados; los otros puntos quedan tenues
+        assert.equal(await page.inputValue('#plan-floor'), '7');
+        assert.equal(await page.locator('.plan-marker').count(), 3);
+        assert.deepEqual((await page.locator('.plan-marker:not(.idle)').allTextContents()).sort(), ['1', '2']);
+        assert.match(await page.textContent('#plan-summary'), /2 points remplacés sur 3/);
+        await page.click('.plan-marker[data-code="7-Z1-1"]');
+        assert.match(await page.textContent('#plan-detail'), /7-Z1-1 · Bureau 1 .*remplacé 2 fois \(4 ampoules\)/);
+
+        // Con « Catégorie : LED » solo queda destacado el punto LED
+        await page.selectOption('#f-categorie', 'LED');
+        await page.waitForFunction(() => document.querySelectorAll('.plan-marker:not(.idle)').length === 1);
+
+        // El informe sigue en su pestaña; desde los planos se exporta con un plano por piso con puntos cambiados
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
+        const file = path.join(os.tmpdir(), `plans-${Date.now()}.html`);
+        await download.saveAs(file);
+        const html = fs.readFileSync(file, 'utf8');
+        fs.unlinkSync(file);
+        assert.match(html, /Vue des plans/);
+        assert.equal((html.match(/data:image\/jpeg/g) || []).length, 1);
+        assert.ok(!html.includes(SHEET_A));
+        assert.equal(await page.$eval('#view-report', element => element.hidden), true);
+        assert.match(await page.textContent('#export-btn'), /Exporter en HTML/);
+        assert.deepEqual(app.errors, []);
+    } finally {
+        await app.close();
+        await browser.close();
+        await server.close();
+    }
+});
+
+test('con el token de lectura la pestaña de planos lo explica y no pide los planos', async () => {
+    const server = await startServer();
+    const browser = await launchBrowser();
+    const sheet = fakeSheet({ records: [record('03', '7-Z1-1', 'Z1', '1')], plans: [imagePlan('7')] });
+    const app = await openApp(browser, new URL('/dashboard/index.html', server.url).href, {
+        seed: { lightman_api_url: SHEET_A, lightman_api_token: 'x', lightman_app_options: OPTIONS },
+        sheets: { [SHEET_A]: sheet }
+    });
+    try {
+        const { page } = app;
+        await page.waitForSelector('#content:not([hidden])');
+        // Respuesta como la del token de lectura: marcada readOnly y sin puntos
+        await page.route(`${SHEET_A}*`, route => route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify({ status: 'success', readOnly: true, options: OPTIONS, records: sheet.records, totalRecords: 1 })
+        }));
+        await page.click('#refresh-btn');
+        await page.waitForFunction(() => document.getElementById('loading').hidden);
+        await page.click('#tab-plans');
+        await page.waitForFunction(() => /jeton complet/.test(document.getElementById('plan-status').textContent));
+        assert.equal(await page.$eval('#plan-card', element => element.hidden), true);
+        assert.ok(!sheet.log.includes('getPlans'));
+    } finally {
+        await app.close();
+        await browser.close();
+        await server.close();
+    }
+});

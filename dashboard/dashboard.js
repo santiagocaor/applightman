@@ -3,6 +3,7 @@
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
 import { buildReportHtml, reportFileName } from './export.js';
+import { initPlanView, refreshPlanView, exportPlanCards } from './plan-view.js';
 import { etageGroupKey, etageLabel } from '../js/utils.js';
 import { chartColors, categoryColor, taskTone, areaFill, hoverShade, partialShade } from './palette.js';
 
@@ -45,6 +46,9 @@ const state = {
     period: '',
     tables: {},
     readOnly: false,
+    // Puntos colocados en los planos (solo llegan con el token completo) y registros del informe en pantalla
+    points: [],
+    current: [],
     articleLabels: new Map(),
     // { locataire: [pisos] } de la pestaña Locataire de la hoja
     locataireEtages: {},
@@ -113,6 +117,7 @@ async function fetchLive() {
         const result = await response.json();
         if (result.status !== 'success') throw new Error(result.message || 'Erreur du serveur');
         state.readOnly = Boolean(result.readOnly);
+        state.points = Array.isArray(result.points) ? result.points : [];
         if (result.options && result.options.locataireEtages) state.locataireEtages = result.options.locataireEtages;
         setData(result.records || [], 'live', result.totalRecords);
         return true;
@@ -254,6 +259,7 @@ function render() {
     const range = D.periodRange(state.period, state.records);
     const filtered = D.applyFilters(state.records, filters);
     const current = filtered.filter(record => D.inRange(record, range));
+    state.current = current;
     const months = D.chartMonths(range, state.records);
     const start = D.trackingStart(state.records);
 
@@ -284,6 +290,21 @@ function render() {
     $('page-footer').textContent = footer;
     // En papel la misma información va en el encabezado, como en un documento
     $('print-meta').textContent = footer;
+    // La pestaña de planos sigue al período y a los filtros (no hace nada si no se está viendo)
+    if (!state.exporting && !state.printing) refreshPlanView();
+}
+
+// Lo que la pestaña « Vue des plans » necesita del informe
+function planContext() {
+    const { url, token } = connection();
+    return {
+        url,
+        token,
+        readOnly: state.readOnly,
+        points: state.points,
+        records: state.current,
+        etageFilter: $('f-etage').value
+    };
 }
 
 // Cifra que "cuenta" desde su valor anterior hasta el nuevo (sin animación al imprimir o si se prefiere)
@@ -1108,6 +1129,11 @@ async function exportHtml() {
     // Las tarjetas que muestran su tabla vuelven a mostrar la gráfica mientras se exporta
     const hiddenCharts = [...document.querySelectorAll('[data-chart] .chart-box[hidden]')];
     hiddenCharts.forEach(box => { box.hidden = false; });
+    // Desde la pestaña de planos: las gráficas del informe necesitan estar visibles para tener tamaño
+    const reportPanel = $('view-report');
+    const reportHidden = reportPanel.hidden;
+    reportPanel.hidden = false;
+    const label = button.innerHTML;
     root.dataset.theme = 'light';
     state.exporting = true;
     try {
@@ -1115,10 +1141,19 @@ async function exportHtml() {
         await nextFrame();
         await nextFrame();
         const report = collectReport();
+        // Si la pantalla está detrás de la pestaña de planos, se vuelve a mostrar mientras se leen los planos
+        reportPanel.hidden = reportHidden;
+        // Los planos de los pisos con puntos cambiados en la selección (con la conexión completa)
+        const { cards } = await exportPlanCards((done, total) => {
+            if (total) button.textContent = `Plans ${done} / ${total}…`;
+        });
+        if (cards.length) report.sections.push({ title: 'Vue des plans', cards });
         report.logo = await imageDataUrl('../assets/img/icon-192.png');
         downloadFile(buildReportHtml(report), reportFileName(document.title));
     } finally {
         state.exporting = false;
+        reportPanel.hidden = reportHidden;
+        button.innerHTML = label;
         hiddenCharts.forEach(box => { box.hidden = true; });
         if (themeBefore === undefined) delete root.dataset.theme;
         else root.dataset.theme = themeBefore;
@@ -1233,6 +1268,7 @@ async function copyShareLink() {
 
 function bindUi() {
     bindSectionNav();
+    initPlanView(planContext);
     $('f-period').addEventListener('change', (event) => { state.period = event.target.value; refresh(); });
     FILTER_FIELDS.forEach(field => $(`f-${field}`).addEventListener('change', refresh));
     $('reset-filters').addEventListener('click', () => {

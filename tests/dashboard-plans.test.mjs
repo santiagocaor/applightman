@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as P from '../dashboard/plans.js';
+
+const point = (code, etage, x, y, extra = {}) => ({ point: code, etage, x, y, actif: 'Oui', categorie: 'LED', ...extra });
+
+test('pisos con plano en orden natural, sin repetidos ni sin piso', () => {
+    const floors = P.planFloors([
+        { id: 'a', etage: '10' }, { id: 'b', etage: '7A' }, { id: 'c', etage: '2' }, { id: 'd', etage: '7a' }, { id: 'e', etage: '' }
+    ]);
+    assert.deepEqual(floors.map(plan => plan.floor), ['2', '7A', '10']);
+    assert.equal(floors[1].label, 'Étage 7A');
+    assert.deepEqual(P.planFloors(null), []);
+});
+
+test('reemplazos por punto: veces, ampoules y última fecha', () => {
+    const stats = P.pointStats([
+        { point: '7-z1-1', quantite: 2, date: '2026-10-03' },
+        { point: '7-Z1-1', quantite: 1, date: '2026-11-20' },
+        { point: '', quantite: 4, date: '2026-11-21' }
+    ]);
+    assert.deepEqual(stats.get('7-Z1-1'), { times: 2, bulbs: 3, last: '2026-11-20' });
+    assert.equal(stats.size, 1);
+});
+
+test('puntos de un piso: solo colocados y activos, los más cambiados primero, y su resumen', () => {
+    const points = [
+        point('7-Z1-1', '7', 10, 20), point('7-Z1-2', '7', 30, 40), point('7-Z1-3', '7', '', ''),
+        point('7-Z1-4', '7', 50, 50, { actif: 'Non' }), point('9-Z1-1', '9', 10, 10)
+    ];
+    const stats = P.pointStats([{ point: '7-Z1-2', quantite: 2, date: '2026-11-01' }]);
+    const list = P.floorPoints(points, '7', stats);
+    assert.deepEqual(list.map(item => item.point), ['7-Z1-2', '7-Z1-1']);
+    assert.equal(list[0].times, 1);
+    assert.deepEqual(P.floorSummary(list), { total: 2, replaced: 1, times: 1, bulbs: 2 });
+});
+
+test('piso por defecto: el del filtro si tiene plano; si no, el de más puntos cambiados', () => {
+    const floors = P.planFloors([{ id: 'a', etage: '7' }, { id: 'b', etage: '9' }]);
+    const points = [point('7-Z1-1', '7', 1, 1), point('9-Z1-1', '9', 1, 1), point('9-Z1-2', '9', 2, 2)];
+    const stats = P.pointStats([{ point: '9-Z1-1' }, { point: '9-Z1-2' }, { point: '7-Z1-1' }]);
+    assert.equal(P.defaultFloor(floors, points, stats), '9');
+    assert.equal(P.defaultFloor(floors, points, stats, '7'), '7');
+    assert.equal(P.defaultFloor(floors, points, stats, '12'), '9');
+    assert.equal(P.defaultFloor([], points, stats), '');
+});
+
+test('giro guardado por la app y posición del punto con el plano girado', () => {
+    assert.equal(P.savedRotation('{"7A":90}', '7a'), 90);
+    assert.equal(P.savedRotation('{"7A":90}', '9'), 0);
+    assert.equal(P.savedRotation('no json', '7'), 0);
+    assert.deepEqual(P.markerPosition({ x: 10, y: 20 }), { left: 10, top: 20 });
+    // Un cuarto de vuelta a la derecha: arriba a la izquierda pasa arriba a la derecha
+    assert.deepEqual(P.markerPosition({ x: 10, y: 20 }, 90), { left: 80, top: 10 });
+    assert.deepEqual(P.markerPosition({ x: 10, y: 20 }, 180), { left: 90, top: 80 });
+});
