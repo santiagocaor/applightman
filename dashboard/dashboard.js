@@ -14,6 +14,8 @@ const KEYS = {
     readToken: 'lightman_dashboard_read_token',
     shared: 'lightman_dashboard_shared',
     cache: 'lightman_cloud_records',
+    // Opciones que guardó la app (entre ellas, los pisos de cada locataire)
+    appOptions: 'lightman_app_options',
     theme: 'lightman_theme',
     // Nombre del edificio para el encabezado y el PDF: solo en este navegador, nunca en el repositorio
     building: 'lightman_dashboard_building'
@@ -43,6 +45,8 @@ const state = {
     tables: {},
     readOnly: false,
     articleLabels: new Map(),
+    // { locataire: [pisos] } de la pestaña Locataire de la hoja
+    locataireEtages: {},
     // Al imprimir se dibuja sin animación: si no, el papel recoge las gráficas a medio dibujar
     printing: false
 };
@@ -106,6 +110,7 @@ async function fetchLive() {
         const result = await response.json();
         if (result.status !== 'success') throw new Error(result.message || 'Erreur du serveur');
         state.readOnly = Boolean(result.readOnly);
+        if (result.options && result.options.locataireEtages) state.locataireEtages = result.options.locataireEtages;
         setData(result.records || [], 'live', result.totalRecords);
         return true;
     } catch (error) {
@@ -162,8 +167,8 @@ function showEmpty() {
 
 // --- Filtros ----------------------------------------------------------------------------------
 
-const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article', 'tache'];
-const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article', tache: 'Tâche' };
+const FILTER_FIELDS = ['locataire', 'etage', 'categorie', 'article'];
+const FILTER_LABELS = { locataire: 'Locataire', etage: 'Étage', categorie: 'Catégorie', article: 'Article' };
 
 // Nombre visible del valor de un filtro
 function filterValueLabel(field, value) {
@@ -195,10 +200,19 @@ function populateFilters() {
     state.articleLabels = new Map(options.article.map(item => [item.value, item.label]));
     FILTER_FIELDS.forEach(field => {
         const select = $(`f-${field}`);
-        if (field === 'article') return;
+        if (field === 'article' || field === 'etage') return;
         fillSelect(select, options[field].map(value => ({ value, label: filterValueLabel(field, value) })), select.value);
     });
+    updateEtageOptions();
     updateArticleOptions();
+}
+
+// El menú Étage solo lista los pisos del locataire elegido (según la hoja); si el piso elegido no es suyo,
+// vuelve a « Tous les étages »
+function updateEtageOptions() {
+    const select = $('f-etage');
+    const list = D.etageOptions(state.records, $('f-locataire').value, state.locataireEtages);
+    fillSelect(select, list.map(value => ({ value, label: filterValueLabel('etage', value) })), select.value);
 }
 
 // El menú Article solo lista los artículos de la categoría elegida; si el artículo elegido no es de
@@ -231,6 +245,7 @@ function render() {
     $('empty').hidden = true;
     $('content').hidden = false;
 
+    updateEtageOptions();
     updateArticleOptions();
     const filters = currentFilters();
     const range = D.periodRange(state.period, state.records);
@@ -262,7 +277,7 @@ function render() {
     renderPickEvolutions(filtered, months);
 
     const generated = new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
-    const footer = `Source : ${sourceLabel()} · ${fmt(state.records.length)} lignes`
+    const footer = `Source : application Lightman, développée par Santiago Carmona · ${fmt(state.records.length)} lignes`
         + `${state.totalInSheet && state.totalInSheet > state.records.length ? ` (sur ${fmt(state.totalInSheet)} dans la feuille)` : ''}`
         + ` · ${generated} · hors réceptions de matériel`;
     $('page-footer').textContent = footer;
@@ -726,8 +741,10 @@ function renderTasks(filtered, months) {
     options.plugins.legend = legendOptions();
     options.plugins.legend.labels.pointStyle = 'rect';
     options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
-    options.plugins.tooltip.callbacks.label = (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`;
+    options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].label} : ${fmt(context.parsed.y)}`;
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
+    // En la leyenda, las ampoules de cada tipo en toda la ventana: « Tournées (420) »
+    const partTotal = (part) => rows.reduce((sum, row) => sum + row[part.key], 0);
     // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
@@ -739,7 +756,7 @@ function renderTasks(filtered, months) {
         data: {
             labels: rows.map(row => D.shortMonthLabel(row.month)),
             datasets: parts.map(part => ({
-                label: part.label,
+                label: `${part.label} (${fmt(partTotal(part))})`,
                 data: rows.map(row => row[part.key]),
                 backgroundColor: part.color,
                 hoverBackgroundColor: hoverShade(part.color, dark),
@@ -1018,11 +1035,8 @@ function bindSectionNav() {
     }, { rootMargin: '-15% 0px -55% 0px' });
     sections.forEach(section => observer.observe(section));
     links.forEach(link => link.addEventListener('click', () => {
-        const id = link.getAttribute('href').slice(1);
-        // La consulta está plegada: el enlace la abre
-        const details = document.getElementById(id)?.querySelector('details');
-        if (details) details.open = true;
-        mark(id);
+        // La consulta queda plegada: el enlace solo lleva a ella, sus gráficas se ven si se abre
+        mark(link.getAttribute('href').slice(1));
     }));
 }
 
@@ -1240,7 +1254,9 @@ async function init() {
     applySavedTheme();
     applyBuilding();
     bindUi();
-    // Primero lo que ya hay en este navegador (inmediato), luego la hoja en vivo
+    // Primero lo que ya hay en este navegador (inmediato), luego la hoja en vivo. Los pisos de cada
+    // locataire vienen con los datos de la hoja; mientras tanto, los que guardó la app
+    state.locataireEtages = storage.json(KEYS.appOptions)?.locataireEtages || {};
     const cached = storage.json(KEYS.cache);
     if (Array.isArray(cached) && cached.length) setData(cached, 'cache');
     if (connection().url) {

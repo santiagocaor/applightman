@@ -175,7 +175,7 @@ export function articleKey(record) {
     return record.id_item || record.description;
 }
 
-// filters: { locataire, etage, zone, point, categorie, tache, article } ('' = todos). El piso usa la clave agrupada
+// filters: { locataire, etage, zone, point, categorie, article } ('' = todos). El piso usa la clave agrupada
 // (las cabinas de ascensor cuentan juntas como "Ascenseurs"); el artículo, su Id.
 export function applyFilters(records, filters = {}) {
     return records.filter(record => {
@@ -185,7 +185,6 @@ export function applyFilters(records, filters = {}) {
         if (filters.zone && record.zone !== filters.zone) return false;
         if (filters.point && record.point !== filters.point) return false;
         if (filters.categorie && record.categorie !== filters.categorie) return false;
-        if (filters.tache && record.tache !== filters.tache) return false;
         return true;
     });
 }
@@ -210,9 +209,25 @@ export function filterOptions(records) {
         etage: values(etageGroupKey).sort(naturalCompare),
         zone: values(record => record.zone).sort(naturalCompare),
         point: values(record => record.point).sort(naturalCompare),
-        categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr')),
-        tache: values(record => record.tache).sort((a, b) => a.localeCompare(b, 'fr'))
+        categorie: values(record => record.categorie).sort((a, b) => a.localeCompare(b, 'fr'))
     };
+}
+
+// Pisos que se pueden elegir (claves agrupadas, con datos). Con un locataire elegido, solo los suyos según
+// la hoja (pestaña Locataire: mapping { locataire: [pisos] }); si la hoja no le asigna pisos (o ninguno
+// tiene datos), los pisos donde ese locataire tiene registros.
+export function etageOptions(records, locataire = '', mapping = {}) {
+    const all = filterOptions(records).etage;
+    const name = String(locataire ?? '').trim().toLowerCase();
+    if (!name) return all;
+    const key = Object.keys(mapping || {}).find(candidate => candidate.trim().toLowerCase() === name);
+    const assigned = key && Array.isArray(mapping[key]) ? mapping[key] : [];
+    if (assigned.length) {
+        const wanted = new Set(assigned.map(etage => etageGroupKey({ etage }).toLowerCase()));
+        const list = all.filter(etage => wanted.has(etage.toLowerCase()));
+        if (list.length) return list;
+    }
+    return filterOptions(records.filter(record => record.locataire.trim().toLowerCase() === name)).etage;
 }
 
 // Artículos que se pueden elegir: los de la categoría elegida, o todos si no hay ninguna
