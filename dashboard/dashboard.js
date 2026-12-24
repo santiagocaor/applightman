@@ -3,7 +3,7 @@
 // la copia guardada por la app en este navegador o un CSV, y dibuja cifras clave, gráficas y tablas.
 import * as D from './data.js';
 import { etageGroupKey, etageLabel } from '../js/utils.js';
-import { chartColors, categoryColor, taskTone, areaFill } from './palette.js';
+import { chartColors, categoryColor, taskTone, areaFill, hoverShade } from './palette.js';
 
 // Conexión: la propia del tablero (Paramètres o enlace de lectura) o, si no hay, la de la app en este navegador
 const KEYS = {
@@ -237,7 +237,6 @@ function render() {
     const filtered = D.applyFilters(state.records, filters);
     const current = filtered.filter(record => D.inRange(record, range));
     const months = D.chartMonths(range, state.records);
-    const incomplete = D.incompleteNotes(state.records, D.dataMonths(state.records).filter(month => month >= range.from && month <= range.to));
     const start = D.trackingStart(state.records);
 
     const activeCount = FILTER_FIELDS.filter(field => filters[field]).length;
@@ -250,10 +249,6 @@ function render() {
     // El título de la pestaña es también el nombre que el navegador propone para el PDF
     document.title = ['Rapport d\'éclairage', building, D.rangeLabel(range)].filter(Boolean).join(' — ');
     renderChips(filters);
-
-    const notice = $('notice');
-    notice.textContent = incomplete.length ? `Mois partiels : ${incomplete.join(' · ')}` : '';
-    notice.hidden = incomplete.length === 0;
 
     renderKpis(current, filtered, months, start, range);
     renderMonthly(filtered, months);
@@ -319,6 +314,8 @@ function renderKpis(current, filtered, months, start, range) {
     const article = D.rankBy(current, record => record.id_item || record.description)[0];
     const articleName = article ? names.get(article.key) || article.key : '–';
     $('k-article').textContent = articleName;
+    // Un nombre largo (« F32T8/TL935/ALTO ») va en letra más pequeña, en una línea, como las otras cifras
+    $('k-article').classList.toggle('is-long', articleName.length > 9);
     $('k-article').title = articleName;
     $('k-article-note').textContent = article
         ? `${fmt(article.value)} ampoules (${fmt(share(article.value))} %)${article.key !== articleName ? ` · ${article.key}` : ''}`
@@ -401,6 +398,9 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
         maintainAspectRatio: false,
         indexAxis: horizontal ? 'y' : 'x',
         animation: state.printing ? false : { duration: 250 },
+        // Al pasar el puntero o tocar: se resalta toda la columna (o la fila), con su cifra en el globo
+        interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
+        transitions: { active: { animation: { duration: 180 } } },
         layout: { padding: { right: horizontal ? 36 : 4, top: horizontal ? 0 : 6 } },
         scales: horizontal ? { x: valueAxis, y: categoryAxis } : { x: categoryAxis, y: valueAxis },
         plugins: {
@@ -472,10 +472,11 @@ function setHorizontalHeight(key, rows) {
 }
 
 function barDataset(values, colors) {
+    const dark = isDark();
     return {
         data: values,
         backgroundColor: colors,
-        hoverBackgroundColor: colors,
+        hoverBackgroundColor: colors.map(color => hoverShade(color, dark)),
         borderRadius: 4,
         borderSkipped: 'start',
         maxBarThickness: 24,
@@ -671,7 +672,7 @@ function renderTasks(filtered, months) {
                 label: part.label,
                 data: rows.map(row => row[part.key]),
                 backgroundColor: part.color,
-                hoverBackgroundColor: part.color,
+                hoverBackgroundColor: hoverShade(part.color, dark),
                 // Separación de 2 px del color del fondo entre las partes de la pila
                 borderColor: surface,
                 borderWidth: { top: 2, right: 0, bottom: 0, left: 0 },
@@ -736,20 +737,59 @@ function renderCategories(current) {
 function renderArticles(current) {
     const neutral = neutralColors(isDark());
     const names = articleNames(current);
-    const rows = D.topWithOthers(D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key), 8, 'Autres articles');
-    renderRanking('articles', rows, rankingColors(rows, neutral, row => row.isOther), 'Articles les plus remplacés', 'Article');
+    // Solo los 8 primeros, sin barra « Autres »
+    const rows = D.rankBy(current, record => record.id_item || record.description, key => names.get(key) || key).slice(0, 8);
+    renderRanking('articles', rows, rankingColors(rows, neutral), 'Articles les plus remplacés', 'Article');
 }
+
+// En pantalla ancha va al lado de « Étages les plus actifs »: columnas verticales que llenan la tarjeta,
+// sin hueco debajo. En el teléfono y en papel la tarjeta está sola: barras horizontales, como antes.
+const SIDE_BY_SIDE = window.matchMedia('(min-width: 1100px)');
 
 function renderLocataires(current) {
     const neutral = neutralColors(isDark());
     const rows = D.rankBy(current, record => record.locataire || 'Non assigné');
-    renderRanking('locataire', rows, rankingColors(rows, neutral, row => row.label === 'Non assigné'), 'Ampoules par locataire', 'Locataire');
+    const colorOf = rankingColors(rows, neutral, row => row.label === 'Non assigné');
+    const box = $('c-locataire').parentElement;
+    const vertical = SIDE_BY_SIDE.matches && !state.printing;
+    box.classList.toggle('chart-fill', vertical);
+    if (!vertical) {
+        renderRanking('locataire', rows, colorOf, 'Ampoules par locataire', 'Locataire');
+        return;
+    }
+    box.style.height = '';
+    const options = baseOptions();
+    options.plugins.tooltip.callbacks.title = (items) => rows[items[0].dataIndex].label;
+    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: 'Outfit', size: 11 } };
+    const dataset = barDataset(rows.map(row => row.value), rows.map(colorOf));
+    dataset.maxBarThickness = 44;
+    drawChart('locataire', {
+        type: 'bar',
+        data: { labels: rows.map(row => wrapLabel(row.label, rows.length > 6 ? 10 : 14)), datasets: [dataset] },
+        options
+    }, `Ampoules par locataire : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
+        columns: ['Locataire', 'Ampoules'],
+        rows: rows.map(row => [row.label, row.value])
+    });
+}
+
+// Nombre en dos líneas como mucho, cortado por palabras, para que quepa bajo una columna
+function wrapLabel(label, width) {
+    const lines = [];
+    String(label).split(/\s+/).forEach(word => {
+        const last = lines[lines.length - 1];
+        if (last !== undefined && `${last} ${word}`.length <= width) lines[lines.length - 1] = `${last} ${word}`;
+        else lines.push(word);
+    });
+    if (lines.length <= 2) return lines;
+    return [lines[0], truncate(lines.slice(1).join(' '), width)];
 }
 
 function renderEtages(current) {
     const neutral = neutralColors(isDark());
-    const rows = D.topWithOthers(D.rankBy(current, etageGroupKey, etageLabel), 10, 'Autres étages');
-    renderRanking('etage', rows, rankingColors(rows, neutral, row => row.isOther), 'Étages les plus actifs', 'Étage');
+    // Solo los 10 primeros, sin barra « Autres »
+    const rows = D.rankBy(current, etageGroupKey, etageLabel).slice(0, 10);
+    renderRanking('etage', rows, rankingColors(rows, neutral), 'Étages les plus actifs', 'Étage');
 }
 
 // --- Gráficas que vienen de Statistiques en la app (solo en pantalla: el PDF sigue en 2 páginas) ----
@@ -882,9 +922,11 @@ function lineDataset(label, data, color, surface, { area = false, dashed = false
         borderWidth: 2,
         pointStyle: 'circle',
         pointRadius: 4,
-        pointHoverRadius: 6,
+        pointHoverRadius: 7,
         pointBorderColor: surface,
         pointBorderWidth: 2,
+        pointHoverBorderWidth: 3,
+        borderJoinStyle: 'round',
         tension: 0
     };
 }
@@ -1073,6 +1115,8 @@ function bindUi() {
         updateThemeIcon();
         if (state.records.length) render();
     });
+    // Al pasar de una a dos columnas (o al revés) cambia la forma de « Ampoules par locataire »
+    SIDE_BY_SIDE.addEventListener('change', () => { if (state.records.length) render(); });
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (!document.documentElement.dataset.theme && state.records.length) render();
         updateThemeIcon();

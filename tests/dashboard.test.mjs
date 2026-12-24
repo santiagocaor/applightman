@@ -70,7 +70,6 @@ test('clasificación con "Autres" y serie mensual con meses vacíos', () => {
     ]);
     const ranking = D.rankBy(records, record => record.id_item);
     assert.deepEqual(ranking.map(row => row.key), ['A', 'B', 'C']);
-    assert.deepEqual(D.topWithOthers(ranking, 2, 'Autres').map(row => [row.label, row.value]), [['A', 5], ['B', 3], ['Autres', 1]]);
     assert.deepEqual(D.monthlySeries(records, ['2026-09', '2026-10', '2026-11']).map(item => item.bulbs), [1, 0, 8]);
     assert.deepEqual(D.chartMonths({ from: '2026-11', to: '2026-11' }, records), ['2026-09', '2026-10', '2026-11']);
 });
@@ -87,10 +86,6 @@ test('media mensual ponderada y avisos de meses incompletos', () => {
     assert.ok(Math.abs(weight - (16 / 30 + 1)) < 1e-9);
     assert.ok(Math.abs(average - 30 / weight) < 1e-9);
     assert.equal(D.dayLabel(start), '15 septembre 2026');
-    assert.deepEqual(D.incompleteNotes(records, months, now), [
-        'septembre 2026 (à partir du 15)',
-        "novembre 2026 (en cours, jusqu'au 20)"
-    ]);
 });
 
 test('el informe abre en el mes anterior si el mes en curso acaba de empezar', () => {
