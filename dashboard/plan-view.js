@@ -29,13 +29,16 @@ let plansPromise = null;
 let plansError = '';
 let floor = '';
 let chosenByUser = false;
-// Filtros propios de la pestaña: período, categoría y artículo ('' = por defecto / todos); el piso es « floor »
-const planFilters = { period: '', categorie: '', article: '' };
+// Filtros propios de la pestaña: categoría y artículo ('' = todos); el piso es « floor ». Sin período: los
+// planos muestran todo lo hecho desde PLANS_SINCE (diciembre 2026).
+const planFilters = { categorie: '', article: '' };
 let zoom = 1;
 let drawn = '';
 let selected = '';
 // Líneas que se ven ahora en la pestaña (para la ficha de un punto)
 let lastRecords = [];
+// Todas las líneas de los planos (sin los filtros de la pestaña), para contar las que quedan fuera
+let lastBase = [];
 // Se arrastró el plano: ese clic no cierra la ficha
 let dragMoved = false;
 let renderToken = 0;
@@ -88,7 +91,7 @@ export function initPlanView(getContext) {
         selected = '';
         refreshPlanView();
     });
-    [['plan-period', 'period'], ['plan-categorie', 'categorie'], ['plan-article', 'article']].forEach(([id, key]) => {
+    [['plan-categorie', 'categorie'], ['plan-article', 'article']].forEach(([id, key]) => {
         $(id).addEventListener('change', (event) => {
             planFilters[key] = event.target.value;
             // Otra categoría: el artículo elegido puede no ser de ella
@@ -98,7 +101,7 @@ export function initPlanView(getContext) {
         });
     });
     $('plan-reset').addEventListener('click', () => {
-        Object.assign(planFilters, { period: '', categorie: '', article: '' });
+        Object.assign(planFilters, { categorie: '', article: '' });
         chosenByUser = false;
         selected = '';
         refreshPlanView();
@@ -372,7 +375,7 @@ function showDetail(code) {
     }
     const ctx = context();
     const history = P.pointHistory(lastRecords, point.point);
-    const outside = P.pointHistory(ctx.allRecords, point.point).length - history.length;
+    const outside = P.pointHistory(lastBase, point.point).length - history.length;
     box.style.setProperty('--pc-accent', categoryColor(point.categorie, Boolean(ctx.dark)));
     const close = el('button', 'pc-close', icon('close'));
     close.type = 'button';
@@ -398,8 +401,8 @@ function showDetail(code) {
         name ? el('p', 'pc-article', point.quantite !== '' && point.quantite !== undefined ? `${fmt(point.quantite)} × ${name}` : name) : null,
         point.emplacement ? el('p', 'pc-meta', icon('pin_drop'), point.emplacement) : null,
         el('h4', 'pc-section', 'Historique des remplacements ', count),
-        items.length ? el('ol', 'pc-timeline', ...items) : el('p', 'pc-empty', 'Aucun remplacement dans la période et les filtres choisis.'),
-        outside > 0 ? el('p', 'pc-outside', `+ ${fmt(outside)} remplacement${outside > 1 ? 's' : ''} hors de la période ou des filtres choisis`) : null
+        items.length ? el('ol', 'pc-timeline', ...items) : el('p', 'pc-empty', 'Aucun remplacement avec les filtres choisis.'),
+        outside > 0 ? el('p', 'pc-outside', `+ ${fmt(outside)} remplacement${outside > 1 ? 's' : ''} hors des filtres choisis`) : null
     ].filter(Boolean));
     box.hidden = false;
     box.scrollTop = 0;
@@ -448,7 +451,7 @@ function renderLegend(list, dark) {
 function renderSummary(list) {
     let message = '';
     if (!list.length) message = 'Aucun point placé sur ce plan dans l\'app.';
-    else if (!list.some(point => point.times)) message = 'Aucun remplacement sur cet étage pour la période et les filtres choisis.';
+    else if (!list.some(point => point.times)) message = 'Aucun remplacement sur cet étage depuis décembre 2026 avec ces filtres.';
     $('plan-summary').textContent = message;
 }
 
@@ -530,21 +533,17 @@ function fillFloors(floors) {
     select.value = floor;
 }
 
-// Líneas que la pestaña muestra: reemplazos en un punto del plano, en el período y con la categoría y el
-// artículo elegidos (de todos los pisos; cada plano toma los suyos). Un período que ya no existe vuelve al de
-// por defecto.
+// Líneas que la pestaña muestra: reemplazos en un punto del plano hechos desde diciembre 2026 (antes los
+// planos no tenían información), con la categoría y el artículo elegidos (de todos los pisos; cada plano
+// toma los suyos)
 function planSelection(ctx) {
-    const base = P.planRecords(ctx.allRecords, ctx.points || []);
-    const periods = D.periodOptions(base);
-    if (!periods.some(option => option.value === planFilters.period)) planFilters.period = D.defaultPeriod(base);
-    const range = D.periodRange(planFilters.period, base);
-    const inPeriod = range ? base.filter(record => D.inRange(record, range)) : [];
-    const records = D.applyFilters(inPeriod, { categorie: planFilters.categorie, article: planFilters.article });
-    return { base, periods, range, inPeriod, records };
+    const base = P.planRecords(ctx.allRecords, ctx.points || [], P.PLANS_SINCE);
+    const records = D.applyFilters(base, { categorie: planFilters.categorie, article: planFilters.article });
+    return { base, records };
 }
 
 function floorOptions(selection) {
-    const onFloor = selection.inPeriod.filter(record => record.planFloor === floor);
+    const onFloor = selection.base.filter(record => record.planFloor === floor);
     return {
         categories: D.filterOptions(onFloor).categorie,
         articles: D.articleOptions(onFloor, planFilters.categorie)
@@ -574,19 +573,18 @@ function fillSelectOptions(select, options, value) {
 }
 
 function fillPlanFilters(selection) {
-    fillSelectOptions($('plan-period'), selection.periods, planFilters.period);
     const { categories, articles } = floorOptions(selection);
     fillSelectOptions($('plan-categorie'), categories.map(value => ({ value, label: value })), planFilters.categorie);
     fillSelectOptions($('plan-article'), articles, planFilters.article);
-    $('plan-reset').hidden = !planFilters.categorie && !planFilters.article && planFilters.period === D.defaultPeriod(selection.base);
+    $('plan-reset').hidden = !planFilters.categorie && !planFilters.article;
 }
 
-// Período y filtros de la pestaña en palabras (subtítulo de cada plano en el archivo exportado)
+// Filtros de la pestaña en palabras (subtítulo de cada plano en el archivo exportado)
 function planFilterText(selection) {
     const article = planFilters.article
         ? (D.filterOptions(selection.base).article.find(item => item.value === planFilters.article) || {}).label || planFilters.article
         : '';
-    return [D.rangeLabel(selection.range), planFilters.categorie, article].filter(Boolean).join(' · ');
+    return [planFilters.categorie, article].filter(Boolean).join(' · ');
 }
 
 export async function refreshPlanView() {
@@ -623,6 +621,7 @@ export async function refreshPlanView() {
     if (fitFiltersToFloor(selection)) selection = planSelection(ctx);
     fillPlanFilters(selection);
     lastRecords = selection.records;
+    lastBase = selection.base;
     const stats = P.pointStats(selection.records);
     const plan = floors.find(item => item.floor === floor);
     const rotation = rotationFor(plan.etage);

@@ -15,16 +15,20 @@ export function planFloors(plans) {
         .map(plan => ({ ...plan, label: `Étage ${plan.etage}` }));
 }
 
-// Reemplazos hechos en un punto colocado en un plano (activo): los que la pestaña de planos puede mostrar.
-// Las líneas sin punto (anteriores a los planos) o de puntos sin colocar quedan fuera. Cada uno lleva
-// planFloor, el piso del plano de su punto.
-export function planRecords(records, points) {
+// Desde cuándo los planos tienen información: los reemplazos anteriores no se muestran en los planos
+export const PLANS_SINCE = '2026-12-01';
+
+// Reemplazos hechos en un punto colocado en un plano (activo), desde « since » (AAAA-MM-DD): los que la
+// pestaña de planos puede mostrar. Las líneas sin punto, de puntos sin colocar o anteriores a « since »
+// quedan fuera. Cada uno lleva planFloor, el piso del plano de su punto.
+export function planRecords(records, points, since = '') {
     const floors = new Map();
     (points || [])
         .filter(point => point && point.point && isPointPlaced(point) && isPointActive(point))
         .forEach(point => floors.set(code(point.point), pointFloor(point.etage)));
     return (records || [])
         .filter(record => floors.has(code(record.point)))
+        .filter(record => !since || String(toDateOnly(record.date || record.fecha) || '') >= since)
         .map(record => ({ ...record, planFloor: floors.get(code(record.point)) }));
 }
 

@@ -7,8 +7,8 @@ import path from 'node:path';
 import { startServer, launchBrowser, openApp, fakeSheet, imagePlan, SHEET_A, OPTIONS } from './harness.mjs';
 
 const point = (code, zone, num, x, y, categorie = 'LED') => ({ point: code, etage: '7', zone, num_point: num, emplacement: `Bureau ${num}`, categorie, id_item: 'L1', description: 'LED A19', actif: 'Oui', x, y });
-const record = (day, code, zone, num, categorie = 'LED') => ({
-    uuid: `r-${day}-${code}`, fecha: `2026-11-${day}`, date: `2026-11-${day}`, tache: 'Tournée', num_tache: '118000001',
+const record = (day, code, zone, num, categorie = 'LED', month = '12') => ({
+    uuid: `r-${month}-${day}-${code}`, fecha: `2026-${month}-${day}`, date: `2026-${month}-${day}`, tache: 'Tournée', num_tache: '118000001',
     locataire: 'Locataire A', etage: '7', categorie, id_item: 'L1', description: 'LED A19', quantite: 2, zone, num_point: num, point: code
 });
 
@@ -18,7 +18,9 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
     const points = [point('7-Z1-1', 'Z1', '1', 20, 30), point('7-Z1-2', 'Z1', '2', 60, 40, 'Halogène'), point('7-Z1-3', 'Z1', '3', 80, 70)];
     // Una línea PL sin punto (anterior a los planos): cuenta en el informe, no en los planos
     const records = [record('03', '7-Z1-1', 'Z1', '1'), record('10', '7-Z1-1', 'Z1', '1'), record('12', '7-Z1-2', 'Z1', '2', 'Halogène'),
-        { ...record('14', '', '', '', 'PL'), description: 'PL-S 9W', id_item: 'P1' }];
+        { ...record('14', '', '', '', 'PL'), description: 'PL-S 9W', id_item: 'P1' },
+        // Reemplazo de noviembre en un punto del plano: antes de diciembre 2026, no se ve en los planos
+        record('20', '7-Z1-3', 'Z1', '3', 'LED', '11')];
     const sheet = fakeSheet({ records, points, plans: [imagePlan('7'), imagePlan('9')] });
     const app = await openApp(browser, new URL('/dashboard/index.html', server.url).href, {
         seed: { lightman_api_url: SHEET_A, lightman_api_token: 'x', lightman_app_options: OPTIONS },
@@ -49,7 +51,7 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.equal(await page.textContent('#plan-point .pc-cat'), 'sellLED');
         assert.equal(await page.locator('#plan-point .pc-event').count(), 2);
         assert.doesNotMatch(await page.textContent('#plan-point'), /null|undefined/);
-        assert.match(await page.textContent('#plan-point .pc-event'), /10 nov\. 2026.*Tournée.*118000001.*2 × LED A19/);
+        assert.match(await page.textContent('#plan-point .pc-event'), /10 déc\. 2026.*Tournée.*118000001.*2 × LED A19/);
         // La ficha flota sobre el plano, junto al punto
         const frame = await page.locator('.plan-frame').boundingBox();
         const card = await page.locator('#plan-point').boundingBox();
@@ -87,7 +89,9 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         const values = selector => page.$$eval(`${selector} option`, options => options.map(option => option.value).filter(Boolean));
         assert.equal(await page.isVisible('#filters-panel'), false);
         assert.equal(await page.isVisible('#active-chips'), false);
-        assert.equal(await page.inputValue('#plan-period'), '2026-11');
+        // Sin filtro Période: solo lo hecho desde diciembre 2026 (el punto 7-Z1-3, cambiado en noviembre, no aparece)
+        assert.equal(await page.$('#plan-period'), null);
+        assert.equal(await page.locator('.plan-marker[data-code="7-Z1-3"]').count(), 0);
         // Catégorie solo lista lo reemplazado en un punto del plano (sin la línea PL sin punto)
         assert.deepEqual(await values('#plan-categorie'), ['Halogène', 'LED']);
         assert.deepEqual(await values('#f-categorie'), ['Halogène', 'LED', 'PL']);
@@ -121,7 +125,7 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.doesNotMatch(html, /Par point/);
         assert.match(html, /<tr class="group"><th scope="row">LED<\/th>/);
         // El plano exportado lleva los filtros de la pestaña
-        assert.match(html, /novembre 2026 · LED · informations disponibles/);
+        assert.match(html, /LED · informations disponibles pour les remplacements faits depuis décembre 2026/);
         assert.doesNotMatch(html.slice(html.indexOf('<h2>Vue des plans</h2>')), /<th scope="row">Halogène<\/th>/);
         assert.ok(!html.includes(SHEET_A));
         assert.equal(await page.$eval('#view-report', element => element.hidden), true);
