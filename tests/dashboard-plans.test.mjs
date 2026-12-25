@@ -92,3 +92,10 @@ test('planRecords: solo los reemplazos en un punto colocado y activo, con el pis
     assert.equal(list[0].point, '1-z1-1');
     assert.equal(list[0].planFloor, P.planFloors([{ etage: '1', id: 'a' }])[0].floor);
 });
+
+test('planRecords con fecha de inicio: los reemplazos anteriores quedan fuera', () => {
+    const points = [{ point: '17-Z1-1', etage: '17', x: 10, y: 10, actif: 'Oui' }];
+    const records = [{ point: '17-Z1-1', date: '2026-11-28' }, { point: '17-Z1-1', date: '2026-12-01' }, { point: '17-Z1-1', fecha: '2026-12-15' }];
+    assert.deepEqual(P.planRecords(records, points, P.PLANS_SINCE).map(r => r.date || r.fecha), ['2026-12-01', '2026-12-15']);
+    assert.equal(P.planRecords(records, points).length, 3);
+});
