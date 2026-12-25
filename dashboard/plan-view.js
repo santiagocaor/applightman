@@ -425,7 +425,7 @@ function renderMarkers(list, rotation, dark) {
         marker.style.top = `${position.top}%`;
         marker.style.setProperty('--marker-color', categoryColor(point.categorie, dark));
         marker.dataset.code = point.point;
-        marker.title = markerTitle(point);
+        // Sin texto al pasar el ratón: la información se ve al hacer clic (la ficha); el lector de pantalla sí la lee
         marker.setAttribute('aria-label', `Point ${markerTitle(point)}`);
         marker.textContent = fmt(point.times);
         return marker;
