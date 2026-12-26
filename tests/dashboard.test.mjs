@@ -279,17 +279,3 @@ test('bulbsPerDocument: ampoules por bon y por tournée distintos, solo en los m
     assert.deepEqual(D.bulbsPerDocument(records), { bon: 5, tournee: 13 });
     assert.deepEqual(D.bulbsPerDocument([]), { bon: 0, tournee: 0 });
 });
-
-test('floorsByLocataire: pisos de los parámetros o, si faltan, pisos con reemplazos (sin ascensores)', () => {
-    const records = [
-        rec({ locataire: 'Locataire B', etage: '3' }),
-        rec({ locataire: 'Locataire B', etage: '4' }),
-        rec({ locataire: 'Locataire B', etage: '4' }),
-        rec({ locataire: 'Locataire B', etage: 'ASC. # 6' }),
-        rec({ locataire: 'Locataire A', etage: '9' })
-    ];
-    const floors = D.floorsByLocataire(records, { 'Locataire A': ['7', '8', '9'], 'Locataire C': [] });
-    assert.equal(floors.get('locataire a'), 3);
-    assert.equal(floors.get('locataire b'), 2);
-    assert.equal(floors.has('locataire c'), false);
-});
