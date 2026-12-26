@@ -234,8 +234,8 @@ export function articleOptions(records, categorie = '') {
 }
 
 // Categorías y artículos que se pueden elegir: solo los que hay en el período, el locataire y el piso
-// elegidos (los artículos, además, de la categoría elegida). Así, con un piso elegido (también desde el
-// plano), los menús solo listan lo que hay en ese piso.
+// elegidos (los artículos, además, de la categoría elegida). Así, con un piso elegido, los menús solo
+// listan lo que hay en ese piso.
 export function scopedOptions(records, { range = null, locataire = '', etage = '', categorie = '' } = {}) {
     const scope = applyFilters(records, { locataire, etage }).filter(record => !range || inRange(record, range));
     return {
