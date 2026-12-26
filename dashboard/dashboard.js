@@ -1239,7 +1239,8 @@ function refreshTableView(key) {
         const tr = document.createElement('tr');
         row.forEach((value, index) => {
             const td = document.createElement('td');
-            td.textContent = index > 0 ? fmt(value) : value;
+            // Las cifras con el formato francés; los textos (« 30 % », « ≈ 32 », « – ») tal cual
+            td.textContent = index > 0 && typeof value === 'number' ? fmt(value) : value;
             if (index > 0) td.className = 'num';
             tr.append(td);
         });
