@@ -265,3 +265,31 @@ test('scopedOptions: categorías y artículos solo del período, el locataire y 
     // Sin piso ni período: todo
     assert.deepEqual(D.scopedOptions(records).categorie, ['Flux Compact', 'Halogène', 'LED', 'PL']);
 });
+
+test('bulbsPerDocument: ampoules por bon y por tournée distintos, solo en los meses dados', () => {
+    const records = [
+        rec({ num_tache: 'T1', quantite: 4 }),
+        rec({ num_tache: 't1', quantite: 2 }),
+        rec({ num_tache: 'T2', quantite: 3 }),
+        rec({ tache: 'Bon de travail', num_tache: '', num_bon: 'B1', quantite: 5 }),
+        rec({ tache: 'Tournée', num_tache: '', quantite: 9 }),
+        rec({ date: '2026-10-05', num_tache: 'T3', quantite: 30 })
+    ];
+    assert.deepEqual(D.bulbsPerDocument(records, ['2026-11']), { bon: 5, tournee: 4.5 });
+    assert.deepEqual(D.bulbsPerDocument(records), { bon: 5, tournee: 13 });
+    assert.deepEqual(D.bulbsPerDocument([]), { bon: 0, tournee: 0 });
+});
+
+test('floorsByLocataire: pisos de los parámetros o, si faltan, pisos con reemplazos (sin ascensores)', () => {
+    const records = [
+        rec({ locataire: 'Locataire B', etage: '3' }),
+        rec({ locataire: 'Locataire B', etage: '4' }),
+        rec({ locataire: 'Locataire B', etage: '4' }),
+        rec({ locataire: 'Locataire B', etage: 'ASC. # 6' }),
+        rec({ locataire: 'Locataire A', etage: '9' })
+    ];
+    const floors = D.floorsByLocataire(records, { 'Locataire A': ['7', '8', '9'], 'Locataire C': [] });
+    assert.equal(floors.get('locataire a'), 3);
+    assert.equal(floors.get('locataire b'), 2);
+    assert.equal(floors.has('locataire c'), false);
+});

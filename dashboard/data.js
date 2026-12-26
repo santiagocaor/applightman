@@ -260,6 +260,43 @@ export function documentCounts(records) {
     return { bons: sets.bon.size, tournees: sets.tournee.size };
 }
 
+// Ampoules por documento: las de las líneas con número de bon o de tournée, entre los documentos distintos.
+// Solo los meses dados, si se dan. { bon, tournee } (0 si no hay documentos de ese tipo)
+export function bulbsPerDocument(records, months = null) {
+    const totals = { bon: { bulbs: 0, docs: new Set() }, tournee: { bulbs: 0, docs: new Set() } };
+    const wanted = months ? new Set(months) : null;
+    records.forEach(record => {
+        if (wanted && !wanted.has(recordMonthKey(record))) return;
+        const doc = docReference(record);
+        if (!doc || !totals[doc.kind] || !doc.number) return;
+        totals[doc.kind].bulbs += record.quantite;
+        totals[doc.kind].docs.add(doc.number.toLowerCase());
+    });
+    const average = ({ bulbs, docs }) => (docs.size ? bulbs / docs.size : 0);
+    return { bon: average(totals.bon), tournee: average(totals.tournee) };
+}
+
+// Pisos de cada locataire, para comparar locataires de distinto tamaño: los de « Locataire / Étages » en
+// los parámetros de la app; si un locataire no los tiene, los pisos distintos donde hubo reemplazos para él
+// (las cabinas de ascensor no cuentan). Map nombre en minúsculas → número de pisos
+export function floorsByLocataire(records, mapping = {}) {
+    const result = new Map();
+    Object.entries(mapping || {}).forEach(([name, etages]) => {
+        const list = new Set((Array.isArray(etages) ? etages : []).map(etage => String(etage ?? '').trim().toLowerCase()).filter(Boolean));
+        if (String(name).trim() && list.size) result.set(String(name).trim().toLowerCase(), list.size);
+    });
+    const seen = new Map();
+    records.forEach(record => {
+        const name = String(record.locataire ?? '').trim().toLowerCase();
+        const etage = etageGroupKey(record);
+        if (!name || !etage || etage === ELEVATOR_GROUP || result.has(name)) return;
+        if (!seen.has(name)) seen.set(name, new Set());
+        seen.get(name).add(etage.toLowerCase());
+    });
+    seen.forEach((etages, name) => result.set(name, etages.size));
+    return result;
+}
+
 export function summary(records) {
     const docs = documentCounts(records);
     return {
