@@ -325,18 +325,28 @@ function renderKpis(current, filtered, months, start, range) {
     $('k-average-note').title = `${start ? `Début du suivi : ${D.dayLabel(start)}. ` : ''}Le premier mois compte au prorata des jours couverts ; le mois en cours n'est pas compté.`;
 
     const share = (value) => (now.bulbs ? Math.round((value / now.bulbs) * 100) : 0);
-    const etage = D.rankBy(current, etageGroupKey, etageLabel)[0];
+    // Empate en el primer puesto: « ex æquo avec N autre(s) » en la nota; los nombres, al pasar el ratón
+    const tied = (ranking) => ranking.filter((row, i) => i > 0 && row.value === ranking[0].value);
+    const tieText = (others) => (others.length ? ` · ex æquo avec ${others.length} autre${others.length > 1 ? 's' : ''}` : '');
+    const tieTitle = (others, nameOf) => (others.length ? ` (ex æquo : ${others.map(nameOf).join(', ')})` : '');
+
+    const etages = D.rankBy(current, etageGroupKey, etageLabel);
+    const etage = etages[0];
+    const etageTies = etage ? tied(etages) : [];
     setKpiText($('k-etage'), etage ? etage.label : '–');
-    $('k-etage').title = etage ? etage.label : '';
-    $('k-etage-note').textContent = etage ? `${fmt(etage.value)} ampoules (${fmt(share(etage.value))} % du total)` : 'Aucune donnée';
+    $('k-etage').title = etage ? `${etage.label}${tieTitle(etageTies, row => row.label)}` : '';
+    $('k-etage-note').textContent = etage ? `${fmt(etage.value)} ampoules (${fmt(share(etage.value))} %${etageTies.length ? '' : ' du total'})${tieText(etageTies)}` : 'Aucune donnée';
 
     const names = articleNames(current);
-    const article = D.rankBy(current, record => record.id_item || record.description)[0];
+    const articles = D.rankBy(current, record => record.id_item || record.description);
+    const article = articles[0];
+    const articleTies = article ? tied(articles) : [];
     const articleName = article ? names.get(article.key) || article.key : '–';
     setKpiText($('k-article'), articleName);
-    $('k-article').title = articleName;
+    $('k-article').title = `${articleName}${tieTitle(articleTies, row => names.get(row.key) || row.key)}`;
+    // Con empate, el código cede su sitio al aviso (la pastilla es corta)
     $('k-article-note').textContent = article
-        ? `${fmt(article.value)} ampoules (${fmt(share(article.value))} %)${article.key !== articleName ? ` · ${article.key}` : ''}`
+        ? `${fmt(article.value)} ampoules (${fmt(share(article.value))} %)${articleTies.length ? tieText(articleTies) : article.key !== articleName ? ` · ${article.key}` : ''}`
         : 'Aucune donnée';
 }
 
@@ -412,6 +422,21 @@ function applyBuilding() {
     $('brand-building').textContent = building || 'Tableau de bord';
 }
 
+// Letra de las gráficas, con una de reserva sin serifa si Google Fonts no carga (red de empresa, sin conexión)
+const FONT = 'Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+// Meses incompletos de la ventana (inicio del seguimiento, mes en curso), marcados igual en todas las gráficas
+// mensuales: « partiel » bajo el mes, en el globo y en la tabla, para que no se lean como una caída
+function monthMarks(months) {
+    const partial = D.partialMonths(state.records, months);
+    return {
+        has: (month) => partial.has(month),
+        tick: (month) => (partial.has(month) ? [D.shortMonthLabel(month), 'partiel'] : D.shortMonthLabel(month)),
+        title: (month) => (partial.has(month) ? `${D.monthLabel(month)} · ${partial.get(month)}` : D.monthLabel(month)),
+        row: (month) => (partial.has(month) ? `${D.monthLabel(month)} (${partial.get(month)})` : D.monthLabel(month))
+    };
+}
+
 // Opciones comunes: tipografía, ejes de línea fina, sin rejilla discontinua, tooltip sobrio
 function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
     const text = token('--text-2');
@@ -428,7 +453,7 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
             border: { display: false },
             ticks: {
                 color: token('--text-3'),
-                font: { family: 'Outfit', size: state.printing ? 9 : 11 },
+                font: { family: FONT, size: state.printing ? 9 : 11 },
                 padding: 8,
                 precision: 0,
                 maxTicksLimit: 5,
@@ -438,7 +463,7 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
     const categoryAxis = {
         grid: { display: false },
         border: { color: grid },
-        ticks: { color: text, font: { family: 'Outfit', size: 12 }, autoSkip: false }
+        ticks: { color: text, font: { family: FONT, size: 12 }, autoSkip: false }
     };
     return {
         responsive: true,
@@ -457,13 +482,13 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
                 titleColor: token('--text'),
                 bodyColor: text,
                 footerColor: token('--text'),
-                footerFont: { family: 'Outfit', weight: '600' },
+                footerFont: { family: FONT, weight: '600' },
                 borderColor: grid,
                 borderWidth: 1,
                 padding: 10,
                 cornerRadius: 10,
-                titleFont: { family: 'Outfit', weight: '600' },
-                bodyFont: { family: 'Outfit' },
+                titleFont: { family: FONT, weight: '600' },
+                bodyFont: { family: FONT },
                 callbacks: {
                     label: (context) => ` ${fmt(horizontal ? context.parsed.x : context.parsed.y)} ${valueSuffix}`
                 }
@@ -471,7 +496,7 @@ function baseOptions({ horizontal = false, valueSuffix = 'ampoules' } = {}) {
             datalabels: {
                 color: text,
                 // Las cifras son el dato: en pantalla, más grandes que los ejes (en papel, como antes)
-                font: { family: 'Outfit', weight: '600', size: state.printing ? 11 : 12 },
+                font: { family: FONT, weight: '600', size: state.printing ? 11 : 12 },
                 anchor: 'end',
                 align: horizontal ? 'right' : 'top',
                 offset: 2,
@@ -542,8 +567,8 @@ function renderMonthly(filtered, months, start) {
     const neutral = neutralColors(isDark());
     // Meses incompletos (inicio del seguimiento, mes en curso): barra más clara y « partiel » bajo el mes,
     // para que no se lean como una caída. Nunca cuentan como « Le plus élevé ».
-    const partial = D.partialMonths(state.records, months);
-    const isPartial = (i) => partial.has(series[i].month);
+    const marks = monthMarks(months);
+    const isPartial = (i) => marks.has(series[i].month);
     const surface = token('--surface');
     // Solo el mes con más reemplazos en tinta oscura, los demás en gris (contexto)
     const colors = peakColors(series.map(item => item.bulbs), neutral, isPartial)
@@ -554,8 +579,7 @@ function renderMonthly(filtered, months, start) {
     const showAverage = averageMonths > 0 && series.length > 1;
     const options = baseOptions();
     options.plugins.tooltip.callbacks.title = (items) => {
-        const month = series[items[0].dataIndex].month;
-        return partial.has(month) ? `${D.monthLabel(month)} · ${partial.get(month)}` : D.monthLabel(month);
+        return marks.title(series[items[0].dataIndex].month);
     };
     if (showAverage) {
         options.plugins.tooltip.callbacks.footer = () => `Moyenne mensuelle : ${averageText}`;
@@ -570,20 +594,20 @@ function renderMonthly(filtered, months, start) {
     drawChart('monthly', {
         type: 'bar',
         data: {
-            labels: series.map(item => (partial.has(item.month) ? [D.shortMonthLabel(item.month), 'partiel'] : D.shortMonthLabel(item.month))),
+            labels: series.map(item => marks.tick(item.month)),
             datasets: [dataset]
         },
         plugins: showAverage ? [averageLine(average, averageText)] : [],
         options
     }, `Ampoules remplacées par mois : ${series.map(item => `${D.monthLabel(item.month)} ${item.bulbs}`).join(', ')}${showAverage ? ` ; moyenne mensuelle ${averageText}` : ''}`, {
         columns: ['Mois', 'Ampoules'],
-        rows: series.map(item => [partial.has(item.month) ? `${D.monthLabel(item.month)} (${partial.get(item.month)})` : D.monthLabel(item.month), item.bulbs])
+        rows: series.map(item => [marks.row(item.month), item.bulbs])
     });
 }
 
 // Meses del eje X siempre horizontales; en el teléfono, letra un poco menor (y se saltan si no caben)
 function monthTicks(options) {
-    return { ...options.scales.x.ticks, maxRotation: 0, autoSkip: true, autoSkipPadding: 4, font: { family: 'Outfit', size: window.innerWidth < 600 && !state.printing ? 10 : 12 } };
+    return { ...options.scales.x.ticks, maxRotation: 0, autoSkip: true, autoSkipPadding: 4, font: { family: FONT, size: window.innerWidth < 600 && !state.printing ? 10 : 12 } };
 }
 
 // Línea punteada de la media mensual sobre las columnas, con su valor a la derecha del área de la gráfica
@@ -639,8 +663,17 @@ function legendOptions() {
     return {
         display: true,
         position: 'bottom',
-        labels: { color: token('--text-2'), font: { family: 'Outfit', size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 }
+        labels: { color: token('--text-2'), font: { family: FONT, size: 12 }, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16 }
     };
+}
+
+// Leyenda de columnas agrupadas: el color pleno de cada tipo (las columnas de los meses incompletos son más claras)
+function groupedLegend(colors) {
+    const legend = legendOptions();
+    legend.labels.pointStyle = 'rect';
+    legend.labels.generateLabels = (chart) => Chart.defaults.plugins.legend.labels.generateLabels(chart)
+        .map((item, i) => ({ ...item, fillStyle: colors[i], strokeStyle: colors[i], lineWidth: 0 }));
+    return legend;
 }
 
 // Una franja por categoría, una debajo de otra, cada una con su escala: una categoría mucho más usada
@@ -654,8 +687,11 @@ function renderEvolution(filtered, months) {
     const base = baseOptions();
     const color = (name) => categoryColor(name, dark);
     const axisId = (i) => `y${i}`;
-    // Margen para los nombres: más estrecho en el teléfono, y los meses sin inclinar
-    const gutter = window.innerWidth < 600 ? 86 : 118;
+    const marks = monthMarks(months);
+    // Margen para los nombres: más estrecho en el teléfono (con letra algo menor), y los meses sin inclinar.
+    // « Flux Compact » cabe entero también en el teléfono.
+    const phone = window.innerWidth < 600;
+    const gutter = phone ? 104 : 118;
     // offset: medio mes de aire a cada lado, así la primera cifra no toca los nombres
     const scales = { x: { ...base.scales.x, offset: true, ticks: { ...base.scales.x.ticks, autoSkip: true, maxRotation: 0 } } };
     // Chart.js apila desde abajo: se declaran al revés para que la categoría más usada quede arriba
@@ -707,10 +743,10 @@ function renderEvolution(filtered, months) {
                 ctx.arc(x + 4, middle - 8, 4, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.fillStyle = token('--text');
-                ctx.font = `600 ${state.printing ? 12 : 13}px Outfit, system-ui, sans-serif`;
-                ctx.fillText(truncate(name, gutter < 100 ? 10 : 14), x + 14, middle - 8);
+                ctx.font = `600 ${state.printing || phone ? 12 : 13}px ${FONT}`;
+                ctx.fillText(truncate(name, 14), x + 14, middle - 8);
                 ctx.fillStyle = token('--text-3');
-                ctx.font = '500 11px Outfit, system-ui, sans-serif';
+                ctx.font = `500 11px ${FONT}`;
                 ctx.fillText(`${fmt(total(name))} au total`, x + 14, middle + 8);
             });
             ctx.restore();
@@ -721,11 +757,15 @@ function renderEvolution(filtered, months) {
     drawChart('evolution', {
         type: 'line',
         data: {
-            labels: months.map(D.shortMonthLabel),
+            labels: months.map(marks.tick),
             datasets: categories.map((name, i) => ({
                 ...lineDataset(name, series[name], color(name), surface),
                 yAxisID: axisId(i),
-                pointRadius: 3
+                pointRadius: 3,
+                // Mes incompleto: punto hueco y tramo punteado hasta él (no es una caída real)
+                pointBackgroundColor: months.map(month => (marks.has(month) ? surface : color(name))),
+                pointBorderColor: months.map(month => (marks.has(month) ? color(name) : surface)),
+                segment: { borderDash: (context) => (marks.has(months[context.p0DataIndex]) || marks.has(months[context.p1DataIndex]) ? [4, 4] : undefined) }
             }))
         },
         plugins: [bandNames],
@@ -741,7 +781,7 @@ function renderEvolution(filtered, months) {
                     ...base.plugins.tooltip,
                     usePointStyle: true,
                     callbacks: {
-                        title: (items) => D.monthLabel(months[items[0].dataIndex]),
+                        title: (items) => marks.title(months[items[0].dataIndex]),
                         label: (context) => ` ${context.dataset.label} : ${fmt(context.parsed.y)}`
                     }
                 },
@@ -749,7 +789,7 @@ function renderEvolution(filtered, months) {
                     ...base.plugins.datalabels,
                     align: 'top',
                     offset: 1,
-                    font: { family: 'Outfit', weight: '600', size: state.printing ? 9 : 12 },
+                    font: { family: FONT, weight: '600', size: state.printing ? 9 : 12 },
                     // Fondo de la tarjeta detrás de la cifra: si roza la separación de la franja, se sigue leyendo
                     backgroundColor: surface,
                     padding: { top: 0, bottom: 0, left: 2, right: 2 },
@@ -761,8 +801,28 @@ function renderEvolution(filtered, months) {
         }
     }, `Ampoules par mois et par catégorie : ${categories.map(name => `${name} ${series[name].join(', ')}`).join(' ; ')}`, {
         columns: ['Mois', ...categories],
-        rows: months.map((month, i) => [D.monthLabel(month), ...categories.map(name => series[name][i])])
+        rows: months.map((month, i) => [marks.row(month), ...categories.map(name => series[name][i])])
     });
+}
+
+// Columnas agrupadas de un tipo de tarea: su tono, más claro y con un contorno fino en los meses incompletos
+function groupedDataset(label, data, color, months, marks) {
+    const dark = isDark();
+    const light = partialShade(color, token('--surface'));
+    const fills = months.map(month => (marks.has(month) ? light : color));
+    return {
+        label,
+        data,
+        backgroundColor: fills,
+        hoverBackgroundColor: fills.map(fill => hoverShade(fill, dark)),
+        borderColor: months.map(month => (marks.has(month) ? color : 'transparent')),
+        borderWidth: months.map(month => (marks.has(month) ? 1 : 0)),
+        borderRadius: 4,
+        borderSkipped: 'start',
+        // Las columnas de un mes juntas, con un hueco de pocos píxeles; más aire entre meses
+        categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
+        barPercentage: 0.92
+    };
 }
 
 function renderTasks(filtered, months) {
@@ -776,54 +836,54 @@ function renderTasks(filtered, months) {
         ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
     ];
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
+    const grandTotal = totals.reduce((sum, value) => sum + value, 0);
+    const marks = monthMarks(months);
     // Columnas agrupadas: cada tipo de tarea parte de cero, así se compara mes a mes;
     // el total del mes va en el globo
     const options = baseOptions();
-    options.plugins.legend = legendOptions();
-    options.plugins.legend.labels.pointStyle = 'rect';
-    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
+    options.plugins.legend = groupedLegend(parts.map(part => part.color));
+    options.plugins.tooltip.callbacks.title = (items) => marks.title(rows[items[0].dataIndex].month);
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].label} : ${fmt(context.parsed.y)}`;
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
     options.scales.x.ticks = monthTicks(options);
-    // En la leyenda, las ampoules de cada tipo en toda la ventana, con su unidad: « Tournées · 420 ampoules »
+    // En la leyenda, las ampoules de cada tipo en toda la ventana, con su unidad y su parte del total:
+    // « Tournées · 420 ampoules (72 %) »
     const partTotal = (part) => rows.reduce((sum, row) => sum + row[part.key], 0);
+    const partShare = (part) => `${fmt(grandTotal ? Math.round(partTotal(part) / grandTotal * 100) : 0)} %`;
     // La cifra sobre cada columna (sin los ceros)
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        font: { family: 'Outfit', weight: '600', size: valueLabelSize() },
+        font: { family: FONT, weight: '600', size: valueLabelSize() },
         display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('tasks', {
         type: 'bar',
         data: {
-            labels: rows.map(row => D.shortMonthLabel(row.month)),
-            datasets: parts.map(part => ({
-                label: `${part.label} · ${fmt(partTotal(part))} ampoules`,
-                data: rows.map(row => row[part.key]),
-                backgroundColor: part.color,
-                hoverBackgroundColor: hoverShade(part.color, dark),
-                borderRadius: 4,
-                borderSkipped: 'start',
-                // Las columnas de un mes juntas, con un hueco de pocos píxeles; más aire entre meses
-                categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
-                barPercentage: 0.92
-            }))
+            labels: rows.map(row => marks.tick(row.month)),
+            datasets: parts.map(part => groupedDataset(`${part.label} · ${fmt(partTotal(part))} ampoules (${partShare(part)})`, rows.map(row => row[part.key]), part.color, months, marks))
         },
         options
     }, `Ampoules par type de tâche et par mois : ${rows.map((row, i) => `${D.monthLabel(row.month)} ${row.bon} en bons, ${row.tournee} en tournées, total ${totals[i]}`).join(' ; ')}`, {
         columns: ['Mois', ...parts.map(part => part.label), 'Total'],
-        rows: rows.map((row, i) => [D.monthLabel(row.month), ...parts.map(part => row[part.key]), totals[i]])
+        rows: rows.map((row, i) => [marks.row(row.month), ...parts.map(part => row[part.key]), totals[i]])
     });
 }
 
-function renderRanking(key, rows, colorOf, title, firstColumn) {
+function renderRanking(key, rows, colorOf, title, firstColumn, extra = null) {
     setHorizontalHeight(key, rows.length);
     const options = baseOptions({ horizontal: true });
+    // En papel la columna es estrecha: letra de los nombres un poco menor, para que quepan casi enteros
+    if (state.printing) options.scales.y.ticks = { ...options.scales.y.ticks, font: { family: FONT, size: 10 } };
+    if (extra) {
+        options.plugins.datalabels = { ...options.plugins.datalabels, formatter: (value, context) => extra.label(rows[context.dataIndex]) };
+        options.plugins.tooltip.callbacks.footer = (items) => extra.footer(rows[items[0].dataIndex]);
+        options.layout.padding.right = state.printing ? 84 : 110;
+    }
     drawChart(key, {
         type: 'bar',
         // En papel y en el teléfono la columna es estrecha: nombres más cortos, con « … » (el nombre
         // completo está en el globo y en la tabla)
-        data: { labels: rows.map(row => truncate(row.label, state.printing ? 20 : window.innerWidth < 600 ? 18 : 34)), datasets: [barDataset(rows.map(row => row.value), rows.map(colorOf))] },
+        data: { labels: rows.map(row => truncate(row.label, state.printing ? 26 : window.innerWidth < 600 ? 18 : 34)), datasets: [barDataset(rows.map(row => row.value), rows.map(colorOf))] },
         options: {
             ...options,
             plugins: {
@@ -831,7 +891,7 @@ function renderRanking(key, rows, colorOf, title, firstColumn) {
                 tooltip: { ...options.plugins.tooltip, callbacks: { ...options.plugins.tooltip.callbacks, title: (items) => rows[items[0].dataIndex].label } }
             }
         }
-    }, `${title} : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
+    }, `${title} : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, extra ? extra.table : {
         columns: [firstColumn, 'Ampoules'],
         rows: rows.map(row => [row.label, row.value])
     });
@@ -866,7 +926,9 @@ function renderCategories(current) {
         options.layout.padding.top = 12;
     }
     // Nombres siempre horizontales (en papel la columna es estrecha: letra un poco menor)
-    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: 'Outfit', size: state.printing ? 10 : 12 } };
+    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: FONT, size: state.printing ? 10 : 12 } };
+    // Sin eje de valores ni rejilla: cada columna ya lleva su cifra y su parte
+    options.scales.y = { ...options.scales.y, grid: { display: false }, ticks: { display: false } };
     const dataset = barDataset(rows.map(row => row.value), rows.map(row => categoryColor(row.key, dark)));
     dataset.maxBarThickness = 56;
     drawChart('categorie', {
@@ -895,11 +957,26 @@ function renderLocataires(current) {
     const neutral = neutralColors(isDark());
     const rows = D.rankBy(current, record => record.locataire || 'Non assigné');
     const colorOf = rankingColors(rows, neutral, row => row.label === 'Non assigné');
+    // Locataires de distinto tamaño: también las ampoules por piso, para compararlos con justicia
+    // (no con un piso elegido en los filtros: ahí todos tienen un solo piso)
+    const floors = $('f-etage').value ? new Map() : D.floorsByLocataire(state.records, state.locataireEtages);
+    const floorsOf = (row) => (row.label === 'Non assigné' ? 0 : floors.get(row.label.trim().toLowerCase()) || 0);
+    const perFloor = (row) => (floorsOf(row) ? Math.round(row.value / floorsOf(row)) : null);
+    const withFloors = rows.some(row => perFloor(row) !== null);
+    const floorsText = (row) => `${fmt(floorsOf(row))} étage${floorsOf(row) > 1 ? 's' : ''}`;
+    const extra = withFloors ? {
+        label: (row) => (perFloor(row) === null ? fmt(row.value) : `${fmt(row.value)} · ≈ ${fmt(perFloor(row))} / étage`),
+        footer: (row) => (perFloor(row) === null ? '' : `${floorsText(row)} · ≈ ${fmt(perFloor(row))} ampoules par étage`),
+        table: {
+            columns: ['Locataire', 'Ampoules', 'Étages', 'Par étage'],
+            rows: rows.map(row => [row.label, row.value, floorsOf(row) || '–', perFloor(row) === null ? '–' : `≈ ${fmt(perFloor(row))}`])
+        }
+    } : null;
     const box = $('c-locataire').parentElement;
     const vertical = SIDE_BY_SIDE.matches && !state.printing;
     box.classList.toggle('chart-fill', vertical);
     if (!vertical) {
-        renderRanking('locataire', rows, colorOf, 'Ampoules par locataire', 'Locataire');
+        renderRanking('locataire', rows, colorOf, 'Ampoules par locataire', 'Locataire', extra);
         return;
     }
     box.style.height = '';
@@ -907,14 +984,27 @@ function renderLocataires(current) {
     options.plugins.tooltip.callbacks.title = (items) => rows[items[0].dataIndex].label;
     // Muchos locataires: nombres más cortos y letra un punto menor, para que no se toquen
     const crowded = rows.length > 6;
-    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: 'Outfit', size: crowded ? 10 : 11 } };
+    options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: FONT, size: crowded ? 10 : 11 } };
+    if (extra) {
+        // La cifra y, debajo, las ampoules por piso
+        options.plugins.datalabels = {
+            ...options.plugins.datalabels,
+            textAlign: 'center',
+            formatter: (value, context) => {
+                const row = rows[context.dataIndex];
+                return perFloor(row) === null ? fmt(value) : [fmt(value), `≈ ${fmt(perFloor(row))} / ét.`];
+            }
+        };
+        options.plugins.tooltip.callbacks.footer = (items) => extra.footer(rows[items[0].dataIndex]);
+        options.scales.y.grace = '22%';
+    }
     const dataset = barDataset(rows.map(row => row.value), rows.map(colorOf));
     dataset.maxBarThickness = 44;
     drawChart('locataire', {
         type: 'bar',
         data: { labels: rows.map(row => wrapLabel(row.label, crowded ? 9 : 14)), datasets: [dataset] },
         options
-    }, `Ampoules par locataire : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
+    }, `Ampoules par locataire : ${rows.map(row => `${row.label} ${row.value}${perFloor(row) === null ? '' : ` (≈ ${perFloor(row)} par étage)`}`).join(', ')}`, extra ? extra.table : {
         columns: ['Locataire', 'Ampoules'],
         rows: rows.map(row => [row.label, row.value])
     });
@@ -945,41 +1035,35 @@ function renderEtages(current) {
 function renderDocs(filtered, months) {
     const { rows, totalBons, totalTournees } = D.monthlyDocuments(filtered, months);
     const dark = isDark();
+    const marks = monthMarks(months);
+    // Ampoules por documento en la ventana: cuánto trabajo lleva, en promedio, un bon o una tournée
+    const perDoc = D.bulbsPerDocument(filtered, months);
+    const average = (value, unit) => (value ? ` (${fmt(Math.round(value * 10) / 10, 1)} ampoules / ${unit})` : '');
     const parts = [
         // Con su unidad, para no confundirla con « selon le type de tâche », que cuenta ampoules
-        { key: 'bons', label: `Bons de travail · ${fmt(totalBons)} documents`, column: 'Bons de travail', color: taskTone('bon', dark) },
-        { key: 'tournees', label: `Tournées · ${fmt(totalTournees)} documents`, column: 'Tournées', color: taskTone('tournee', dark) }
+        { key: 'bons', label: `Bons de travail · ${fmt(totalBons)} documents${average(perDoc.bon, 'bon')}`, column: 'Bons de travail', color: taskTone('bon', dark) },
+        { key: 'tournees', label: `Tournées · ${fmt(totalTournees)} documents${average(perDoc.tournee, 'tournée')}`, column: 'Tournées', color: taskTone('tournee', dark) }
     ];
     const options = baseOptions({ valueSuffix: 'documents' });
-    options.plugins.legend = legendOptions();
-    options.plugins.legend.labels.pointStyle = 'rect';
-    options.plugins.tooltip.callbacks.title = (items) => D.monthLabel(rows[items[0].dataIndex].month);
+    options.plugins.legend = groupedLegend(parts.map(part => part.color));
+    options.plugins.tooltip.callbacks.title = (items) => marks.title(rows[items[0].dataIndex].month);
     options.plugins.tooltip.callbacks.label = (context) => ` ${parts[context.datasetIndex].column} : ${fmt(context.parsed.y)}`;
     options.scales.x.ticks = monthTicks(options);
     options.plugins.datalabels = {
         ...options.plugins.datalabels,
-        font: { family: 'Outfit', weight: '600', size: valueLabelSize() },
+        font: { family: FONT, weight: '600', size: valueLabelSize() },
         display: (context) => context.dataset.data[context.dataIndex] > 0
     };
     drawChart('docs', {
         type: 'bar',
         data: {
-            labels: months.map(D.shortMonthLabel),
-            datasets: parts.map(part => ({
-                label: part.label,
-                data: rows.map(row => row[part.key]),
-                backgroundColor: part.color,
-                hoverBackgroundColor: hoverShade(part.color, dark),
-                borderRadius: 4,
-                borderSkipped: 'start',
-                categoryPercentage: state.printing || window.innerWidth < 600 ? 0.8 : 0.5,
-                barPercentage: 0.92
-            }))
+            labels: months.map(marks.tick),
+            datasets: parts.map(part => groupedDataset(part.label, rows.map(row => row[part.key]), part.color, months, marks))
         },
         options
     }, `Bons de travail et tournées par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} bons, ${row.tournees} tournées`).join(' ; ')}`, {
         columns: ['Mois', 'Bons de travail', 'Tournées'],
-        rows: totalBons + totalTournees === 0 ? [] : rows.map(row => [D.monthLabel(row.month), row.bons, row.tournees])
+        rows: totalBons + totalTournees === 0 ? [] : rows.map(row => [marks.row(row.month), row.bons, row.tournees])
     });
 }
 
