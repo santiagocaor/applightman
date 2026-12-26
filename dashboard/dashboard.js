@@ -869,16 +869,11 @@ function renderTasks(filtered, months) {
     });
 }
 
-function renderRanking(key, rows, colorOf, title, firstColumn, extra = null) {
+function renderRanking(key, rows, colorOf, title, firstColumn) {
     setHorizontalHeight(key, rows.length);
     const options = baseOptions({ horizontal: true });
     // En papel la columna es estrecha: letra de los nombres un poco menor, para que quepan casi enteros
     if (state.printing) options.scales.y.ticks = { ...options.scales.y.ticks, font: { family: FONT, size: 10 } };
-    if (extra) {
-        options.plugins.datalabels = { ...options.plugins.datalabels, formatter: (value, context) => extra.label(rows[context.dataIndex]) };
-        options.plugins.tooltip.callbacks.footer = (items) => extra.footer(rows[items[0].dataIndex]);
-        options.layout.padding.right = state.printing ? 84 : 110;
-    }
     drawChart(key, {
         type: 'bar',
         // En papel y en el teléfono la columna es estrecha: nombres más cortos, con « … » (el nombre
@@ -891,7 +886,7 @@ function renderRanking(key, rows, colorOf, title, firstColumn, extra = null) {
                 tooltip: { ...options.plugins.tooltip, callbacks: { ...options.plugins.tooltip.callbacks, title: (items) => rows[items[0].dataIndex].label } }
             }
         }
-    }, `${title} : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, extra ? extra.table : {
+    }, `${title} : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
         columns: [firstColumn, 'Ampoules'],
         rows: rows.map(row => [row.label, row.value])
     });
@@ -957,26 +952,11 @@ function renderLocataires(current) {
     const neutral = neutralColors(isDark());
     const rows = D.rankBy(current, record => record.locataire || 'Non assigné');
     const colorOf = rankingColors(rows, neutral, row => row.label === 'Non assigné');
-    // Locataires de distinto tamaño: también las ampoules por piso, para compararlos con justicia
-    // (no con un piso elegido en los filtros: ahí todos tienen un solo piso)
-    const floors = $('f-etage').value ? new Map() : D.floorsByLocataire(state.records, state.locataireEtages);
-    const floorsOf = (row) => (row.label === 'Non assigné' ? 0 : floors.get(row.label.trim().toLowerCase()) || 0);
-    const perFloor = (row) => (floorsOf(row) ? Math.round(row.value / floorsOf(row)) : null);
-    const withFloors = rows.some(row => perFloor(row) !== null);
-    const floorsText = (row) => `${fmt(floorsOf(row))} étage${floorsOf(row) > 1 ? 's' : ''}`;
-    const extra = withFloors ? {
-        label: (row) => (perFloor(row) === null ? fmt(row.value) : `${fmt(row.value)} · ≈ ${fmt(perFloor(row))} / étage`),
-        footer: (row) => (perFloor(row) === null ? '' : `${floorsText(row)} · ≈ ${fmt(perFloor(row))} ampoules par étage`),
-        table: {
-            columns: ['Locataire', 'Ampoules', 'Étages', 'Par étage'],
-            rows: rows.map(row => [row.label, row.value, floorsOf(row) || '–', perFloor(row) === null ? '–' : `≈ ${fmt(perFloor(row))}`])
-        }
-    } : null;
     const box = $('c-locataire').parentElement;
     const vertical = SIDE_BY_SIDE.matches && !state.printing;
     box.classList.toggle('chart-fill', vertical);
     if (!vertical) {
-        renderRanking('locataire', rows, colorOf, 'Ampoules par locataire', 'Locataire', extra);
+        renderRanking('locataire', rows, colorOf, 'Ampoules par locataire', 'Locataire');
         return;
     }
     box.style.height = '';
@@ -985,26 +965,13 @@ function renderLocataires(current) {
     // Muchos locataires: nombres más cortos y letra un punto menor, para que no se toquen
     const crowded = rows.length > 6;
     options.scales.x.ticks = { ...options.scales.x.ticks, maxRotation: 0, font: { family: FONT, size: crowded ? 10 : 11 } };
-    if (extra) {
-        // La cifra y, debajo, las ampoules por piso
-        options.plugins.datalabels = {
-            ...options.plugins.datalabels,
-            textAlign: 'center',
-            formatter: (value, context) => {
-                const row = rows[context.dataIndex];
-                return perFloor(row) === null ? fmt(value) : [fmt(value), `≈ ${fmt(perFloor(row))} / ét.`];
-            }
-        };
-        options.plugins.tooltip.callbacks.footer = (items) => extra.footer(rows[items[0].dataIndex]);
-        options.scales.y.grace = '22%';
-    }
     const dataset = barDataset(rows.map(row => row.value), rows.map(colorOf));
     dataset.maxBarThickness = 44;
     drawChart('locataire', {
         type: 'bar',
         data: { labels: rows.map(row => wrapLabel(row.label, crowded ? 9 : 14)), datasets: [dataset] },
         options
-    }, `Ampoules par locataire : ${rows.map(row => `${row.label} ${row.value}${perFloor(row) === null ? '' : ` (≈ ${perFloor(row)} par étage)`}`).join(', ')}`, extra ? extra.table : {
+    }, `Ampoules par locataire : ${rows.map(row => `${row.label} ${row.value}`).join(', ')}`, {
         columns: ['Locataire', 'Ampoules'],
         rows: rows.map(row => [row.label, row.value])
     });
