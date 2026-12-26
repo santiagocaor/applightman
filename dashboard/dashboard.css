@@ -883,6 +883,23 @@ button:focus-visible,
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
     cursor: pointer;
     pointer-events: auto;
+    /* Como en la app: un halo late alrededor de cada punto cambiado (en el plano solo hay puntos cambiados) */
+    animation: plan-pulse 1.6s ease-out infinite;
+}
+
+@keyframes plan-pulse {
+    0% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 0 rgba(219, 39, 119, 0.75); }
+    70% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 12px rgba(219, 39, 119, 0); }
+    100% { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 0 rgba(219, 39, 119, 0); }
+}
+
+/* Aunque el sistema tenga las animaciones desactivadas, los puntos siguen latiendo, como en la app:
+   es información, no decoración */
+@media (prefers-reduced-motion: reduce) {
+    .plan-marker {
+        animation-duration: 1.6s !important;
+        animation-iteration-count: infinite !important;
+    }
 }
 
 .plan-marker:hover,
