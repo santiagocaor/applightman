@@ -45,6 +45,8 @@ test('la pestaña de planos muestra los puntos cambiados, sigue los filtros y va
         assert.deepEqual(await tables.nth(0).locator('tbody tr').allInnerTexts(), ['LED\t1\t0\t2\t4', 'Halogène\t1\t0\t1\t2', 'Total\t2\t0\t3\t6']);
         assert.deepEqual(await tables.nth(1).locator('tbody tr.row-sub th').allTextContents(), ['LED A19', 'LED A19']);
         assert.equal(await tables.count(), 2);
+        // Los puntos cambiados laten, como en la app
+        assert.equal(await page.$eval('.plan-marker', element => getComputedStyle(element).animationName), 'plan-pulse');
         // Nada al pasar el ratón: la información sale al hacer clic
         assert.equal(await page.getAttribute('.plan-marker[data-code="7-Z1-1"]', 'title'), null);
         await page.click('.plan-marker[data-code="7-Z1-1"]');
