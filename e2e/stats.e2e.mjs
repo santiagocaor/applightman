@@ -1,0 +1,65 @@
+// Statistiques: tabla « Consommation par description » al final, con el total y la media mensual
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, launchBrowser, openApp, fakeSheet, goTo, SHEET_A, OPTIONS } from './harness.mjs';
+
+let server;
+let browser;
+
+before(async () => {
+    server = await startServer();
+    browser = await launchBrowser();
+});
+
+after(async () => {
+    await browser?.close();
+    await server?.close();
+});
+
+const line = (uuid, fecha, id_item, categorie, quantite) => ({
+    uuid, fecha, date: fecha, tache: 'Tournée', num_tache: `11980000${uuid}`, etage: '9', locataire: 'Locataire A',
+    categorie, id_item, description: id_item, quantite
+});
+
+test('la tabla de consumo lista cada descripción con su total y su media mensual', { timeout: 60000 }, async () => {
+    // Septiembre, octubre y noviembre completos: media = total / 3
+    const records = [
+        line('1', '2026-09-01', 'LED-01', 'Éclairage Général', 6),
+        line('2', '2026-10-02', 'LED-01', 'Éclairage Général', 3),
+        line('3', '2026-10-09', 'HAL-01', 'Halogène', 3),
+        line('4', '2026-11-20', 'LED-01', 'Éclairage Général', 3)
+    ];
+    const app = await openApp(browser, server.url, {
+        seed: { lightman_api_url: SHEET_A, lightman_app_options: OPTIONS, lightman_cloud_records: records },
+        sheets: { [SHEET_A]: fakeSheet({ records }) }
+    });
+    try {
+        const { page } = app;
+        await goTo(page, 'view-stats');
+        const setFilter = (id, value) => page.evaluate(([id, value]) => {
+            const select = document.getElementById(id);
+            select.value = value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }, [id, value]);
+        await setFilter('filter-month', 'all');
+        await page.waitForTimeout(300);
+        const rows = (selector) => page.$$eval(selector, list => list.map(row => [...row.cells].map(cell => cell.innerText.replace(/\s+/g, ' ').trim())));
+
+        // La descripción del catálogo, con el código debajo; de la más usada a la menos usada
+        assert.deepEqual(await rows('#consumption-table tbody tr'), [
+            ['Ampoule DEL 10 W LED-01', '12', '4,0'],
+            ['Halogène MR16 50 W HAL-01', '3', '1,0']
+        ]);
+        // El total y la media de la tarjeta « Moyenne mensuelle »
+        assert.deepEqual(await rows('#consumption-table tfoot tr'), [['Total', '15', '5,0']]);
+        assert.equal((await page.textContent('#stat-avg')).trim(), '5,0');
+
+        // Con los filtros de Statistiques
+        await setFilter('filter-categorie', 'Halogène');
+        await page.waitForTimeout(300);
+        assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène MR16 50 W HAL-01', '3', '1,0']]);
+        assert.match(await page.textContent('#consumption-note'), /1 description · /);
+    } finally {
+        await app.close();
+    }
+});

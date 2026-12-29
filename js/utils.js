@@ -908,6 +908,37 @@ export function weightedMonthlyAverage(monthlyTotals, start, months = null, now 
     return { average: total / weight, months: weight };
 }
 
+// Consumo por referencia: total de ampoules y media mensual de cada una, de la más usada a la menos usada.
+// La media usa los mismos meses para todas: « months » (los del período, aunque una referencia no tenga
+// registros en alguno) o, si no se dan, del primer al último mes con registros. El primer mes cuenta al
+// prorata y el mes en curso no entra, como en la tarjeta « Moyenne mensuelle ». describe(record) da el
+// nombre visible. Devuelve { rows: [{ key, label, total, average }], total, average }
+export function consumptionByReference(records, start, describe = (record) => referenceKey(record), { months: wantedMonths = null, now = new Date() } = {}) {
+    const byKey = new Map();
+    const allMonths = {};
+    (records || []).forEach(record => {
+        const month = recordMonthKey(record);
+        if (!month) return;
+        const quantity = Number(record.quantite || 0);
+        const key = referenceKey(record);
+        if (!byKey.has(key)) byKey.set(key, { key, label: describe(record) || key, monthly: {}, total: 0 });
+        const entry = byKey.get(key);
+        entry.total += quantity;
+        entry.monthly[month] = (entry.monthly[month] || 0) + quantity;
+        allMonths[month] = (allMonths[month] || 0) + quantity;
+    });
+    const keys = Object.keys(allMonths).sort();
+    const months = wantedMonths && wantedMonths.length ? wantedMonths : keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
+    const rows = [...byKey.values()]
+        .map(({ key, label, monthly, total }) => ({ key, label, total, average: weightedMonthlyAverage(monthly, start, months, now).average }))
+        .sort((a, b) => b.total - a.total || naturalCompare(a.label, b.label));
+    return {
+        rows,
+        total: rows.reduce((sum, row) => sum + row.total, 0),
+        average: weightedMonthlyAverage(allMonths, start, months, now).average
+    };
+}
+
 // Admite números y textos como "4,50" o "4.50 $"; devuelve null si no hay un precio válido
 export function parsePrice(value) {
     if (typeof value === 'number') return isFinite(value) ? value : null;
