@@ -1267,6 +1267,15 @@ test('consumptionByReference: total y media mensual por referencia, con los mism
         { date: '2026-10-06', id_item: 'B', etage: '', quantite: 1 }
     ], start, undefined, { now });
     assert.deepEqual(floors.rows.map(row => [row.key, row.etages]), [['A', ['1', '6', '21', 'Ascenseurs']], ['B', []]]);
+    // Y las cabinas de ascensor, por su número
+    const cabins = consumptionByReference([
+        { date: '2026-10-01', id_item: 'A', etage: 'ASC. # 22', quantite: 1 },
+        { date: '2026-10-02', id_item: 'A', etage: 'ASC. # 6', quantite: 1 },
+        { date: '2026-10-03', id_item: 'A', etage: 'Asc 6', quantite: 1 },
+        { date: '2026-10-04', id_item: 'A', etage: 'ASC.', quantite: 1 }
+    ], start, undefined, { now });
+    assert.deepEqual(cabins.rows[0].elevators, ['6', '22']);
+    assert.deepEqual(cabins.rows[0].etages, ['Ascenseurs']);
     // Con los meses del período: una referencia filtrada sola se divide igual entre los 3 meses
     const tubes = consumptionByReference(records.filter(record => record.id_item === 'PL-02'), start, undefined, { months: ['2026-09', '2026-10', '2026-11', '2026-12'], now });
     assert.equal(tubes.rows[0].average, 1);

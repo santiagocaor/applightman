@@ -802,14 +802,15 @@ function periodMonths() {
     return keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
 }
 
-// Pisos donde se reemplazó una luz: « Étages 1, 6, 21 · Asc. » (ascensores abreviados), en una fila propia bajo la luz que
+// Pisos donde se reemplazó una luz: « Étages 1, 6, 21 · Asc. 6, 22 » (ascensores abreviados, con el número de
+// cada cabina), en una fila propia bajo la luz que
 // ocupa las tres columnas (en la de Description sola quedaban apretados). Salta de línea si son muchos.
-function floorsRowHtml(etages) {
+function floorsRowHtml(etages, elevators = []) {
     if (!etages.length) return '';
     const floors = etages.filter(etage => etage !== ELEVATOR_GROUP);
     const parts = [];
     if (floors.length) parts.push(`${floors.length > 1 ? 'Étages' : 'Étage'} ${floors.join(', ')}`);
-    if (floors.length < etages.length) parts.push('Asc.');
+    if (floors.length < etages.length) parts.push(elevators.length ? `Asc. ${elevators.join(', ')}` : 'Asc.');
     return `<tr class="consumption-floors-row"><td colspan="3">${escapeHtml(parts.join(' · '))}</td></tr>`;
 }
 
@@ -840,7 +841,7 @@ function renderConsumptionTable(records, start) {
         <th scope="row">${escapeHtml(row.label)}</th>
         <td>${fmt(row.total)}</td>
         <td>${averageText(row.average)}</td>
-    </tr>${floorsRowHtml(row.etages)}`).join('')}`).join('');
+    </tr>${floorsRowHtml(row.etages, row.elevators)}`).join('')}`).join('');
     foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
     if (note) {
         note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} en ${fmt(groups.length)} catégorie${groups.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
