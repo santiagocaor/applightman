@@ -48,15 +48,23 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         const rows = (selector) => page.$$eval(selector, list => list.map(row => [...row.cells].map(cell => cell.innerText.replace(/\s+/g, ' ').trim())));
 
         // Agrupada por categoría (con su subtotal), de la más usada a la menos usada; debajo, sus
-        // descripciones: la del catálogo, sin el código, con los pisos donde se usa debajo
+        // descripciones: la del catálogo, sin el código, con los pisos donde se usa en la fila de abajo
+        // (a lo ancho de las tres columnas)
         assert.deepEqual(await rows('#consumption-table tbody tr'), [
             ['Éclairage Général', '15', '5,0'],
-            ['Ampoule DEL 10 W Étages 1, 9, 21', '12', '4,0'],
-            ['LED-02 Étage 9', '3', '1,0'],
+            ['Ampoule DEL 10 W', '12', '4,0'],
+            ['Étages 1, 9, 21'],
+            ['LED-02', '3', '1,0'],
+            ['Étage 9'],
             ['Halogène', '3', '1,0'],
-            ['Halogène MR16 50 W Étage 9', '3', '1,0']
+            ['Halogène MR16 50 W', '3', '1,0'],
+            ['Étage 9']
         ]);
-        assert.deepEqual(await page.$$eval('#consumption-table tbody tr', list => list.map(row => row.className)), ['inv-group', 'inv-sub', 'inv-sub', 'inv-group', 'inv-sub']);
+        assert.deepEqual(await page.$$eval('#consumption-table tbody tr', list => list.map(row => row.className)), [
+            'inv-group', 'inv-sub has-floors', 'consumption-floors-row', 'inv-sub has-floors', 'consumption-floors-row',
+            'inv-group', 'inv-sub has-floors', 'consumption-floors-row'
+        ]);
+        assert.equal(await page.getAttribute('#consumption-table .consumption-floors-row td', 'colspan'), '3');
         // El total y la media de la tarjeta « Moyenne mensuelle »
         assert.deepEqual(await rows('#consumption-table tfoot tr'), [['Total', '18', '6,0']]);
         assert.equal((await page.textContent('#stat-avg')).trim(), '6,0');
@@ -65,7 +73,7 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         // Con los filtros de Statistiques
         await setFilter('filter-categorie', 'Halogène');
         await page.waitForTimeout(300);
-        assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène', '3', '1,0'], ['Halogène MR16 50 W Étage 9', '3', '1,0']]);
+        assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène', '3', '1,0'], ['Halogène MR16 50 W', '3', '1,0'], ['Étage 9']]);
         assert.match(await page.textContent('#consumption-note'), /1 description en 1 catégorie · /);
         // La tarjeta « Moyenne mensuelle » usa la misma regla: 3 ampoules entre los 3 meses del período
         // (antes, 3 / 1, solo el mes con cambios de halógenos)
