@@ -4538,11 +4538,7 @@ body.plan-expanded #view-points.active {
 }
 
 .consumption-card h3 {
-    margin-bottom: 0.25rem;
-}
-
-.consumption-note {
-    margin: 0 0 0.5rem;
+    margin-bottom: 0.5rem;
 }
 
 /* En el teléfono, una descripción larga no ensancha la tarjeta: se corta en varias líneas */
