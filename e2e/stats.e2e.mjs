@@ -55,8 +55,8 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
             ['Ampoule DEL 10 W', '12', '4,0'],
             ['Étages 1, 9, 21'],
             ['LED-02', '3', '1,0'],
-            // Cabinas de ascensor, abreviadas
-            ['Asc.'],
+            // Cabinas de ascensor, abreviadas y con su número
+            ['Asc. 6'],
             ['Halogène', '3', '1,0'],
             ['Halogène MR16 50 W', '3', '1,0'],
             ['Étage 9']

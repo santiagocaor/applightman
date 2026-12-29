@@ -4572,7 +4572,8 @@ body.plan-expanded #view-points.active {
     padding-left: 1.6rem;
 }
 
-/* Pisos donde se usa cada luz: una fila bajo la luz, a lo ancho de las tres columnas, en letra pequeña y cursiva */
+/* Pisos donde se usa cada luz: una fila bajo la luz, a lo ancho de las tres columnas, en letra pequeña, cursiva y
+   en un tono suave de azul */
 .consumption-table tr.has-floors th,
 .consumption-table tr.has-floors td {
     padding-bottom: 0.1rem;
@@ -4586,5 +4587,6 @@ body.plan-expanded #view-points.active {
     line-height: 1.35;
     text-align: left;
     white-space: normal;
-    color: var(--text-secondary);
+    /* Un azul suave, distinto del texto de la tabla (legible en claro y en oscuro) */
+    color: color-mix(in srgb, var(--primary) 70%, var(--text-secondary));
 }
