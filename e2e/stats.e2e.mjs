@@ -1,4 +1,5 @@
-// Statistiques: tabla « Consommation par description » al final, con el total y la media mensual
+// Statistiques: tabla « Consommation par description » al final, con el total y la media mensual,
+// y la tarjeta « Moyenne mensuelle » con la misma regla
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, launchBrowser, openApp, fakeSheet, goTo, SHEET_A, OPTIONS } from './harness.mjs';
@@ -59,6 +60,10 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         await page.waitForTimeout(300);
         assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène MR16 50 W HAL-01', '3', '1,0']]);
         assert.match(await page.textContent('#consumption-note'), /1 description · /);
+        // La tarjeta « Moyenne mensuelle » usa la misma regla: 3 ampoules entre los 3 meses del período
+        // (antes, 3 / 1, solo el mes con cambios de halógenos)
+        assert.equal((await page.textContent('#stat-avg')).trim(), '1,0');
+        assert.match(await page.textContent('#stat-trend-avg'), /Sur 3 mois de suivi/);
     } finally {
         await app.close();
     }
