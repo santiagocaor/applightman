@@ -45,7 +45,7 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         }, [id, value]);
         await setFilter('filter-month', 'all');
         await page.waitForTimeout(300);
-        const rows = (selector) => page.$$eval(selector, list => list.map(row => [...row.cells].map(cell => cell.innerText.replace(/\s+/g, ' ').trim())));
+        const rows = (selector) => page.$$eval(selector, list => list.map(row => [...row.cells].map(cell => cell.textContent.replace(/\s+/g, ' ').trim())));
 
         // Agrupada por categoría (con su subtotal), de la más usada a la menos usada; debajo, sus
         // descripciones: la del catálogo, sin el código, con los pisos donde se usa en la fila de abajo
@@ -70,6 +70,26 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         assert.deepEqual(await rows('#consumption-table tfoot tr'), [['Total', '18', '6,0']]);
         assert.equal((await page.textContent('#stat-avg')).trim(), '6,0');
         assert.match(await page.textContent('#consumption-note'), /3 descriptions en 2 catégories · /);
+
+        // Tocar una categoría pliega sus descripciones (solo queda su fila con el subtotal) y volver a tocarla
+        // las despliega
+        const visibleRows = () => page.$$eval('#consumption-table tbody tr', list => list.filter(row => row.offsetParent !== null).map(row => row.cells[0].textContent.replace(/\s+/g, ' ').trim()));
+        const toggle = '#consumption-table .consumption-toggle[data-category="Éclairage Général"]';
+        assert.equal(await page.getAttribute(toggle, 'aria-expanded'), 'true');
+        await page.click(toggle);
+        assert.equal(await page.getAttribute(toggle, 'aria-expanded'), 'false');
+        assert.deepEqual(await visibleRows(), ['Éclairage Général', 'Halogène', 'Halogène MR16 50 W', 'Étage 9']);
+        await page.click(toggle);
+        assert.equal(await page.getAttribute(toggle, 'aria-expanded'), 'true');
+        assert.equal((await visibleRows()).length, 8);
+        // Plegada, sigue plegada al cambiar los filtros
+        await page.click(toggle);
+        await setFilter('filter-etage', '9');
+        await page.waitForTimeout(300);
+        assert.equal(await page.getAttribute(toggle, 'aria-expanded'), 'false');
+        await page.click(toggle);
+        await setFilter('filter-etage', 'all');
+        await page.waitForTimeout(300);
 
         // Con los filtros de Statistiques
         await setFilter('filter-categorie', 'Halogène');

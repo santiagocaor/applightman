@@ -816,32 +816,61 @@ function floorsRowHtml(etages, elevators = []) {
 
 // Consumo por descripción, al final de Statistiques: total y media mensual de cada luz reemplazada, con
 // los filtros elegidos. La suma de las medias es la tarjeta « Moyenne mensuelle » (mismos meses).
+// Categorías plegadas en la tabla de consumo: se conservan al cambiar los filtros
+const collapsedCategories = new Set();
+
+// Tocar una categoría pliega o despliega sus descripciones (un solo escuchador para toda la tabla)
+function bindConsumptionToggle(table) {
+    if (table.dataset.toggleBound) return;
+    table.dataset.toggleBound = 'true';
+    table.addEventListener('click', event => {
+        const button = event.target.closest('.consumption-toggle');
+        if (!button) return;
+        const group = button.closest('tbody');
+        const name = button.dataset.category;
+        const collapsed = !group.classList.contains('collapsed');
+        group.classList.toggle('collapsed', collapsed);
+        button.setAttribute('aria-expanded', String(!collapsed));
+        if (collapsed) collapsedCategories.add(name);
+        else collapsedCategories.delete(name);
+    });
+}
+
 function renderConsumptionTable(records, start) {
     const table = document.getElementById('consumption-table');
     if (!table) return;
+    bindConsumptionToggle(table);
     const { rows, groups, total, average } = consumptionByReference(records, start, recordDescription, { months: periodMonths() });
-    const body = table.tBodies[0];
     const foot = table.tFoot;
+    // Un <tbody> por categoría: se pliega entero salvo su primera fila
+    const setBodies = (html) => {
+        [...table.tBodies].forEach(body => body.remove());
+        foot.insertAdjacentHTML('beforebegin', html);
+    };
     const note = document.getElementById('consumption-note');
     // Con un decimal, como la tarjeta « Moyenne mensuelle »
     const averageText = (value) => fmt(value, 1);
     if (rows.length === 0) {
-        body.innerHTML = '<tr><td colspan="3" class="consumption-empty">Aucune donnée avec ces filtres.</td></tr>';
+        setBodies('<tbody><tr><td colspan="3" class="consumption-empty">Aucune donnée avec ces filtres.</td></tr></tbody>');
         foot.innerHTML = '';
         if (note) note.textContent = '';
         return;
     }
-    // Agrupada por categoría: la fila de la categoría con su subtotal y, debajo, sus descripciones
+    // Agrupada por categoría: la fila de la categoría con su subtotal y, debajo, sus descripciones.
+    // Tocar la categoría pliega o despliega sus descripciones.
     const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
-    body.innerHTML = groups.map(group => `<tr class="inv-group">
-        <th scope="rowgroup"><span class="consumption-cat"><span class="inv-dot" style="background: ${pointCategoryColor(group.name, isDarkMode)};" aria-hidden="true"></span>${escapeHtml(group.name)}</span></th>
+    setBodies(groups.map(group => {
+        const collapsed = collapsedCategories.has(group.name);
+        return `<tbody class="consumption-group${collapsed ? ' collapsed' : ''}"><tr class="inv-group">
+        <th scope="rowgroup"><button type="button" class="inv-row-btn consumption-toggle" data-category="${escapeHtml(group.name)}" aria-expanded="${collapsed ? 'false' : 'true'}" title="Afficher ou masquer les descriptions"><span class="inv-dot" style="background: ${pointCategoryColor(group.name, isDarkMode)};" aria-hidden="true"></span><span class="inv-name">${escapeHtml(group.name)}</span><span class="consumption-chevron" aria-hidden="true"></span></button></th>
         <td>${fmt(group.total)}</td>
         <td>${averageText(group.average)}</td>
     </tr>${group.rows.map(row => `<tr class="inv-sub${row.etages.length ? ' has-floors' : ''}">
         <th scope="row">${escapeHtml(row.label)}</th>
         <td>${fmt(row.total)}</td>
         <td>${averageText(row.average)}</td>
-    </tr>${floorsRowHtml(row.etages, row.elevators)}`).join('')}`).join('');
+    </tr>${floorsRowHtml(row.etages, row.elevators)}`).join('')}</tbody>`;
+    }).join(''));
     foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
     if (note) {
         note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} en ${fmt(groups.length)} catégorie${groups.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
