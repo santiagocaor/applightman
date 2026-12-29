@@ -807,7 +807,7 @@ function periodMonths() {
 function renderConsumptionTable(records, start) {
     const table = document.getElementById('consumption-table');
     if (!table) return;
-    const { rows, total, average } = consumptionByReference(records, start, recordDescription, { months: periodMonths() });
+    const { rows, groups, total, average } = consumptionByReference(records, start, recordDescription, { months: periodMonths() });
     const body = table.tBodies[0];
     const foot = table.tFoot;
     const note = document.getElementById('consumption-note');
@@ -819,14 +819,20 @@ function renderConsumptionTable(records, start) {
         if (note) note.textContent = '';
         return;
     }
-    body.innerHTML = rows.map(row => `<tr>
-        <th scope="row">${escapeHtml(row.label)}${row.key !== row.label ? `<span class="consumption-code">${escapeHtml(row.key)}</span>` : ''}</th>
+    // Agrupada por categoría: la fila de la categoría con su subtotal y, debajo, sus descripciones
+    const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
+    body.innerHTML = groups.map(group => `<tr class="inv-group">
+        <th scope="rowgroup"><span class="consumption-cat"><span class="inv-dot" style="background: ${pointCategoryColor(group.name, isDarkMode)};" aria-hidden="true"></span>${escapeHtml(group.name)}</span></th>
+        <td>${fmt(group.total)}</td>
+        <td>${averageText(group.average)}</td>
+    </tr>${group.rows.map(row => `<tr class="inv-sub">
+        <th scope="row">${escapeHtml(row.label)}</th>
         <td>${fmt(row.total)}</td>
         <td>${averageText(row.average)}</td>
-    </tr>`).join('');
+    </tr>`).join('')}`).join('');
     foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
     if (note) {
-        note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
+        note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} en ${fmt(groups.length)} catégorie${groups.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
             + 'Moyenne mensuelle sur toute la période : premier mois au prorata, mois en cours non compté.';
     }
 }

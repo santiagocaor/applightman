@@ -28,7 +28,8 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         line('1', '2026-09-01', 'LED-01', 'Éclairage Général', 6),
         line('2', '2026-10-02', 'LED-01', 'Éclairage Général', 3),
         line('3', '2026-10-09', 'HAL-01', 'Halogène', 3),
-        line('4', '2026-11-20', 'LED-01', 'Éclairage Général', 3)
+        line('4', '2026-11-20', 'LED-01', 'Éclairage Général', 3),
+        line('5', '2026-11-21', 'LED-02', 'Éclairage Général', 3)
     ];
     const app = await openApp(browser, server.url, {
         seed: { lightman_api_url: SHEET_A, lightman_app_options: OPTIONS, lightman_cloud_records: records },
@@ -46,20 +47,26 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         await page.waitForTimeout(300);
         const rows = (selector) => page.$$eval(selector, list => list.map(row => [...row.cells].map(cell => cell.innerText.replace(/\s+/g, ' ').trim())));
 
-        // La descripción del catálogo, con el código debajo; de la más usada a la menos usada
+        // Agrupada por categoría (con su subtotal), de la más usada a la menos usada; debajo, sus
+        // descripciones: la del catálogo, sin el código
         assert.deepEqual(await rows('#consumption-table tbody tr'), [
-            ['Ampoule DEL 10 W LED-01', '12', '4,0'],
-            ['Halogène MR16 50 W HAL-01', '3', '1,0']
+            ['Éclairage Général', '15', '5,0'],
+            ['Ampoule DEL 10 W', '12', '4,0'],
+            ['LED-02', '3', '1,0'],
+            ['Halogène', '3', '1,0'],
+            ['Halogène MR16 50 W', '3', '1,0']
         ]);
+        assert.deepEqual(await page.$$eval('#consumption-table tbody tr', list => list.map(row => row.className)), ['inv-group', 'inv-sub', 'inv-sub', 'inv-group', 'inv-sub']);
         // El total y la media de la tarjeta « Moyenne mensuelle »
-        assert.deepEqual(await rows('#consumption-table tfoot tr'), [['Total', '15', '5,0']]);
-        assert.equal((await page.textContent('#stat-avg')).trim(), '5,0');
+        assert.deepEqual(await rows('#consumption-table tfoot tr'), [['Total', '18', '6,0']]);
+        assert.equal((await page.textContent('#stat-avg')).trim(), '6,0');
+        assert.match(await page.textContent('#consumption-note'), /3 descriptions en 2 catégories · /);
 
         // Con los filtros de Statistiques
         await setFilter('filter-categorie', 'Halogène');
         await page.waitForTimeout(300);
-        assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène MR16 50 W HAL-01', '3', '1,0']]);
-        assert.match(await page.textContent('#consumption-note'), /1 description · /);
+        assert.deepEqual(await rows('#consumption-table tbody tr'), [['Halogène', '3', '1,0'], ['Halogène MR16 50 W', '3', '1,0']]);
+        assert.match(await page.textContent('#consumption-note'), /1 description en 1 catégorie · /);
         // La tarjeta « Moyenne mensuelle » usa la misma regla: 3 ampoules entre los 3 meses del período
         // (antes, 3 / 1, solo el mes con cambios de halógenos)
         assert.equal((await page.textContent('#stat-avg')).trim(), '1,0');

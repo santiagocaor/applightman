@@ -1246,7 +1246,17 @@ test('consumptionByReference: total y media mensual por referencia, con los mism
     assert.equal(result.rows[1].average, 1);
     assert.equal(result.total, 20);
     assert.equal(result.average, 5);
-    assert.deepEqual(consumptionByReference([], start), { rows: [], total: 0, average: 0 });
+    assert.deepEqual(consumptionByReference([], start), { rows: [], groups: [], total: 0, average: 0 });
+    // Agrupado por categoría: de la más usada a la menos usada, con su total y su media
+    const grouped = consumptionByReference([
+        ...records.map(record => ({ ...record, categorie: record.id_item === 'LED-01' ? 'LED' : 'PL' })),
+        { date: '2026-11-03', id_item: 'LED-02', description: 'Ampoule C', categorie: 'LED', quantite: 3 }
+    ], start, record => record.description, { now });
+    assert.deepEqual(grouped.groups.map(group => [group.name, group.total, group.average, group.rows.map(row => row.key)]), [
+        ['LED', 15, 5, ['LED-01', 'LED-02']],
+        ['PL', 8, 1, ['PL-02']]
+    ]);
+    assert.equal(grouped.rows.find(row => row.key === 'PL-02').category, 'PL');
     // Con los meses del período: una referencia filtrada sola se divide igual entre los 3 meses
     const tubes = consumptionByReference(records.filter(record => record.id_item === 'PL-02'), start, undefined, { months: ['2026-09', '2026-10', '2026-11', '2026-12'], now });
     assert.equal(tubes.rows[0].average, 1);
