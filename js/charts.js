@@ -267,8 +267,10 @@ export function updateDashboard() {
     renderMonthlyTrend(document.getElementById('stat-trend-total'), monthlyData, 'Consommation globale', incomplete);
 
     // Media ponderada: el primer mes cuenta según los días cubiertos, el mes en curso no entra
-    // y los meses sin registros cuentan como 0
-    const { average: monthlyAvg, months: averageMonths } = weightedMonthlyAverage(monthlyData, start);
+    // y los meses sin registros cuentan como 0. Se divide entre todos los meses del período elegido
+    // (como la tabla « Consommation par description »), no solo entre los meses con cambios de lo
+    // filtrado: una categoría cambiada en 2 de 6 meses consume 12 / 6 = 2 por mes, no 12 / 2 = 6.
+    const { average: monthlyAvg, months: averageMonths } = weightedMonthlyAverage(monthlyData, start, periodMonths());
     if (ui.elements.statAvg) {
         const avg = fmt(monthlyAvg, 1);
         ui.elements.statAvg.textContent = avg;
@@ -801,7 +803,7 @@ function periodMonths() {
 }
 
 // Consumo por descripción, al final de Statistiques: total y media mensual de cada luz reemplazada, con
-// los filtros elegidos. Sin otros filtros que el período, la suma de las medias es la tarjeta « Moyenne mensuelle ».
+// los filtros elegidos. La suma de las medias es la tarjeta « Moyenne mensuelle » (mismos meses).
 function renderConsumptionTable(records, start) {
     const table = document.getElementById('consumption-table');
     if (!table) return;
