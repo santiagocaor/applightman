@@ -802,15 +802,15 @@ function periodMonths() {
     return keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
 }
 
-// Pisos donde se reemplazó una luz, en letra pequeña bajo su nombre: « Étages 1, 6, 21 · Ascenseurs ».
-// Salta de línea si son muchos: la tabla no se ensancha.
-function floorsHtml(etages) {
+// Pisos donde se reemplazó una luz: « Étages 1, 6, 21 · Asc. » (ascensores abreviados), en una fila propia bajo la luz que
+// ocupa las tres columnas (en la de Description sola quedaban apretados). Salta de línea si son muchos.
+function floorsRowHtml(etages) {
     if (!etages.length) return '';
     const floors = etages.filter(etage => etage !== ELEVATOR_GROUP);
     const parts = [];
     if (floors.length) parts.push(`${floors.length > 1 ? 'Étages' : 'Étage'} ${floors.join(', ')}`);
-    if (floors.length < etages.length) parts.push(ELEVATOR_GROUP);
-    return `<span class="consumption-floors">${escapeHtml(parts.join(' · '))}</span>`;
+    if (floors.length < etages.length) parts.push('Asc.');
+    return `<tr class="consumption-floors-row"><td colspan="3">${escapeHtml(parts.join(' · '))}</td></tr>`;
 }
 
 // Consumo por descripción, al final de Statistiques: total y media mensual de cada luz reemplazada, con
@@ -836,11 +836,11 @@ function renderConsumptionTable(records, start) {
         <th scope="rowgroup"><span class="consumption-cat"><span class="inv-dot" style="background: ${pointCategoryColor(group.name, isDarkMode)};" aria-hidden="true"></span>${escapeHtml(group.name)}</span></th>
         <td>${fmt(group.total)}</td>
         <td>${averageText(group.average)}</td>
-    </tr>${group.rows.map(row => `<tr class="inv-sub">
-        <th scope="row">${escapeHtml(row.label)}${floorsHtml(row.etages)}</th>
+    </tr>${group.rows.map(row => `<tr class="inv-sub${row.etages.length ? ' has-floors' : ''}">
+        <th scope="row">${escapeHtml(row.label)}</th>
         <td>${fmt(row.total)}</td>
         <td>${averageText(row.average)}</td>
-    </tr>`).join('')}`).join('');
+    </tr>${floorsRowHtml(row.etages)}`).join('')}`).join('');
     foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
     if (note) {
         note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} en ${fmt(groups.length)} catégorie${groups.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
