@@ -802,14 +802,14 @@ function periodMonths() {
     return keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
 }
 
-// Pisos donde se reemplazó una luz: « Étages 1, 6, 21 · Ascenseurs », en una fila propia bajo la luz que
+// Pisos donde se reemplazó una luz: « Étages 1, 6, 21 · Asc. » (ascensores abreviados), en una fila propia bajo la luz que
 // ocupa las tres columnas (en la de Description sola quedaban apretados). Salta de línea si son muchos.
 function floorsRowHtml(etages) {
     if (!etages.length) return '';
     const floors = etages.filter(etage => etage !== ELEVATOR_GROUP);
     const parts = [];
     if (floors.length) parts.push(`${floors.length > 1 ? 'Étages' : 'Étage'} ${floors.join(', ')}`);
-    if (floors.length < etages.length) parts.push(ELEVATOR_GROUP);
+    if (floors.length < etages.length) parts.push('Asc.');
     return `<tr class="consumption-floors-row"><td colspan="3">${escapeHtml(parts.join(' · '))}</td></tr>`;
 }
 

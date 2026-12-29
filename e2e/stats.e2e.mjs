@@ -29,7 +29,7 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
         line('2', '2026-10-02', 'LED-01', 'Éclairage Général', 3, '21'),
         line('3', '2026-10-09', 'HAL-01', 'Halogène', 3),
         line('4', '2026-11-20', 'LED-01', 'Éclairage Général', 3, '1'),
-        line('5', '2026-11-21', 'LED-02', 'Éclairage Général', 3)
+        line('5', '2026-11-21', 'LED-02', 'Éclairage Général', 3, 'ASC. # 6')
     ];
     const app = await openApp(browser, server.url, {
         seed: { lightman_api_url: SHEET_A, lightman_app_options: OPTIONS, lightman_cloud_records: records },
@@ -55,7 +55,8 @@ test('la tabla de consumo lista cada descripción con su total y su media mensua
             ['Ampoule DEL 10 W', '12', '4,0'],
             ['Étages 1, 9, 21'],
             ['LED-02', '3', '1,0'],
-            ['Étage 9'],
+            // Cabinas de ascensor, abreviadas
+            ['Asc.'],
             ['Halogène', '3', '1,0'],
             ['Halogène MR16 50 W', '3', '1,0'],
             ['Étage 9']
