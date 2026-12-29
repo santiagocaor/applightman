@@ -462,7 +462,7 @@
                             <span class="block-badge">3</span>
                             <span class="block-text">
                                 <span class="block-title"><span aria-hidden="true" class="material-symbols-rounded">inventory</span> Approvisionnement & matériel</span>
-                                <span class="block-subtitle">Références les plus remplacées et rapport mensuel</span>
+                                <span class="block-subtitle">Références les plus remplacées, rapport mensuel et consommation</span>
                             </span>
                             <span aria-hidden="true" class="material-symbols-rounded block-chevron">expand_more</span>
                         </button>
@@ -489,6 +489,22 @@
                                     <span aria-hidden="true" class="material-symbols-rounded" style="font-size: 1.1rem;">print</span> Imprimer / PDF
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Consumo de cada descripción: total y media mensual (con los filtros de Statistiques) -->
+                    <div class="card full-width-card consumption-card">
+                        <h3>Consommation par description</h3>
+                        <p id="consumption-note" class="chart-note consumption-note"></p>
+                        <div class="consumption-scroll">
+                            <table id="consumption-table" class="inv-table consumption-table">
+                                <caption class="visually-hidden">Ampoules remplacées par description : total et moyenne mensuelle</caption>
+                                <thead>
+                                    <tr><th scope="col">Description</th><th scope="col">Total</th><th scope="col">Moy. mensuelle</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                                <tfoot></tfoot>
+                            </table>
                         </div>
                     </div>
                 </section>

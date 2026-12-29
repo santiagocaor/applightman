@@ -1,5 +1,5 @@
 // js/charts.js
-import { pointCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingStart, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend } from './utils.js';
+import { pointCategoryColor, taskColor, NEUTRAL_COLORS, escapeHtml, parsePrice, recordMonthKey, naturalCompare, weekdayTotals, isReceptionTask, weightedMonthlyAverage, trackingStart, incompleteMonths, monthlyByCategory, monthlyByGroup, referenceKey, locataireKey, etageKey, etageGroupKey, etageLabel, ELEVATOR_GROUP, uniqueDocsByMonth, recordMonths, monthlyReport, monthlySeries, previousMonthKey, monthlyTrend, consumptionByReference, monthRange } from './utils.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
 
@@ -583,6 +583,7 @@ export function updateDashboard() {
     renderEtageEvolution(dashboardRecords);
     renderReferenceEvolution(dashboardRecords);
     populateReportMonths();
+    renderConsumptionTable(dashboardRecords, start);
 
     const topProductsHeight = Math.max(250, sortedProducts.length * 48);
     const topProductsCard = document.getElementById('topProductsChart')?.closest('.chart-card');
@@ -786,6 +787,47 @@ function renderGroupEvolution(canvasId, months, groups, data, { colorFor, textCo
 }
 
 const REPORT_MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+// Meses del período elegido en Statistiques para todo el edificio (sin los demás filtros): una luz que solo
+// se cambió en octubre se divide igual entre todos los meses del seguimiento, no solo entre los suyos
+function periodMonths() {
+    const { month } = currentStatsFilters();
+    const keys = store.filterRecords(store.getAllRecords(), { month })
+        .filter(record => !isReceptionTask(record.tache))
+        .map(recordMonthKey)
+        .filter(Boolean)
+        .sort();
+    return keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
+}
+
+// Consumo por descripción, al final de Statistiques: total y media mensual de cada luz reemplazada, con
+// los filtros elegidos. Sin otros filtros que el período, la suma de las medias es la tarjeta « Moyenne mensuelle ».
+function renderConsumptionTable(records, start) {
+    const table = document.getElementById('consumption-table');
+    if (!table) return;
+    const { rows, total, average } = consumptionByReference(records, start, recordDescription, { months: periodMonths() });
+    const body = table.tBodies[0];
+    const foot = table.tFoot;
+    const note = document.getElementById('consumption-note');
+    // Con un decimal, como la tarjeta « Moyenne mensuelle »
+    const averageText = (value) => fmt(value, 1);
+    if (rows.length === 0) {
+        body.innerHTML = '<tr><td colspan="3" class="consumption-empty">Aucune donnée avec ces filtres.</td></tr>';
+        foot.innerHTML = '';
+        if (note) note.textContent = '';
+        return;
+    }
+    body.innerHTML = rows.map(row => `<tr>
+        <th scope="row">${escapeHtml(row.label)}${row.key !== row.label ? `<span class="consumption-code">${escapeHtml(row.key)}</span>` : ''}</th>
+        <td>${fmt(row.total)}</td>
+        <td>${averageText(row.average)}</td>
+    </tr>`).join('');
+    foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
+    if (note) {
+        note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
+            + 'Moyenne mensuelle sur toute la période : premier mois au prorata, mois en cours non compté.';
+    }
+}
 
 function reportMonthLabel(key) {
     const [year, month] = key.split('-');

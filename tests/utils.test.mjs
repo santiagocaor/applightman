@@ -47,6 +47,7 @@ import {
     localDateString,
     locataireKey,
     weightedMonthlyAverage,
+    consumptionByReference,
     trackingStart,
     monthCoverage,
     daysBetween,
@@ -1226,4 +1227,27 @@ test('floorInventory : une même description dans deux catégories donne deux li
     ];
     const inv = floorInventory(pts, '9');
     assert.deepEqual(inv.byDescription.map(r => [r.category, r.name, r.points, r.lights]), [['LED', 'Tube', 2, 3], ['Fluorescent', 'Tube', 1, 3]]);
+});
+
+test('consumptionByReference: total y media mensual por referencia, con los mismos meses para todas', () => {
+    const start = new Date(2026, 8, 1);
+    const records = [
+        { date: '2026-09-04', id_item: 'LED-01', description: 'Ampoule A', quantite: 6 },
+        { date: '2026-10-02', id_item: 'LED-01', description: 'Ampoule A', quantite: 4 },
+        { date: '2026-10-09', id_item: 'PL-02', description: 'Tube B', quantite: 3 },
+        { date: '2026-11-20', id_item: 'LED-01', description: 'Ampoule A', quantite: 2 },
+        { date: '2026-12-01', id_item: 'PL-02', description: 'Tube B', quantite: 5 }
+    ];
+    const now = new Date(2026, 11, 15);
+    const result = consumptionByReference(records, start, record => record.description, { now });
+    assert.deepEqual(result.rows.map(row => [row.key, row.label, row.total]), [['LED-01', 'Ampoule A', 12], ['PL-02', 'Tube B', 8]]);
+    // Sept., oct. y nov. (diciembre va en curso): 12 / 3 y 3 / 3, aunque Tube B no aparezca en septiembre
+    assert.equal(result.rows[0].average, 4);
+    assert.equal(result.rows[1].average, 1);
+    assert.equal(result.total, 20);
+    assert.equal(result.average, 5);
+    assert.deepEqual(consumptionByReference([], start), { rows: [], total: 0, average: 0 });
+    // Con los meses del período: una referencia filtrada sola se divide igual entre los 3 meses
+    const tubes = consumptionByReference(records.filter(record => record.id_item === 'PL-02'), start, undefined, { months: ['2026-09', '2026-10', '2026-11', '2026-12'], now });
+    assert.equal(tubes.rows[0].average, 1);
 });
