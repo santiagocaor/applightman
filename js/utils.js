@@ -912,7 +912,8 @@ export function weightedMonthlyAverage(monthlyTotals, start, months = null, now 
 // La media usa los mismos meses para todas: « months » (los del período, aunque una referencia no tenga
 // registros en alguno) o, si no se dan, del primer al último mes con registros. El primer mes cuenta al
 // prorata y el mes en curso no entra, como en la tarjeta « Moyenne mensuelle ». describe(record) da el
-// nombre visible. Devuelve { rows: [{ key, label, total, average }], total, average }
+// nombre visible. Devuelve { rows: [{ key, label, category, total, average }], groups, total, average }, con
+// groups = las categorías de la más usada a la menos usada: [{ name, total, average, rows }]
 export function consumptionByReference(records, start, describe = (record) => referenceKey(record), { months: wantedMonths = null, now = new Date() } = {}) {
     const byKey = new Map();
     const allMonths = {};
@@ -921,7 +922,7 @@ export function consumptionByReference(records, start, describe = (record) => re
         if (!month) return;
         const quantity = Number(record.quantite || 0);
         const key = referenceKey(record);
-        if (!byKey.has(key)) byKey.set(key, { key, label: describe(record) || key, monthly: {}, total: 0 });
+        if (!byKey.has(key)) byKey.set(key, { key, label: describe(record) || key, category: String(record.categorie ?? '').trim() || 'Inconnu', monthly: {}, total: 0 });
         const entry = byKey.get(key);
         entry.total += quantity;
         entry.monthly[month] = (entry.monthly[month] || 0) + quantity;
@@ -930,10 +931,21 @@ export function consumptionByReference(records, start, describe = (record) => re
     const keys = Object.keys(allMonths).sort();
     const months = wantedMonths && wantedMonths.length ? wantedMonths : keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
     const rows = [...byKey.values()]
-        .map(({ key, label, monthly, total }) => ({ key, label, total, average: weightedMonthlyAverage(monthly, start, months, now).average }))
+        .map(({ key, label, category, monthly, total }) => ({ key, label, category, total, average: weightedMonthlyAverage(monthly, start, months, now).average }))
         .sort((a, b) => b.total - a.total || naturalCompare(a.label, b.label));
+    // Mismos meses para todas: la media de una categoría es la suma de las medias de sus descripciones
+    const byCategory = new Map();
+    rows.forEach(row => {
+        if (!byCategory.has(row.category)) byCategory.set(row.category, { name: row.category, total: 0, average: 0, rows: [] });
+        const group = byCategory.get(row.category);
+        group.total += row.total;
+        group.average += row.average;
+        group.rows.push(row);
+    });
+    const groups = [...byCategory.values()].sort((a, b) => b.total - a.total || naturalCompare(a.name, b.name));
     return {
         rows,
+        groups,
         total: rows.reduce((sum, row) => sum + row.total, 0),
         average: weightedMonthlyAverage(allMonths, start, months, now).average
     };

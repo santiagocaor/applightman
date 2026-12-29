@@ -4555,14 +4555,19 @@ body.plan-expanded #view-points.active {
     white-space: normal;
 }
 
-.consumption-table .consumption-code {
-    display: block;
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-}
-
 .consumption-empty {
     padding: 1rem 0;
     color: var(--text-secondary);
     text-align: center;
+}
+
+/* Agrupada por categoría: la categoría con su punto de color; sus descripciones con sangría */
+.consumption-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.consumption-table tr.inv-sub th {
+    padding-left: 1.6rem;
 }
