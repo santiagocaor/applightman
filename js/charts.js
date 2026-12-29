@@ -802,6 +802,17 @@ function periodMonths() {
     return keys.length ? monthRange(keys[0], keys[keys.length - 1]) : [];
 }
 
+// Pisos donde se reemplazó una luz, en letra pequeña bajo su nombre: « Étages 1, 6, 21 · Ascenseurs ».
+// Salta de línea si son muchos: la tabla no se ensancha.
+function floorsHtml(etages) {
+    if (!etages.length) return '';
+    const floors = etages.filter(etage => etage !== ELEVATOR_GROUP);
+    const parts = [];
+    if (floors.length) parts.push(`${floors.length > 1 ? 'Étages' : 'Étage'} ${floors.join(', ')}`);
+    if (floors.length < etages.length) parts.push(ELEVATOR_GROUP);
+    return `<span class="consumption-floors">${escapeHtml(parts.join(' · '))}</span>`;
+}
+
 // Consumo por descripción, al final de Statistiques: total y media mensual de cada luz reemplazada, con
 // los filtros elegidos. La suma de las medias es la tarjeta « Moyenne mensuelle » (mismos meses).
 function renderConsumptionTable(records, start) {
@@ -826,7 +837,7 @@ function renderConsumptionTable(records, start) {
         <td>${fmt(group.total)}</td>
         <td>${averageText(group.average)}</td>
     </tr>${group.rows.map(row => `<tr class="inv-sub">
-        <th scope="row">${escapeHtml(row.label)}</th>
+        <th scope="row">${escapeHtml(row.label)}${floorsHtml(row.etages)}</th>
         <td>${fmt(row.total)}</td>
         <td>${averageText(row.average)}</td>
     </tr>`).join('')}`).join('');

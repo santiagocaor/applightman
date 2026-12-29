@@ -4571,3 +4571,13 @@ body.plan-expanded #view-points.active {
 .consumption-table tr.inv-sub th {
     padding-left: 1.6rem;
 }
+
+/* Pisos donde se usa cada luz, bajo su nombre: letra pequeña, en varias líneas si hace falta */
+.consumption-floors {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-secondary);
+}
