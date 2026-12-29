@@ -847,13 +847,11 @@ function renderConsumptionTable(records, start) {
         [...table.tBodies].forEach(body => body.remove());
         foot.insertAdjacentHTML('beforebegin', html);
     };
-    const note = document.getElementById('consumption-note');
     // Con un decimal, como la tarjeta « Moyenne mensuelle »
     const averageText = (value) => fmt(value, 1);
     if (rows.length === 0) {
         setBodies('<tbody><tr><td colspan="3" class="consumption-empty">Aucune donnée avec ces filtres.</td></tr></tbody>');
         foot.innerHTML = '';
-        if (note) note.textContent = '';
         return;
     }
     // Agrupada por categoría: la fila de la categoría con su subtotal y, debajo, sus descripciones.
@@ -872,10 +870,6 @@ function renderConsumptionTable(records, start) {
     </tr>${floorsRowHtml(row.etages, row.elevators)}`).join('')}</tbody>`;
     }).join(''));
     foot.innerHTML = `<tr><th scope="row">Total</th><td>${fmt(total)}</td><td>${averageText(average)}</td></tr>`;
-    if (note) {
-        note.textContent = `${fmt(rows.length)} description${rows.length > 1 ? 's' : ''} en ${fmt(groups.length)} catégorie${groups.length > 1 ? 's' : ''} · ampoules remplacées avec les filtres choisis. `
-            + 'Moyenne mensuelle sur toute la période : premier mois au prorata, mois en cours non compté.';
-    }
 }
 
 function reportMonthLabel(key) {
