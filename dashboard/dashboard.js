@@ -831,8 +831,11 @@ function renderTasks(filtered, months) {
     const neutral = neutralColors(dark);
     const hasOther = rows.some(row => row.autre > 0);
     const parts = [
-        { key: 'bon', label: 'Bons de travail', color: taskTone('bon', dark) },
-        { key: 'tournee', label: 'Tournées', color: taskTone('tournee', dark) },
+        // Los dos son bons de travail; el nombre dice de dónde salen: « sur demande » (los pide un tercero)
+        // o « de ronde » (las tournées: los crea el técnico en sus rondas). En la app y la hoja siguen
+        // siendo « Bon de travail » y « Tournée »
+        { key: 'bon', label: 'Bons sur demande', color: taskTone('bon', dark) },
+        { key: 'tournee', label: 'Bons de ronde', color: taskTone('tournee', dark) },
         ...(hasOther ? [{ key: 'autre', label: 'Autres', color: neutral.muted }] : [])
     ];
     const totals = rows.map(row => row.bon + row.tournee + row.autre);
@@ -847,7 +850,7 @@ function renderTasks(filtered, months) {
     options.plugins.tooltip.callbacks.footer = (items) => `Total : ${fmt(totals[items[0].dataIndex])} ampoules`;
     options.scales.x.ticks = monthTicks(options);
     // En la leyenda, las ampoules de cada tipo en toda la ventana, con su unidad y su parte del total:
-    // « Tournées · 420 ampoules (72 %) »
+    // « Bons de ronde · 420 ampoules (72 %) »
     const partTotal = (part) => rows.reduce((sum, row) => sum + row[part.key], 0);
     const partShare = (part) => `${fmt(grandTotal ? Math.round(partTotal(part) / grandTotal * 100) : 0)} %`;
     // La cifra sobre cada columna (sin los ceros)
@@ -863,7 +866,7 @@ function renderTasks(filtered, months) {
             datasets: parts.map(part => groupedDataset(`${part.label} · ${fmt(partTotal(part))} ampoules (${partShare(part)})`, rows.map(row => row[part.key]), part.color, months, marks))
         },
         options
-    }, `Ampoules par type de tâche et par mois : ${rows.map((row, i) => `${D.monthLabel(row.month)} ${row.bon} en bons, ${row.tournee} en tournées, total ${totals[i]}`).join(' ; ')}`, {
+    }, `Ampoules par type de tâche et par mois : ${rows.map((row, i) => `${D.monthLabel(row.month)} ${row.bon} en bons sur demande, ${row.tournee} en bons de ronde, total ${totals[i]}`).join(' ; ')}`, {
         columns: ['Mois', ...parts.map(part => part.label), 'Total'],
         rows: rows.map((row, i) => [marks.row(row.month), ...parts.map(part => row[part.key]), totals[i]])
     });
@@ -1005,11 +1008,13 @@ function renderDocs(filtered, months) {
     const marks = monthMarks(months);
     // Ampoules por documento en la ventana: cuánto trabajo lleva, en promedio, un bon o una tournée
     const perDoc = D.bulbsPerDocument(filtered, months);
-    const average = (value, unit) => (value ? ` (${fmt(Math.round(value * 10) / 10, 1)} ampoules / ${unit})` : '');
+    // En el teléfono, sin « ampoules », para que la leyenda quepa en una línea
+    const narrow = !state.printing && window.innerWidth < 600;
+    const average = (value, unit) => (value ? ` (${fmt(Math.round(value * 10) / 10, 1)}${narrow ? '' : ' ampoules'} / ${unit})` : '');
     const parts = [
         // Con su unidad, para no confundirla con « selon le type de tâche », que cuenta ampoules
-        { key: 'bons', label: `Bons de travail · ${fmt(totalBons)} documents${average(perDoc.bon, 'bon')}`, column: 'Bons de travail', color: taskTone('bon', dark) },
-        { key: 'tournees', label: `Tournées · ${fmt(totalTournees)} documents${average(perDoc.tournee, 'tournée')}`, column: 'Tournées', color: taskTone('tournee', dark) }
+        { key: 'bons', label: `Bons sur demande · ${fmt(totalBons)} documents${average(perDoc.bon, 'bon')}`, column: 'Bons sur demande', color: taskTone('bon', dark) },
+        { key: 'tournees', label: `Bons de ronde · ${fmt(totalTournees)} documents${average(perDoc.tournee, 'bon')}`, column: 'Bons de ronde', color: taskTone('tournee', dark) }
     ];
     const options = baseOptions({ valueSuffix: 'documents' });
     options.plugins.legend = groupedLegend(parts.map(part => part.color));
@@ -1028,8 +1033,8 @@ function renderDocs(filtered, months) {
             datasets: parts.map(part => groupedDataset(part.label, rows.map(row => row[part.key]), part.color, months, marks))
         },
         options
-    }, `Bons de travail et tournées par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} bons, ${row.tournees} tournées`).join(' ; ')}`, {
-        columns: ['Mois', 'Bons de travail', 'Tournées'],
+    }, `Bons de ronde et bons sur demande par mois : ${rows.map(row => `${D.monthLabel(row.month)} ${row.bons} sur demande, ${row.tournees} de ronde`).join(' ; ')}`, {
+        columns: ['Mois', 'Bons sur demande', 'Bons de ronde'],
         rows: totalBons + totalTournees === 0 ? [] : rows.map(row => [marks.row(row.month), row.bons, row.tournees])
     });
 }
